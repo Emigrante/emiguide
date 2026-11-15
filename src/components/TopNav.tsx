@@ -1,0 +1,327 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Bell, Globe, LogIn, LogOut, Shield, User as UserIcon } from 'lucide-react';
+import type { AppNotification, BrandingConfig, LanguageCode, UserAccount } from '../types';
+import { SUPPORTED_LANGUAGES, type TranslationDict } from '../i18n/translations';
+
+export type ActiveView = 'library' | 'requests' | 'blueprint' | 'admin';
+
+interface TopNavProps {
+  branding: BrandingConfig;
+  activeView: ActiveView;
+  onSelectView: (view: ActiveView) => void;
+  currentUser: UserAccount | null;
+  language: LanguageCode;
+  onChangeLanguage: (lang: LanguageCode) => void;
+  notifications: AppNotification[];
+  onMarkNotificationsRead: () => void;
+  onOpenAuthModal: () => void;
+  onLogout: () => void;
+  t: TranslationDict;
+}
+
+export const TopNav: React.FC<TopNavProps> = ({
+  branding,
+  activeView,
+  onSelectView,
+  currentUser,
+  language,
+  onChangeLanguage,
+  notifications,
+  onMarkNotificationsRead,
+  onOpenAuthModal,
+  onLogout,
+  t,
+}) => {
+  const [langOpen, setLangOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+  const activeLang = SUPPORTED_LANGUAGES.find((l) => l.code === language) || SUPPORTED_LANGUAGES[0];
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setLangOpen(false);
+        setNotifOpen(false);
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const navItems: Array<{ id: ActiveView; label: string; adminOnly?: boolean }> = [
+    { id: 'library', label: t.navLibrary },
+    { id: 'requests', label: t.navRequests },
+    { id: 'blueprint', label: t.navBlueprint },
+    ...(currentUser?.role === 'admin' ? [{ id: 'admin' as ActiveView, label: t.navAdmin, adminOnly: true }] : []),
+  ];
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#0B0F17]/95 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        {/* Zone 1: Brand wordmark / custom uploaded logo */}
+        <button
+          type="button"
+          onClick={() => onSelectView('library')}
+          className="flex items-center gap-3 text-left whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] rounded-lg py-1"
+        >
+          {branding.logoDataUrl ? (
+            <img
+              src={branding.logoDataUrl}
+              alt={branding.appName}
+              className="h-8 w-8 rounded-md object-contain bg-white/5 p-0.5"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <span
+              className="flex h-8 w-8 items-center justify-center rounded-lg font-display text-sm font-bold"
+              style={{
+                backgroundColor: 'var(--brand-primary)',
+                color: 'var(--brand-contrast)',
+              }}
+            >
+              {branding.appName.slice(0, 2).toUpperCase()}
+            </span>
+          )}
+          <span className="font-display text-lg font-bold tracking-tight text-slate-100 whitespace-nowrap shrink-0">
+            {branding.appName}
+          </span>
+        </button>
+
+        {/* Zone 2: Clean single-line navigation links */}
+        <nav className="hidden md:flex items-center gap-6" aria-label="Main navigation">
+          {navItems.map((item) => {
+            const isActive = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectView(item.id)}
+                className={`relative py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isActive ? 'text-white' : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                {item.label}
+                {isActive && (
+                  <span
+                    className="absolute inset-x-0 -bottom-[17px] h-[2px]"
+                    style={{ backgroundColor: 'var(--brand-primary)' }}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: Language, Notifications & Primary Plex Auth / Profile action */}
+        <div ref={dropdownRef} className="relative flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* 7-Language Selector */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setLangOpen((v) => !v);
+                setNotifOpen(false);
+                setMenuOpen(false);
+              }}
+              aria-label={t.languageLabel}
+              className="flex h-10 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#131924] px-3 text-xs font-medium text-slate-200 hover:border-white/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Globe className="h-3.5 w-3.5 text-slate-400" />
+              <span>{activeLang.shortLabel}</span>
+            </button>
+            {langOpen && (
+              <div className="absolute right-0 mt-2 w-44 rounded-xl border border-white/[0.1] bg-[#131924] py-1.5 shadow-2xl z-50">
+                {SUPPORTED_LANGUAGES.map((lang) => (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    onClick={() => {
+                      onChangeLanguage(lang.code);
+                      setLangOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between px-3.5 py-2 text-left text-sm transition-colors cursor-pointer ${
+                      lang.code === language
+                        ? 'bg-white/[0.06] text-white font-medium'
+                        : 'text-slate-300 hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <span>{lang.label}</span>
+                    <span className="font-mono text-xs text-slate-400">{lang.shortLabel}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Notification Bell */}
+          {currentUser && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifOpen((v) => !v);
+                  setLangOpen(false);
+                  setMenuOpen(false);
+                }}
+                aria-label={t.notificationsTitle}
+                className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.08] bg-[#131924] text-slate-300 hover:text-white hover:border-white/20 transition-colors cursor-pointer"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span
+                    className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold tabular-nums"
+                    style={{
+                      backgroundColor: 'var(--brand-primary)',
+                      color: 'var(--brand-contrast)',
+                    }}
+                  >
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-80 rounded-xl border border-white/[0.1] bg-[#131924] shadow-2xl z-50 overflow-hidden">
+                  <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
+                    <span className="font-display text-sm font-semibold text-white">{t.notificationsTitle}</span>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={onMarkNotificationsRead}
+                        className="text-xs font-medium hover:underline cursor-pointer"
+                        style={{ color: 'var(--brand-primary)' }}
+                      >
+                        {t.markAllRead}
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-72 overflow-y-auto divide-y divide-white/[0.06]">
+                    {notifications.length === 0 ? (
+                      <p className="px-4 py-6 text-center text-xs text-slate-400">{t.noNotifications}</p>
+                    ) : (
+                      notifications.slice(0, 6).map((n) => (
+                        <div key={n.id} className={`px-4 py-3 text-xs ${n.read ? 'opacity-65' : 'bg-white/[0.02]'}`}>
+                          <p className="font-medium text-slate-100">{n.message}</p>
+                          <p className="mt-1 font-mono text-[11px] text-slate-400 tabular-nums">
+                            {new Date(n.createdAt).toLocaleString()}
+                          </p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* User / Plex Auth Action */}
+          {currentUser ? (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen((v) => !v);
+                  setLangOpen(false);
+                  setNotifOpen(false);
+                }}
+                className="flex h-10 items-center gap-2 rounded-lg border border-white/[0.08] bg-[#131924] px-3 text-xs font-medium text-slate-100 hover:border-white/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {currentUser.role === 'admin' ? (
+                  <Shield className="h-3.5 w-3.5" style={{ color: 'var(--brand-primary)' }} />
+                ) : (
+                  <UserIcon className="h-3.5 w-3.5 text-slate-400" />
+                )}
+                <span className="max-w-[110px] truncate">{currentUser.username}</span>
+              </button>
+              {menuOpen && (
+                <div className="absolute right-0 mt-2 w-60 rounded-xl border border-white/[0.1] bg-[#131924] p-3 shadow-2xl z-50">
+                  <div className="border-b border-white/[0.08] pb-2.5 mb-2">
+                    <p className="text-sm font-semibold text-white">{currentUser.username}</p>
+                    <p className="text-xs text-slate-400 truncate">{currentUser.email}</p>
+                    <p className="mt-1 text-xs text-slate-300">
+                      {currentUser.role === 'admin' ? t.roleAdmin : t.roleUser} · {t.plexAccessGranted}
+                    </p>
+                  </div>
+                  <div className="space-y-1.5 text-xs text-slate-300 pb-2.5 mb-2 border-b border-white/[0.08] tabular-nums">
+                    <div className="flex justify-between">
+                      <span>{t.quotaMoviesRemaining}</span>
+                      <span className="font-mono font-semibold text-white">
+                        {Math.max(0, currentUser.movieQuotaLimit - currentUser.movieQuotaUsed)} {t.quotaOf}{' '}
+                        {currentUser.movieQuotaLimit}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>{t.quotaSeriesRemaining}</span>
+                      <span className="font-mono font-semibold text-white">
+                        {Math.max(0, currentUser.tvQuotaLimit - currentUser.tvQuotaUsed)} {t.quotaOf}{' '}
+                        {currentUser.tvQuotaLimit}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpenAuthModal();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-slate-200 hover:bg-white/[0.06] cursor-pointer"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    <span>{t.plexAuthTitle}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onLogout();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-red-400 hover:bg-red-500/10 cursor-pointer"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>{t.signOut}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAuthModal}
+              className="flex h-10 items-center gap-2 rounded-lg px-4 text-xs font-semibold transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+              style={{
+                backgroundColor: 'var(--brand-primary)',
+                color: 'var(--brand-contrast)',
+              }}
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>{t.signInPlex}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile bottom tab row inside header only on small screens */}
+      <div className="flex md:hidden border-t border-white/[0.06] overflow-x-auto px-4 gap-5">
+        {navItems.map((item) => {
+          const isActive = activeView === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectView(item.id)}
+              className={`py-2.5 text-xs font-medium whitespace-nowrap shrink-0 border-b-2 transition-colors ${
+                isActive ? 'text-white' : 'border-transparent text-slate-400'
+              }`}
+              style={isActive ? { borderBottomColor: 'var(--brand-primary)' } : undefined}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+    </header>
+  );
+};

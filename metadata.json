@@ -1,0 +1,6 @@
+{
+  "name": "MediaNexus",
+  "description": "Unified Plex, Overseerr, Sonarr, and Radarr media & request portal with 7-language support, dynamic logo palette theming, Linux Docker Compose stack, and Android Jetpack Compose blueprint.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
