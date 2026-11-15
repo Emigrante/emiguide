@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Calendar, CheckCircle2, Film, Send, Tv, X, XCircle } from 'lucide-react';
 import type { LanguageCode, MediaItem, MediaRequest, UserAccount } from '../types';
 import { formatLocalizedDateTime, formatServerText, type TranslationDict } from '../i18n/translations';
-import { resolveBackdropSrc, resolvePosterSrc } from '../data/posterMap';
+import { resolveBackdropSrc, resolvePosterSrc } from '../utils/mediaArtwork';
 
 interface MediaDetailModalProps {
   item: MediaItem;

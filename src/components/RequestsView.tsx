@@ -8,7 +8,7 @@ import type {
   UserAccount,
 } from '../types';
 import { formatLocalizedDateTime, type TranslationDict } from '../i18n/translations';
-import { resolvePosterSrc } from '../data/posterMap';
+import { resolvePosterSrc } from '../utils/mediaArtwork';
 
 interface RequestsViewProps {
   requests: MediaRequest[];

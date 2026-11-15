@@ -25,8 +25,8 @@ import {
   generateDockerEnvTemplate,
   generateFullDevelopmentPrompt,
   type DockerGenOptions,
-} from '../data/blueprintContent';
-import { resolvePosterSrc } from '../data/posterMap';
+} from '../utils/blueprintGenerators';
+import { resolvePosterSrc } from '../utils/mediaArtwork';
 
 interface BlueprintStudioViewProps {
   branding: BrandingConfig;
