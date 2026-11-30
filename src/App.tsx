@@ -21,7 +21,6 @@ import { DiscoverView } from './components/DiscoverView';
 import { TitleDetailModal } from './components/TitleDetailModal';
 import { RequestsView } from './components/RequestsView';
 import { AdminView } from './components/AdminView';
-import { BlueprintStudioView } from './components/BlueprintStudioView';
 import { AuthModal } from './components/AuthModal';
 
 const SESSION_STORAGE_KEY = 'medianexus_session_id';
@@ -338,7 +337,7 @@ export default function App() {
               <div key={i} className="h-20 rounded-xl border border-white/[0.06] bg-[#131924] animate-pulse" />
             ))}
           </div>
-        ) : needsLogin && activeView !== 'blueprint' ? (
+        ) : needsLogin ? (
           <div className="mx-auto max-w-md rounded-xl border border-white/[0.08] bg-[#131924] p-8 text-center space-y-4">
             <p className="text-sm text-slate-300">{t.plexAuthDescription}</p>
             <button
@@ -376,8 +375,6 @@ export default function App() {
             onUpdateRequestStatus={handleUpdateRequestStatus}
             onMarkAllRead={handleMarkNotificationsRead}
           />
-        ) : activeView === 'blueprint' ? (
-          <BlueprintStudioView branding={branding} currentUser={currentUser} language={language} t={t} />
         ) : (
           <AdminView
             integrations={integrations}

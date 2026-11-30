@@ -20,7 +20,6 @@ export interface TranslationDict {
   navGuide: string;
   navDiscover: string;
   navRequests: string;
-  navBlueprint: string;
   navAdmin: string;
   signInPlex: string;
   signOut: string;
@@ -32,7 +31,6 @@ export interface TranslationDict {
   plexAccessGranted: string;
   roleAdmin: string;
   roleUser: string;
-  profileTitle: string;
   closeModal: string;
   languageLabel: string;
   languageSystemDefault: string;
@@ -53,7 +51,6 @@ export interface TranslationDict {
   cancelButton: string;
   copyToClipboard: string;
   copied: string;
-  downloadFile: string;
   errorGeneric: string;
   // Guide
   guideHeading: string;
@@ -100,7 +97,6 @@ export interface TranslationDict {
   quotaMoviesRemaining: string;
   quotaSeriesRemaining: string;
   quotaOf: string;
-  statusUnavailable: string;
   // Requests page
   requestsPageTitle: string;
   requestsPageSubtitle: string;
@@ -151,13 +147,6 @@ export interface TranslationDict {
   arr4kHelp: string;
   enabledLabel: string;
   keepKeyPlaceholder: string;
-  // Architecture page
-  blueprintTitle: string;
-  blueprintSubtitle: string;
-  blueprintTabPrompt: string;
-  blueprintTabDocker: string;
-  blueprintTabAndroid: string;
-  blueprintTabApi: string;
 }
 
 export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
@@ -165,7 +154,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     navGuide: 'Guide',
     navDiscover: 'Legg til ønske',
     navRequests: 'Mine ønsker',
-    navBlueprint: 'Arkitektur & Prompt',
     navAdmin: 'Adminpanel',
     signInPlex: 'Logg inn med Plex',
     signOut: 'Logg ut',
@@ -177,7 +165,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     plexAccessGranted: 'Plex-servertilgang bekreftet',
     roleAdmin: 'Administrator',
     roleUser: 'Plex-bruker',
-    profileTitle: 'Brukerprofil',
     closeModal: 'Lukk',
     languageLabel: 'Språk',
     languageSystemDefault: 'Systemstandard',
@@ -197,7 +184,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     cancelButton: 'Avbryt',
     copyToClipboard: 'Kopier',
     copied: 'Kopiert',
-    downloadFile: 'Last ned',
     errorGeneric: 'Noe gikk galt',
     guideHeading: 'Kommer til {server}',
     guideSubtitle: 'Filmer og episoder som kommer de neste {days} dagene.',
@@ -241,7 +227,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     quotaMoviesRemaining: 'Filmkvote igjen',
     quotaSeriesRemaining: 'Seriekvote igjen',
     quotaOf: 'av',
-    statusUnavailable: 'Ikke tilgjengelig',
     requestsPageTitle: 'Ønsker & kvoter',
     requestsPageSubtitle: 'Følg status på ønskene dine. Du får varsel når et ønske blir godkjent og når tittelen er klar.',
     notificationsTitle: 'Varsler',
@@ -290,18 +275,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     arr4kHelp: 'Valgfri egen server for 4K-innhold. Brukere kan da velge 4K når de sender ønske.',
     enabledLabel: 'Aktiv',
     keepKeyPlaceholder: 'La stå tom for å beholde nøkkel',
-    blueprintTitle: 'Systemarkitektur, Docker, Android & Utviklingsprompt',
-    blueprintSubtitle: 'Produksjonsklar Linux Docker Compose-stakk, Kotlin Jetpack Compose Android-app og komplett utviklingsprompt.',
-    blueprintTabPrompt: 'Utviklingsprompt',
-    blueprintTabDocker: 'Docker Compose (Linux)',
-    blueprintTabAndroid: 'Android-app (Kotlin)',
-    blueprintTabApi: 'API & Datamodell',
   },
   sv: {
     navGuide: 'Guide',
     navDiscover: 'Lägg till önskemål',
     navRequests: 'Mina önskemål',
-    navBlueprint: 'Arkitektur & Prompt',
     navAdmin: 'Adminpanel',
     signInPlex: 'Logga in med Plex',
     signOut: 'Logga ut',
@@ -313,7 +291,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     plexAccessGranted: 'Plex-serveråtkomst bekräftad',
     roleAdmin: 'Administratör',
     roleUser: 'Plex-användare',
-    profileTitle: 'Användarprofil',
     closeModal: 'Stäng',
     languageLabel: 'Språk',
     languageSystemDefault: 'Systemstandard',
@@ -333,7 +310,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     cancelButton: 'Avbryt',
     copyToClipboard: 'Kopiera',
     copied: 'Kopierat',
-    downloadFile: 'Ladda ner',
     errorGeneric: 'Något gick fel',
     guideHeading: 'Kommer till {server}',
     guideSubtitle: 'Filmer och avsnitt som kommer de närmaste {days} dagarna.',
@@ -377,7 +353,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     quotaMoviesRemaining: 'Filmkvot kvar',
     quotaSeriesRemaining: 'Seriekvot kvar',
     quotaOf: 'av',
-    statusUnavailable: 'Inte tillgänglig',
     requestsPageTitle: 'Önskemål & kvoter',
     requestsPageSubtitle: 'Följ status på dina önskemål. Du får en avisering när ett önskemål godkänns och när titeln är klar.',
     notificationsTitle: 'Aviseringar',
@@ -426,18 +401,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     arr4kHelp: 'Valfri egen server för 4K-innehåll. Användare kan då välja 4K när de skickar önskemål.',
     enabledLabel: 'Aktiv',
     keepKeyPlaceholder: 'Lämna tomt för att behålla nyckeln',
-    blueprintTitle: 'Systemarkitektur, Docker, Android & Utvecklingsprompt',
-    blueprintSubtitle: 'Produktionsklar Linux Docker Compose-stack, Kotlin Jetpack Compose Android-app och komplett utvecklingsprompt.',
-    blueprintTabPrompt: 'Utvecklingsprompt',
-    blueprintTabDocker: 'Docker Compose (Linux)',
-    blueprintTabAndroid: 'Android-app (Kotlin)',
-    blueprintTabApi: 'API & Datamodell',
   },
   da: {
     navGuide: 'Guide',
     navDiscover: 'Tilføj ønske',
     navRequests: 'Mine ønsker',
-    navBlueprint: 'Arkitektur & Prompt',
     navAdmin: 'Adminpanel',
     signInPlex: 'Log ind med Plex',
     signOut: 'Log ud',
@@ -449,7 +417,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     plexAccessGranted: 'Plex-serveradgang bekræftet',
     roleAdmin: 'Administrator',
     roleUser: 'Plex-bruger',
-    profileTitle: 'Brugerprofil',
     closeModal: 'Luk',
     languageLabel: 'Sprog',
     languageSystemDefault: 'Systemstandard',
@@ -469,7 +436,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     cancelButton: 'Annuller',
     copyToClipboard: 'Kopiér',
     copied: 'Kopieret',
-    downloadFile: 'Download',
     errorGeneric: 'Noget gik galt',
     guideHeading: 'Kommer til {server}',
     guideSubtitle: 'Film og afsnit der kommer de næste {days} dage.',
@@ -513,7 +479,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     quotaMoviesRemaining: 'Filmkvote tilbage',
     quotaSeriesRemaining: 'Seriekvote tilbage',
     quotaOf: 'af',
-    statusUnavailable: 'Ikke tilgængelig',
     requestsPageTitle: 'Ønsker & kvoter',
     requestsPageSubtitle: 'Følg status på dine ønsker. Du får besked, når et ønske godkendes, og når titlen er klar.',
     notificationsTitle: 'Notifikationer',
@@ -562,18 +527,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     arr4kHelp: 'Valgfri separat server til 4K-indhold. Brugere kan så vælge 4K, når de sender ønsker.',
     enabledLabel: 'Aktiv',
     keepKeyPlaceholder: 'Lad stå tom for at beholde nøglen',
-    blueprintTitle: 'Systemarkitektur, Docker, Android & Udviklingsprompt',
-    blueprintSubtitle: 'Produktionsklar Linux Docker Compose-stack, Kotlin Jetpack Compose Android-app og komplet udviklingsprompt.',
-    blueprintTabPrompt: 'Udviklingsprompt',
-    blueprintTabDocker: 'Docker Compose (Linux)',
-    blueprintTabAndroid: 'Android-app (Kotlin)',
-    blueprintTabApi: 'API & Datamodel',
   },
   fi: {
     navGuide: 'Opas',
     navDiscover: 'Lisää toive',
     navRequests: 'Omat toiveet',
-    navBlueprint: 'Arkkitehtuuri & Prompt',
     navAdmin: 'Hallintapaneeli',
     signInPlex: 'Kirjaudu Plexillä',
     signOut: 'Kirjaudu ulos',
@@ -585,7 +543,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     plexAccessGranted: 'Plex-palvelimen käyttöoikeus vahvistettu',
     roleAdmin: 'Ylläpitäjä',
     roleUser: 'Plex-käyttäjä',
-    profileTitle: 'Käyttäjäprofiili',
     closeModal: 'Sulje',
     languageLabel: 'Kieli',
     languageSystemDefault: 'Järjestelmän oletus',
@@ -605,7 +562,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     cancelButton: 'Peruuta',
     copyToClipboard: 'Kopioi',
     copied: 'Kopioitu',
-    downloadFile: 'Lataa',
     errorGeneric: 'Jokin meni pieleen',
     guideHeading: 'Tulossa palvelimelle {server}',
     guideSubtitle: 'Elokuvat ja jaksot, jotka ilmestyvät seuraavan {days} päivän aikana.',
@@ -649,7 +605,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     quotaMoviesRemaining: 'Elokuvakiintiötä jäljellä',
     quotaSeriesRemaining: 'Sarjakiintiötä jäljellä',
     quotaOf: '/',
-    statusUnavailable: 'Ei saatavilla',
     requestsPageTitle: 'Toiveet & kiintiöt',
     requestsPageSubtitle: 'Seuraa toiveidesi tilaa. Saat ilmoituksen, kun toive hyväksytään ja kun nimike on valmis.',
     notificationsTitle: 'Ilmoitukset',
@@ -698,18 +653,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     arr4kHelp: 'Valinnainen erillinen palvelin 4K-sisällölle. Käyttäjät voivat silloin valita 4K:n toivetta lähettäessään.',
     enabledLabel: 'Käytössä',
     keepKeyPlaceholder: 'Jätä tyhjäksi säilyttääksesi avaimen',
-    blueprintTitle: 'Järjestelmäarkkitehtuuri, Docker, Android & kehitysprompt',
-    blueprintSubtitle: 'Tuotantovalmis Linux Docker Compose -pino, Kotlin Jetpack Compose Android-sovellus ja täydellinen kehitysprompt.',
-    blueprintTabPrompt: 'Kehitysprompt',
-    blueprintTabDocker: 'Docker Compose (Linux)',
-    blueprintTabAndroid: 'Android-sovellus (Kotlin)',
-    blueprintTabApi: 'API & tietomalli',
   },
   en: {
     navGuide: 'Guide',
     navDiscover: 'Add a wish',
     navRequests: 'My wishes',
-    navBlueprint: 'Architecture & Prompt',
     navAdmin: 'Admin',
     signInPlex: 'Sign in with Plex',
     signOut: 'Sign out',
@@ -721,7 +669,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     plexAccessGranted: 'Plex server access verified',
     roleAdmin: 'Administrator',
     roleUser: 'Plex User',
-    profileTitle: 'User Profile',
     closeModal: 'Close',
     languageLabel: 'Language',
     languageSystemDefault: 'System default',
@@ -741,7 +688,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     cancelButton: 'Cancel',
     copyToClipboard: 'Copy',
     copied: 'Copied',
-    downloadFile: 'Download',
     errorGeneric: 'Something went wrong',
     guideHeading: 'Coming to {server}',
     guideSubtitle: 'Movies and episodes arriving in the next {days} days.',
@@ -785,7 +731,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     quotaMoviesRemaining: 'Movie quota left',
     quotaSeriesRemaining: 'Series quota left',
     quotaOf: 'of',
-    statusUnavailable: 'Unavailable',
     requestsPageTitle: 'Wishes & quotas',
     requestsPageSubtitle: 'Track your wishes. You are notified when a wish is approved and when the title is ready.',
     notificationsTitle: 'Notifications',
@@ -834,12 +779,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     arr4kHelp: 'Optional separate server for 4K content. Users can then pick 4K when sending a wish.',
     enabledLabel: 'Enabled',
     keepKeyPlaceholder: 'Leave empty to keep the key',
-    blueprintTitle: 'System Architecture, Docker, Android & Development Prompt',
-    blueprintSubtitle: 'Production-ready Linux Docker Compose stack, Kotlin Jetpack Compose Android app, and complete development prompt.',
-    blueprintTabPrompt: 'Development Prompt',
-    blueprintTabDocker: 'Docker Compose (Linux)',
-    blueprintTabAndroid: 'Android App (Kotlin)',
-    blueprintTabApi: 'API & Data Models',
   },
 };
 

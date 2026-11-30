@@ -3,7 +3,7 @@ import { Bell, Globe, LogIn, LogOut, Shield, User as UserIcon } from 'lucide-rea
 import type { AppNotification, BrandingConfig, LanguageCode, UserAccount } from '../types';
 import { SUPPORTED_LANGUAGES, type TranslationDict } from '../i18n/translations';
 
-export type ActiveView = 'guide' | 'discover' | 'requests' | 'blueprint' | 'admin';
+export type ActiveView = 'guide' | 'discover' | 'requests' | 'admin';
 
 interface TopNavProps {
   branding: BrandingConfig;
@@ -64,7 +64,6 @@ export const TopNav: React.FC<TopNavProps> = ({
     { id: 'guide', label: t.navGuide },
     { id: 'discover', label: t.navDiscover },
     { id: 'requests', label: t.navRequests },
-    { id: 'blueprint', label: t.navBlueprint },
     ...(currentUser?.role === 'admin' ? [{ id: 'admin' as ActiveView, label: t.navAdmin, adminOnly: true }] : []),
   ];
 
