@@ -313,3 +313,28 @@ export interface TitleDetails {
   requestedSeasons?: { hd: number[]; '4k': number[] };
   existingRequest?: MediaRequest;
 }
+
+// --- Upcoming movies ("Filmer som kommer") ---
+
+export interface UpcomingMovie {
+  tmdbId: number;
+  title: string;
+  year?: number;
+  posterUrl?: string;
+  overview?: string;
+  inCinemas?: string;
+  digitalRelease?: string;
+  qualities: Array<'hd' | '4k'>;
+}
+
+export interface UpcomingResponse {
+  /** Waiting for a digital release date. */
+  unknownDigital: UpcomingMovie[];
+  /** Digital date known, but later than the guide shows. */
+  laterDigital: UpcomingMovie[];
+  /** Out digitally but not downloaded yet. */
+  waiting: UpcomingMovie[];
+  configured: boolean;
+  guideDays: number;
+  warnings: string[];
+}

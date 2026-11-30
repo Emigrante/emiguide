@@ -4,7 +4,7 @@ import type { AppNotification, BrandingConfig, LanguageCode, UserAccount } from 
 import { SUPPORTED_LANGUAGES, type TranslationDict } from '../i18n/translations';
 import { quotaDisplay } from '../utils/quota';
 
-export type ActiveView = 'guide' | 'discover' | 'requests' | 'admin';
+export type ActiveView = 'guide' | 'upcoming' | 'discover' | 'requests' | 'admin';
 
 interface TopNavProps {
   branding: BrandingConfig;
@@ -63,6 +63,7 @@ export const TopNav: React.FC<TopNavProps> = ({
 
   const navItems: Array<{ id: ActiveView; label: string; adminOnly?: boolean }> = [
     { id: 'guide', label: t.navGuide },
+    { id: 'upcoming', label: t.navUpcoming },
     { id: 'discover', label: t.navDiscover },
     { id: 'requests', label: t.navRequests },
     ...(currentUser?.role === 'admin' ? [{ id: 'admin' as ActiveView, label: t.navAdmin, adminOnly: true }] : []),

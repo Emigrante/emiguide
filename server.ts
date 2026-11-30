@@ -30,6 +30,7 @@ import { decryptSecret, encryptSecret, generateToken, secretsMatch } from './ser
 import { applyEmailPatch, emailLogo, requestMacroValues, sendEmail, sendRequestEmail, toPublicEmail } from './server/email.ts';
 import { canRequest, mergePermissions, mergeQuota, publicUser, quotaRemaining } from './server/quota.ts';
 import { buildGuide } from './server/guide.ts';
+import { buildUpcoming } from './server/upcoming.ts';
 import { clearCache } from './server/http.ts';
 import {
   createNotificationForRequestEvent,
@@ -410,6 +411,20 @@ async function startServer() {
     }
   });
 
+  // --- Movies waiting for a digital release ("Filmer som kommer") ---
+  app.get('/api/upcoming', async (req, res) => {
+    const db = loadStore();
+    if (!getEffectiveUser(req, db)) {
+      res.status(401).json({ error: 'Krever innlogging med Plex' });
+      return;
+    }
+    try {
+      res.json(await buildUpcoming(db, langParam(req, db)));
+    } catch (err) {
+      res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke hente filmer' });
+    }
+  });
+
   // --- Discover ("Legg til ønske") ---
   app.get('/api/discover', async (req, res) => {
     const db = loadStore();
@@ -418,10 +433,11 @@ async function startServer() {
       return;
     }
     const suggestedTheme = seasonalThemeFor(new Date());
-    const rawTheme = String(req.query.theme ?? 'auto');
+    // No theme unless the user picks one; 'auto' (the season's theme) is still accepted.
+    const rawTheme = String(req.query.theme ?? 'general');
     const theme: SeasonalTheme | null =
       rawTheme === 'auto' ? suggestedTheme : THEMES.includes(rawTheme as SeasonalTheme) ? (rawTheme as SeasonalTheme) : null;
-    const type: MediaType = req.query.type === 'series' ? 'series' : 'movie';
+    const type: MediaType | 'all' = req.query.type === 'series' ? 'series' : req.query.type === 'movie' ? 'movie' : 'all';
     const page = Math.max(1, Math.min(500, Number(req.query.page) || 1));
     const query = String(req.query.q || '').trim();
 
@@ -439,6 +455,7 @@ async function startServer() {
       ]);
       // Hide everything that is already on the server (in Sonarr/Radarr, regular or 4K).
       const items = result.items
+        .filter((item) => type === 'all' || item.type === type)
         .filter((item) => {
           const has = onServer(index, item.type, item.tmdbId);
           return !has.hd && !has['4k'];
@@ -1009,6 +1026,7 @@ async function startServer() {
         appendLog(db, 'info', reqRecord.mediaType === 'movie' ? 'radarr' : 'sonarr', `"${reqRecord.mediaTitle}" lagt til i ${service} og søk startet.`);
         clearCache('arr:');
         clearCache('guide:');
+        clearCache('upcoming:');
       } catch (err) {
         const message = err instanceof Error ? err.message : 'ukjent feil';
         reqRecord.status = 'failed';
@@ -1136,6 +1154,7 @@ async function startServer() {
     // New downloads change what the guide and "already on server" checks should show.
     clearCache('arr:');
     clearCache('guide:');
+    clearCache('upcoming:');
 
     const matches = db.requests.filter((r) => {
       if (r.status === 'declined' || r.status === 'available') return false;

@@ -32,11 +32,12 @@ Forsiden viser hva som kommer til serveren de neste dagene: nye episoder, premie
 
 ## Hva kan den gjøre?
 
-- **TV- og filmguide på forsiden:** Viser hva som kommer fra Sonarr og Radarr de neste dagene (antall dager settes i Adminpanelet), gruppert per dag. Hver episode og film får merker:
+- **TV- og filmguide på forsiden:** Viser nye episoder og digitale filmutgivelser fra Sonarr og Radarr de neste dagene (kino- og Blu-ray/DVD-datoer tas ikke med) (antall dager settes i Adminpanelet), gruppert per dag. Hver episode og film får merker:
   - **Seriepremiere** og **Sesongpremiere** (med egne filtre)
   - **Sesongavslutning**, **Serieavslutning** og **Midtsesongavslutning** når informasjonen finnes
   - **4K** når tittelen også ligger på en 4K-server, og **Lastet ned** når filen er på plass
-- **Legg til ønske:** Viser populære filmer og serier som *ikke* finnes på serveren. Listen velger automatisk tema etter årstiden (jul, påske, halloween, valentinsdag, sommer). Temaet kan byttes eller fjernes for å se generelt populære titler, og det finnes søk etter bestemte titler.
+- **Legg til ønske:** Viser populære filmer og serier som *ikke* finnes på serveren, med valg mellom Alle (standard), Filmer og Serier. Trykk på et tema (jul, påske, halloween, valentinsdag, sommer) for å få titler for høytiden; trykk igjen for å gå tilbake til generelt populære titler. Det finnes også søk etter bestemte titler.
+- **Filmer som kommer:** Filmer i Radarr som lastes ned automatisk når de kommer ut digitalt, men som ikke har dato for digital utgivelse ennå. Kinodatoen vises når den er kjent. Siden viser også filmer med digital dato etter guidens periode, og filmer som er ute digitalt men ikke lastet ned ennå.
 - **Ønsker rett til Sonarr/Radarr:** Brukeren velger sesonger og eventuelt 4K. Administrator godkjenner under **Mine ønsker**, og tittelen legges da rett inn i Sonarr eller Radarr (vanlig eller 4K) med valgt kvalitetsprofil og rotmappe, og søk startes. Status oppdateres automatisk til *Tilgjengelig* når filen er lastet ned.
 - **Kvoter og tilgang:** Hver bruker har egen film- og seriekvote med antall per dag, uke, måned eller år, eller ubegrenset. Avslåtte ønsker teller ikke. Administrator velger hva hver bruker kan ønske (TV-serier, TV-serier 4K, filmer, filmer 4K) og hva nye brukere får som standard.
 - **Valg av sesonger:** Ved ønske om en serie velges sesongene. Sesonger som allerede er på serveren eller allerede er ønsket vises, men kan ikke velges på nytt.

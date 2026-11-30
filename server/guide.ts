@@ -96,9 +96,9 @@ async function collectItems(
         } else {
           const movies = await getCalendar<RadarrCalendarMovie>(db, service, start, end);
           for (const movie of movies) {
+            // Only digital releases matter: the server downloads web releases, not cinema or disc.
             const releases: Array<['digital' | 'physical', string | undefined]> = [
               ['digital', movie.digitalRelease],
-              ['physical', movie.physicalRelease],
             ];
             for (const [kind, date] of releases) {
               if (!date) continue;
@@ -207,7 +207,7 @@ function demoGuide(days: number): GuideItem[] {
     { day: 0, hour: 1, type: 'series', title: 'Midnattshavnen', posterKey: 'poster_midnight_harbor', seasonNumber: 1, episodeNumber: 10, episodeTitle: 'Siste anløp', markers: ['season_finale'], qualities: ['hd', '4k'], downloaded: true, availableAt: at(0, 2.25), network: 'TV 2' },
     { day: 1, hour: 20, type: 'movie', title: 'Solaris Orbit', posterKey: 'poster_solaris_orbit', releaseKind: 'digital', markers: [], qualities: ['hd', '4k'], downloaded: false, year: 2026 },
     { day: 2, hour: 21, type: 'series', title: 'Arktisk Signal', posterKey: 'poster_arctic_signal', seasonNumber: 1, episodeNumber: 1, episodeTitle: 'Pilot', markers: ['series_premiere'], qualities: ['hd'], downloaded: false, network: 'HBO Max' },
-    { day: 3, hour: 9, type: 'movie', title: 'Obsidiankronen', posterKey: 'poster_obsidian_crown', releaseKind: 'physical', markers: [], qualities: ['hd'], downloaded: false, year: 2025 },
+    { day: 3, hour: 9, type: 'movie', title: 'Obsidiankronen', posterKey: 'poster_obsidian_crown', releaseKind: 'digital', markers: [], qualities: ['hd'], downloaded: false, year: 2025 },
     { day: 4, hour: 21, type: 'series', title: 'Kystvakt: Nord', posterKey: 'poster_midnight_harbor', seasonNumber: 4, episodeNumber: 8, episodeTitle: 'Storm', markers: ['series_finale'], qualities: ['hd'], downloaded: false, network: 'TV 2' },
     { day: 6, hour: 20, type: 'movie', title: 'Nordlys: Ekspedisjonen', posterKey: 'poster_nordlys', releaseKind: 'digital', markers: [], qualities: ['4k'], downloaded: false, year: 2026 },
     { day: 8, hour: 21, type: 'series', title: 'Skygger ved fjorden', posterKey: 'poster_fjord_shadow', seasonNumber: 3, episodeNumber: 2, episodeTitle: 'Vraket', markers: [], qualities: ['hd'], downloaded: false, network: 'NRK1' },

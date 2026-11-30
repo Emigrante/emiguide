@@ -19,6 +19,7 @@ import { applyBrandPaletteToDocument } from './utils/paletteExtractor';
 import { TopNav, type ActiveView } from './components/TopNav';
 import { GuideView } from './components/GuideView';
 import { DiscoverView } from './components/DiscoverView';
+import { UpcomingView } from './components/UpcomingView';
 import { TitleDetailModal } from './components/TitleDetailModal';
 import { RequestsView } from './components/RequestsView';
 import { AdminView } from './components/AdminView';
@@ -412,6 +413,13 @@ export default function App() {
           <GuideView
             language={language}
             serverName={branding.serverName}
+            t={t}
+            requestHeaders={requestHeaders}
+            onSelectTitle={(type, tmdbId) => setSelectedTitle({ type, tmdbId })}
+          />
+        ) : activeView === 'upcoming' ? (
+          <UpcomingView
+            language={language}
             t={t}
             requestHeaders={requestHeaders}
             onSelectTitle={(type, tmdbId) => setSelectedTitle({ type, tmdbId })}

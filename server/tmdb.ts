@@ -77,11 +77,21 @@ interface TmdbTranslation {
   data: { title?: string; name?: string; overview?: string };
 }
 
-/** Picks the official title and overview for the language, falling back to English, then the original. */
+/** Whether a title was made in the chosen language (then its original title *is* the local title). */
+export function isOriginalLanguage(originalLanguage: string | undefined, lang: LanguageCode): boolean {
+  return Boolean(originalLanguage) && TRANSLATION_CODES[lang].includes(originalLanguage!);
+}
+
+/**
+ * Picks the official title and overview for the language.
+ * Order: a translation in that language → the original title when the title was made in that language
+ * (TMDB has no separate translation then, e.g. «Norges dummeste») → English → whatever TMDB returned.
+ */
 function pickLocalized(
   lang: LanguageCode,
   translations: TmdbTranslation[] | undefined,
-  fallback: { title: string; overview?: string }
+  fallback: { title: string; overview?: string },
+  original: { language?: string; title: string; overview?: string }
 ): { title: string; overview?: string } {
   const list = translations || [];
   const find = (codes: string[], field: 'title' | 'overview') => {
@@ -94,10 +104,20 @@ function pickLocalized(
     }
     return undefined;
   };
-  const order = [...TRANSLATION_CODES[lang], ...(lang === 'en' ? [] : ['en'])];
+  const own = TRANSLATION_CODES[lang];
+  const english = lang === 'en' ? [] : ['en'];
+  const madeInLanguage = isOriginalLanguage(original.language, lang);
   return {
-    title: find(order, 'title') || fallback.title,
-    overview: find(order, 'overview') || fallback.overview,
+    title:
+      find(own, 'title') ||
+      (madeInLanguage && original.title ? original.title : undefined) ||
+      find(english, 'title') ||
+      fallback.title,
+    overview:
+      find(own, 'overview') ||
+      (madeInLanguage && original.overview ? original.overview : undefined) ||
+      find(english, 'overview') ||
+      fallback.overview,
   };
 }
 
@@ -109,6 +129,7 @@ interface TmdbDetails {
   name?: string;
   original_title?: string;
   original_name?: string;
+  original_language?: string;
   overview?: string;
   release_date?: string;
   first_air_date?: string;
@@ -135,10 +156,14 @@ export function getDetails(db: StoredDatabase, type: MediaType, tmdbId: number, 
       append_to_response: 'translations,external_ids',
     });
     const original = d.original_title || d.original_name || '';
-    const localized = pickLocalized(lang, d.translations?.translations, {
-      title: d.title || d.name || original,
-      overview: d.overview,
-    });
+    // The overview in the original language is the translation entry for that language, if any.
+    const originalEntry = d.translations?.translations.find((t) => t.iso_639_1 === d.original_language);
+    const localized = pickLocalized(
+      lang,
+      d.translations?.translations,
+      { title: d.title || d.name || original, overview: d.overview },
+      { language: d.original_language, title: original, overview: originalEntry?.data.overview }
+    );
     const date = d.release_date || d.first_air_date;
     const runtime = d.runtime || d.episode_run_time?.[0];
     return {
@@ -221,9 +246,11 @@ interface TmdbList {
   results: TmdbListResult[];
 }
 
-function toDiscoverItem(r: TmdbListResult, type: MediaType): DiscoverItem {
+function toDiscoverItem(r: TmdbListResult, type: MediaType, lang: LanguageCode): DiscoverItem {
   const date = r.release_date || r.first_air_date;
-  const title = r.title || r.name || r.original_title || r.original_name || '';
+  const original0 = r.original_title || r.original_name;
+  // Made in the chosen language: the original title is the local title (TMDB may return English otherwise).
+  const title = (isOriginalLanguage(r.original_language, lang) && original0) || r.title || r.name || original0 || '';
   const original = r.original_title || r.original_name;
   return {
     tmdbId: r.id,
@@ -272,32 +299,59 @@ function resolveKeywordId(db: StoredDatabase, theme: SeasonalTheme): Promise<num
   });
 }
 
-export async function discoverTitles(
+function fetchList(
   db: StoredDatabase,
-  opts: { type: MediaType; theme: SeasonalTheme | null; page: number; lang: LanguageCode }
-): Promise<{ items: DiscoverItem[]; page: number; totalPages: number }> {
-  const kind = opts.type === 'movie' ? 'movie' : 'tv';
-  const language = TMDB_LANGUAGE[opts.lang];
-  const list = await cached(`tmdb:list:${kind}:${opts.theme || 'general'}:${opts.page}:${opts.lang}`, 3 * HOUR, async () => {
-    if (opts.theme) {
-      const keywordId = await resolveKeywordId(db, opts.theme);
+  kind: 'movie' | 'tv',
+  theme: SeasonalTheme | null,
+  page: number,
+  lang: LanguageCode
+): Promise<TmdbList> {
+  const language = TMDB_LANGUAGE[lang];
+  return cached(`tmdb:list:${kind}:${theme || 'general'}:${page}:${lang}`, 3 * HOUR, async () => {
+    if (theme) {
+      const keywordId = await resolveKeywordId(db, theme);
       if (keywordId) {
         return tmdbFetch<TmdbList>(db, `/discover/${kind}`, {
           with_keywords: keywordId,
           sort_by: 'popularity.desc',
           include_adult: 'false',
           'vote_count.gte': 10,
-          page: opts.page,
+          page,
           language,
         });
       }
     }
-    return tmdbFetch<TmdbList>(db, `/trending/${kind}/week`, { page: opts.page, language });
+    return tmdbFetch<TmdbList>(db, `/trending/${kind}/week`, { page, language });
   });
-  const raw = list.results.filter((r) => !r.adult);
-  const items = raw.map((r) => toDiscoverItem(r, opts.type));
+}
+
+/** Popular titles; `type: 'all'` mixes movies and series (alternating, both sorted by popularity). */
+export async function discoverTitles(
+  db: StoredDatabase,
+  opts: { type: MediaType | 'all'; theme: SeasonalTheme | null; page: number; lang: LanguageCode }
+): Promise<{ items: DiscoverItem[]; page: number; totalPages: number }> {
+  const kinds: Array<'movie' | 'tv'> = opts.type === 'all' ? ['movie', 'tv'] : [opts.type === 'movie' ? 'movie' : 'tv'];
+  const lists = await Promise.all(kinds.map((k) => fetchList(db, k, opts.theme, opts.page, opts.lang)));
+  const perKind = lists.map((list, i) => {
+    const type: MediaType = kinds[i] === 'movie' ? 'movie' : 'series';
+    const raw = list.results.filter((r) => !r.adult);
+    return { raw, items: raw.map((r) => toDiscoverItem(r, type, opts.lang)) };
+  });
+  // Interleave movie, series, movie, series … so "Alle" shows both from the top.
+  const raw: TmdbListResult[] = [];
+  const items: DiscoverItem[] = [];
+  const longest = Math.max(...perKind.map((p) => p.items.length));
+  for (let i = 0; i < longest; i++) {
+    for (const p of perKind) {
+      if (p.items[i]) {
+        items.push(p.items[i]);
+        raw.push(p.raw[i]);
+      }
+    }
+  }
   await improveTitles(db, items, raw, opts.lang);
-  return { items, page: list.page, totalPages: Math.min(list.total_pages, 500) };
+  const totalPages = Math.min(500, Math.max(...lists.map((l) => l.total_pages)));
+  return { items, page: opts.page, totalPages };
 }
 
 export async function searchTitles(
@@ -313,7 +367,7 @@ export async function searchTitles(
     language: TMDB_LANGUAGE[lang],
   });
   const raw = list.results.filter((r) => (r.media_type === 'movie' || r.media_type === 'tv') && !r.adult);
-  const items = raw.map((r) => toDiscoverItem(r, r.media_type === 'movie' ? 'movie' : 'series'));
+  const items = raw.map((r) => toDiscoverItem(r, r.media_type === 'movie' ? 'movie' : 'series', lang));
   await improveTitles(db, items, raw, lang);
   return { items, page: list.page, totalPages: Math.min(list.total_pages, 500) };
 }

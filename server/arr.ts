@@ -283,6 +283,30 @@ export async function addSeries(
   return created.id!;
 }
 
+// --- Movies -----------------------------------------------------------------
+
+export interface RadarrMovie {
+  id: number;
+  title: string;
+  year?: number;
+  tmdbId: number;
+  overview?: string;
+  monitored?: boolean;
+  hasFile?: boolean;
+  status?: string;
+  inCinemas?: string;
+  digitalRelease?: string;
+  physicalRelease?: string;
+  images?: Array<{ coverType: string; remoteUrl?: string }>;
+}
+
+/** All movies in a Radarr instance (cached for a few minutes). */
+export function listMovies(db: StoredDatabase, service: ArrServiceKey): Promise<RadarrMovie[]> {
+  return cached(`arr:movies:${service}`, 5 * MINUTE, () =>
+    arrFetch<RadarrMovie[]>(db.integrations[service], '/api/v3/movie', {}, 30000)
+  );
+}
+
 // --- Series details ---------------------------------------------------------
 
 export interface ArrEpisode {

@@ -96,6 +96,16 @@ export interface TranslationDict {
   noRequestAccess: string;
   selectAllSeasons: string;
   selectNoSeasons: string;
+  navUpcoming: string;
+  upcomingSubtitle: string;
+  upcomingUnknownHeading: string;
+  upcomingLaterHeading: string;
+  upcomingWaitingHeading: string;
+  upcomingCinema: string;
+  upcomingCinemaUnknown: string;
+  upcomingDigital: string;
+  upcomingEmpty: string;
+  upcomingNotConfigured: string;
   seasonOnServer: string;
   seasonRequested: string;
   tabEmail: string;
@@ -243,6 +253,16 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     noRequestAccess: 'Du har ikke tilgang til å ønske dette. Kontakt administrator.',
     selectAllSeasons: 'Velg alle',
     selectNoSeasons: 'Fjern alle',
+    navUpcoming: 'Filmer som kommer',
+    upcomingSubtitle: 'Filmer som er lagt til og lastes ned automatisk så snart de kommer ut digitalt. Datoen for digital utgivelse er ikke kjent ennå for disse, men kinodatoen vises når den finnes.',
+    upcomingUnknownHeading: 'Venter på dato for digital utgivelse',
+    upcomingLaterHeading: 'Digital utgivelse senere enn guiden ({days} dager)',
+    upcomingWaitingHeading: 'Ute digitalt, venter på nedlasting',
+    upcomingCinema: 'Kino {date}',
+    upcomingCinemaUnknown: 'Kinodato ukjent',
+    upcomingDigital: 'Digitalt {date}',
+    upcomingEmpty: 'Ingen filmer venter akkurat nå.',
+    upcomingNotConfigured: 'Radarr er ikke satt opp ennå. Administrator kan legge det inn i Adminpanelet.',
     seasonOnServer: 'På serveren',
     seasonRequested: 'Ønsket',
     tabEmail: 'E-post',
@@ -385,6 +405,16 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     noRequestAccess: 'Du har inte behörighet att önska detta. Kontakta administratören.',
     selectAllSeasons: 'Välj alla',
     selectNoSeasons: 'Avmarkera alla',
+    navUpcoming: 'Filmer som kommer',
+    upcomingSubtitle: 'Filmer som har lagts till och laddas ner automatiskt så fort de släpps digitalt. Datumet för digital release är inte känt ännu, men biopremiären visas när den finns.',
+    upcomingUnknownHeading: 'Väntar på datum för digital release',
+    upcomingLaterHeading: 'Digital release senare än guiden ({days} dagar)',
+    upcomingWaitingHeading: 'Släppt digitalt, väntar på nedladdning',
+    upcomingCinema: 'Bio {date}',
+    upcomingCinemaUnknown: 'Biopremiär okänd',
+    upcomingDigital: 'Digitalt {date}',
+    upcomingEmpty: 'Inga filmer väntar just nu.',
+    upcomingNotConfigured: 'Radarr är inte konfigurerat ännu. Administratören kan lägga till det i Adminpanelen.',
     seasonOnServer: 'På servern',
     seasonRequested: 'Önskad',
     tabEmail: 'E-post',
@@ -527,6 +557,16 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     noRequestAccess: 'Du har ikke adgang til at ønske dette. Kontakt administratoren.',
     selectAllSeasons: 'Vælg alle',
     selectNoSeasons: 'Fravælg alle',
+    navUpcoming: 'Film på vej',
+    upcomingSubtitle: 'Film der er tilføjet og downloades automatisk, så snart de udkommer digitalt. Datoen for digital udgivelse kendes ikke endnu, men biografpremieren vises, når den findes.',
+    upcomingUnknownHeading: 'Venter på dato for digital udgivelse',
+    upcomingLaterHeading: 'Digital udgivelse senere end guiden ({days} dage)',
+    upcomingWaitingHeading: 'Udkommet digitalt, venter på download',
+    upcomingCinema: 'Biograf {date}',
+    upcomingCinemaUnknown: 'Biografdato ukendt',
+    upcomingDigital: 'Digitalt {date}',
+    upcomingEmpty: 'Ingen film venter lige nu.',
+    upcomingNotConfigured: 'Radarr er ikke sat op endnu. Administratoren kan tilføje det i Adminpanelet.',
     seasonOnServer: 'På serveren',
     seasonRequested: 'Ønsket',
     tabEmail: 'E-mail',
@@ -669,6 +709,16 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     noRequestAccess: 'Sinulla ei ole oikeutta toivoa tätä. Ota yhteyttä ylläpitäjään.',
     selectAllSeasons: 'Valitse kaikki',
     selectNoSeasons: 'Poista valinnat',
+    navUpcoming: 'Tulevat elokuvat',
+    upcomingSubtitle: 'Elokuvat, jotka on lisätty ja ladataan automaattisesti heti, kun ne julkaistaan digitaalisesti. Digijulkaisun päivämäärää ei vielä tiedetä, mutta elokuvateatteriensi-ilta näytetään, jos se on tiedossa.',
+    upcomingUnknownHeading: 'Odottaa digijulkaisun päivämäärää',
+    upcomingLaterHeading: 'Digijulkaisu oppaan jakson jälkeen ({days} päivää)',
+    upcomingWaitingHeading: 'Julkaistu digitaalisesti, odottaa latausta',
+    upcomingCinema: 'Teatterissa {date}',
+    upcomingCinemaUnknown: 'Teatteriensi-ilta tuntematon',
+    upcomingDigital: 'Digitaalisesti {date}',
+    upcomingEmpty: 'Mikään elokuva ei odota juuri nyt.',
+    upcomingNotConfigured: 'Radarria ei ole vielä määritetty. Ylläpitäjä voi lisätä sen hallintapaneelissa.',
     seasonOnServer: 'Palvelimella',
     seasonRequested: 'Toivottu',
     tabEmail: 'Sähköposti',
@@ -811,6 +861,16 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     noRequestAccess: 'You do not have access to wish for this. Contact the administrator.',
     selectAllSeasons: 'Select all',
     selectNoSeasons: 'Clear all',
+    navUpcoming: 'Upcoming movies',
+    upcomingSubtitle: 'Movies that have been added and will download automatically as soon as they are released digitally. The digital release date is not known yet, but the cinema date is shown when available.',
+    upcomingUnknownHeading: 'Waiting for a digital release date',
+    upcomingLaterHeading: 'Digital release later than the guide ({days} days)',
+    upcomingWaitingHeading: 'Out digitally, waiting for download',
+    upcomingCinema: 'Cinema {date}',
+    upcomingCinemaUnknown: 'Cinema date unknown',
+    upcomingDigital: 'Digital {date}',
+    upcomingEmpty: 'No movies are waiting right now.',
+    upcomingNotConfigured: 'Radarr has not been set up yet. The administrator can add it in the Admin panel.',
     seasonOnServer: 'On server',
     seasonRequested: 'Wished',
     tabEmail: 'E-mail',

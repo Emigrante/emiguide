@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Egg, Gift, Ghost, Heart, Loader2, Search, Sparkles, Star, Sun, X } from 'lucide-react';
+import { Egg, Gift, Ghost, Heart, Loader2, Search, Star, Sun, X } from 'lucide-react';
 import type { DiscoverItem, DiscoverResponse, LanguageCode, MediaType, SeasonalTheme } from '../types';
 import { fill, type TranslationDict } from '../i18n/translations';
 import { POSTER_PLACEHOLDER, resolvePosterSrc } from '../utils/mediaArtwork';
@@ -13,8 +13,7 @@ interface DiscoverViewProps {
   refreshToken: number;
 }
 
-/** 'auto' = let the server pick the theme for the current season. */
-type ThemeChoice = SeasonalTheme | null | 'auto';
+type TypeFilter = MediaType | 'all';
 
 const THEMES: Array<{ id: SeasonalTheme; Icon: React.FC<{ className?: string }> }> = [
   { id: 'christmas', Icon: Gift },
@@ -35,22 +34,19 @@ function themeLabel(theme: SeasonalTheme, t: TranslationDict): string {
 }
 
 export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, requestHeaders, onSelectTitle, refreshToken }) => {
-  const [type, setType] = useState<MediaType>('movie');
-  const [theme, setTheme] = useState<ThemeChoice>('auto');
+  // Defaults: movies and series together, and no theme until the user picks one.
+  const [type, setType] = useState<TypeFilter>('all');
+  const [theme, setTheme] = useState<SeasonalTheme | null>(null);
   const [queryInput, setQueryInput] = useState('');
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<DiscoverItem[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [configured, setConfigured] = useState(true);
-  const [suggested, setSuggested] = useState<SeasonalTheme | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestSeq = useRef(0);
-  // Set when the first ("auto") response tells us which theme the server picked,
-  // so switching the chip to that theme does not trigger a second identical fetch.
-  const skipNextFetch = useRef(false);
-  const themeParam = theme === 'auto' ? 'auto' : theme || 'general';
+  const themeParam = theme || 'general';
 
   // Debounce the search box.
   useEffect(() => {
@@ -75,11 +71,6 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
       if (!res.ok) throw new Error(body.error || t.errorGeneric);
       if (seq !== requestSeq.current) return; // a newer request replaced this one
       setConfigured(body.configured);
-      setSuggested(body.suggestedTheme);
-      if (theme === 'auto' && !query) {
-        skipNextFetch.current = true;
-        setTheme(body.theme);
-      }
       setItems((prev) => {
         if (!append) return body.items;
         const seen = new Set(prev.map((i) => `${i.type}-${i.tmdbId}`));
@@ -95,20 +86,34 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
   };
 
   useEffect(() => {
-    if (skipNextFetch.current) {
-      skipNextFetch.current = false;
-      return;
-    }
     void fetchPage(1, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language, type, themeParam, query, refreshToken]);
 
-  const selectTheme = (next: SeasonalTheme | null) => {
+  /** Clicking a theme turns it on; clicking it again turns it off (back to popular titles). */
+  const selectTheme = (next: SeasonalTheme) => {
     setTheme((current) => (current === next ? null : next));
   };
 
-  const activeTheme = theme === 'auto' ? null : theme;
+  const activeTheme = theme;
   const searching = query !== '';
+
+  const typeToggle = (
+    <div className="flex items-center rounded-lg border border-white/[0.08] bg-[#131924] p-1 self-start">
+      {(['all', 'movie', 'series'] as const).map((tp) => (
+        <button
+          key={tp}
+          type="button"
+          onClick={() => setType(tp)}
+          className={`rounded-md px-3.5 py-1.5 text-xs font-medium cursor-pointer ${
+            type === tp ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          {tp === 'all' ? t.filterAll : tp === 'movie' ? t.filterMovies : t.filterSeries}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -146,22 +151,13 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
       ) : (
         <>
           {searching ? (
-            <p className="text-sm text-slate-300">{fill(t.searchResultsFor, { q: query })}</p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-slate-300">{fill(t.searchResultsFor, { q: query })}</p>
+              {typeToggle}
+            </div>
           ) : (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTheme(null)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                    activeTheme === null
-                      ? 'border-[var(--brand-primary)] bg-white/[0.06] text-white'
-                      : 'border-white/[0.1] text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {t.themeGeneral}
-                </button>
                 {THEMES.map(({ id, Icon }) => (
                   <button
                     key={id}
@@ -179,24 +175,8 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
                     {activeTheme === id && <X className="h-3 w-3 text-slate-400" />}
                   </button>
                 ))}
-                {activeTheme && activeTheme === suggested && (
-                  <span className="text-[11px] text-slate-500">{t.themeAutoHint}</span>
-                )}
               </div>
-              <div className="flex items-center rounded-lg border border-white/[0.08] bg-[#131924] p-1 self-start">
-                {(['movie', 'series'] as const).map((tp) => (
-                  <button
-                    key={tp}
-                    type="button"
-                    onClick={() => setType(tp)}
-                    className={`rounded-md px-3.5 py-1.5 text-xs font-medium cursor-pointer ${
-                      type === tp ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {tp === 'movie' ? t.filterMovies : t.filterSeries}
-                  </button>
-                ))}
-              </div>
+              {typeToggle}
             </div>
           )}
 
@@ -253,7 +233,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
                     <p className="text-sm font-semibold text-white leading-snug line-clamp-2">{item.title}</p>
                     <p className="text-xs text-slate-400">
                       {item.year ?? ''}
-                      {searching && ` · ${item.type === 'movie' ? t.movieLabel : t.seriesLabel}`}
+                      {(searching || type === 'all') && ` · ${item.type === 'movie' ? t.movieLabel : t.seriesLabel}`}
                     </p>
                   </div>
                 </button>
