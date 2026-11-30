@@ -7,3 +7,6 @@ data/
 *.log
 .env*
 !.env.example
+
+# Visual Studio
+.vs/
