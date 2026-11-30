@@ -440,6 +440,8 @@ async function startServer() {
     const type: MediaType | 'all' = req.query.type === 'series' ? 'series' : req.query.type === 'movie' ? 'movie' : 'all';
     const page = Math.max(1, Math.min(500, Number(req.query.page) || 1));
     const query = String(req.query.q || '').trim();
+    // Only titles originally in Norwegian, Swedish or Danish.
+    const nordic = req.query.nordic === '1';
 
     if (!isTmdbReady(db)) {
       const empty: DiscoverResponse = { items: [], page: 1, totalPages: 0, theme, suggestedTheme, configured: false };
@@ -450,7 +452,7 @@ async function startServer() {
     try {
       const lang = langParam(req, db);
       const [result, index] = await Promise.all([
-        query ? searchTitles(db, query, page, lang) : discoverTitles(db, { type, theme, page, lang }),
+        query ? searchTitles(db, query, page, lang, nordic) : discoverTitles(db, { type, theme, page, lang, nordic }),
         getLibraryIndex(db),
       ]);
       // Hide everything that is already on the server (in Sonarr/Radarr, regular or 4K).

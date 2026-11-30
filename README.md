@@ -2,7 +2,9 @@
 
 **MediaNexus** er en selvhostet TV- og filmguide og ønskeportal for **Plex**, **Sonarr** og **Radarr**, med metadata og lokale titler fra **TMDB**. Den kjøres i Docker-containeren **`PlexGuide`**, eller direkte med Node.js.
 
-Forsiden viser hva som kommer til serveren de neste dagene: nye episoder, premierer, sesong- og serieavslutninger og filmutgivelser. Under **Legg til ønske** ser brukerne populære titler som ikke finnes på serveren ennå, og kan ønske dem. Ønsker godkjennes av administrator og legges rett inn i Sonarr eller Radarr.
+Forsiden viser hva som kommer til serveren de neste dagene: nye episoder, premierer, sesong- og serieavslutninger og digitale filmutgivelser. **Filmer som kommer** viser filmer som venter på digital utgivelse. Under **Legg til ønske** ser brukerne populære titler som ikke finnes på serveren ennå, og kan ønske dem. Ønsker godkjennes av administrator og legges rett inn i Sonarr eller Radarr.
+
+Docker-imaget bygges automatisk og publiseres til GitHub Container Registry: **`ghcr.io/emigrante/plexguide`**.
 
 ---
 
@@ -11,13 +13,14 @@ Forsiden viser hva som kommer til serveren de neste dagene: nye episoder, premie
 - [Hva kan den gjøre?](#hva-kan-den-gjøre)
 - [Forutsetninger](#forutsetninger)
 - [Hurtigstart](#hurtigstart)
-- [Tilgang til repoet (privat)](#tilgang-til-repoet-privat)
+- [Tilgang til imaget og repoet (privat)](#tilgang-til-imaget-og-repoet-privat)
 - [Installasjon](#installasjon)
-  - [Metode 1: Docker Compose (anbefalt)](#metode-1-docker-compose-anbefalt)
+  - [Metode 1: Docker Compose med ferdig image (anbefalt)](#metode-1-docker-compose-med-ferdig-image-anbefalt)
   - [Metode 2: Sammen med Plex og \*arr i en eksisterende `docker-compose.yml`](#metode-2-sammen-med-plex-og-arr-i-en-eksisterende-docker-composeyml)
   - [Metode 3: Ren Docker CLI](#metode-3-ren-docker-cli)
   - [Metode 4: Portainer, Unraid eller Synology](#metode-4-portainer-unraid-eller-synology)
-  - [Metode 5: Uten Docker (Node.js)](#metode-5-uten-docker-nodejs)
+  - [Metode 5: Bygg imaget selv fra kildekoden](#metode-5-bygg-imaget-selv-fra-kildekoden)
+  - [Metode 6: Uten Docker (Node.js)](#metode-6-uten-docker-nodejs)
 - [Miljøvariabler](#miljøvariabler)
 - [Lagring og data](#lagring-og-data)
 - [Førstegangsoppsett](#førstegangsoppsett)
@@ -26,29 +29,36 @@ Forsiden viser hva som kommer til serveren de neste dagene: nye episoder, premie
 - [Reverse proxy og HTTPS](#reverse-proxy-og-https)
 - [Oppdatering, backup og gjenoppretting](#oppdatering-backup-og-gjenoppretting)
 - [Feilsøking](#feilsøking)
-- [Utvikling](#utvikling)
+- [Utvikling og nye versjoner](#utvikling-og-nye-versjoner)
 
 ---
 
 ## Hva kan den gjøre?
 
-- **TV- og filmguide på forsiden:** Viser nye episoder og digitale filmutgivelser fra Sonarr og Radarr de neste dagene (kino- og Blu-ray/DVD-datoer tas ikke med) (antall dager settes i Adminpanelet), gruppert per dag. Hver episode og film får merker:
+**For brukerne**
+- **TV- og filmguide på forsiden:** Nye episoder og digitale filmutgivelser fra Sonarr og Radarr, gruppert per dag. Guiden åpner på dagens dato. Man kan bla opp for å se de to siste dagene, og antall dager fremover settes i Adminpanelet. Kino- og Blu-ray/DVD-datoer tas ikke med, siden serveren laster ned digitale utgivelser. Hver episode og film får merker:
+  - **Grønt** med dato og klokkeslett når den kom på serveren, **rødt** når den mangler eller ikke er ute ennå
   - **Seriepremiere** og **Sesongpremiere** (med egne filtre)
   - **Sesongavslutning**, **Serieavslutning** og **Midtsesongavslutning** når informasjonen finnes
-  - **4K** når tittelen også ligger på en 4K-server, og **Lastet ned** når filen er på plass
-- **Legg til ønske:** Viser populære filmer og serier som *ikke* finnes på serveren, med valg mellom Alle (standard), Filmer og Serier. Trykk på et tema (jul, påske, halloween, valentinsdag, sommer) for å få titler for høytiden; trykk igjen for å gå tilbake til generelt populære titler. **Nordisk** viser bare norske, svenske og danske filmer og serier, og kan kombineres med et tema (for eksempel nordiske julefilmer) og med søk. Det finnes også søk etter bestemte titler.
-- **Filmer som kommer:** Filmer i Radarr som lastes ned automatisk når de kommer ut digitalt, men som ikke har dato for digital utgivelse ennå. Kinodatoen vises når den er kjent. Siden viser også filmer med digital dato etter guidens periode, og filmer som er ute digitalt men ikke lastet ned ennå.
-- **Ønsker rett til Sonarr/Radarr:** Brukeren velger sesonger og eventuelt 4K. Administrator godkjenner under **Mine ønsker**, og tittelen legges da rett inn i Sonarr eller Radarr (vanlig eller 4K) med valgt kvalitetsprofil og rotmappe, og søk startes. Status oppdateres automatisk til *Tilgjengelig* når filen er lastet ned.
-- **Kvoter og tilgang:** Hver bruker har egen film- og seriekvote med antall per dag, uke, måned eller år, eller ubegrenset. Avslåtte ønsker teller ikke. Administrator velger hva hver bruker kan ønske (TV-serier, TV-serier 4K, filmer, filmer 4K) og hva nye brukere får som standard.
-- **Valg av sesonger:** Ved ønske om en serie velges sesongene. Sesonger som allerede er på serveren eller allerede er ønsket vises, men kan ikke velges på nytt.
-- **E-postvarsler:** Via Gmail eller egen SMTP-server. Administrator får e-post om nye ønsker. Den som ønsket får e-post når ønsket blir godkjent, avslått eller tilgjengelig, med når neste episode kommer. Malene kan skrives om med makroer.
-- **Egne 4K-servere:** Sonarr 4K og Radarr 4K kan legges inn i tillegg til de vanlige.
-- **5 språk med lokale titler:** Norsk, svensk, dansk, finsk og engelsk. Administrator velger systemspråket, og hver bruker kan velge sitt eget. Film- og serietitler vises med offisiell tittel på valgt språk når TMDB har en oversettelse (for eksempel *Full House* → *«Under samme tak»* på norsk). Ellers brukes engelsk tittel.
-- **Plex-innlogging (PIN OAuth):** Brukerne logger inn med sin egen Plex-konto via `app.plex.tv`. De som har tilgang til administratorens Plex-server slipper inn uten eget passord.
-- **Første innlogging blir administrator:** En ny installasjon er ikke knyttet til noen. Den første Plex-kontoen som logger inn blir administrator og kobler portalen til sin egen Plex-server.
-- **Egen logo, favicon og fargepalett:** Last opp en logo (`PNG`, `SVG`, `JPG` eller `WebP`), så hentes farger ut automatisk og brukes i hele grensesnittet, i `/api/branding` og på innloggingssiden. Under **Logo & Fargepalett** kan du også laste opp et eget favicon (`.ico`, `.png` eller `.svg`) og en egen logo for e-post (`PNG`, `JPG` eller `GIF`), som settes inn med makroen `<logo>`.
-- **Webhooks og pushvarsler:** Tar imot hendelser fra Sonarr, Radarr og Plex, og varsler i appen og via **ntfy / UnifiedPush** når et ønske blir godkjent og når tittelen er klar.
-- **Sikker lagring:** API-nøkler og `X-Plex-Token` krypteres med **AES-256-GCM**. Plex-postere hentes gjennom en intern proxy (`/api/plex/thumb`), så tokenet aldri sendes til nettleseren.
+  - **4K** når tittelen også ligger på en 4K-server
+- **Filmer som kommer:** Filmer i Radarr som lastes ned automatisk når de kommer ut digitalt, men som ikke har dato for digital utgivelse ennå. Kinodatoen vises når den er kjent. Siden viser også filmer med digital dato etter guidens periode, og filmer som er ute digitalt, men ikke lastet ned ennå.
+- **Legg til ønske:** Populære filmer og serier som *ikke* finnes på serveren, med valg mellom **Alle** (standard), **Filmer** og **Serier**. Trykk på et tema (jul, påske, halloween, valentinsdag, sommer) for å få titler for høytiden, og trykk igjen for å slå det av. **Nordisk** viser bare norske, svenske og danske titler og kan kombineres med tema og søk. Det finnes også søk etter bestemte titler.
+- **Ønsker med sesongvalg og 4K:** Brukeren velger sesonger og eventuelt 4K. Sesonger som allerede er på serveren eller er ønsket, vises, men kan ikke velges på nytt.
+- **Lokale titler på 5 språk:** Norsk, svensk, dansk, finsk og engelsk. Titler hentes fra TMDB i denne rekkefølgen:
+  1. Offisiell tittel på valgt språk, for eksempel *Full House* → *«Under samme tak»*.
+  2. Originaltittelen når tittelen er laget på det språket, for eksempel *«Norges dummeste»*. For norsk, svensk og dansk gjelder det også originaltitler på de andre skandinaviske språkene.
+  3. Engelsk.
+
+**For administrator**
+- **Ønsker rett til Sonarr/Radarr:** Godkjenn under **Mine ønsker**. Tittelen legges da rett inn i Sonarr eller Radarr (vanlig eller 4K) med valgt kvalitetsprofil og rotmappe, og søk startes. Status blir *Tilgjengelig* av seg selv når filen er lastet ned.
+- **Kvoter og tilgang:** Film- og seriekvote per bruker, med antall per dag, uke, måned eller år, eller ubegrenset. Avslåtte ønsker teller ikke. Velg hva hver bruker kan ønske (TV-serier, TV-serier 4K, filmer, filmer 4K) og hva nye brukere får som standard.
+- **Egne 4K-servere:** Sonarr 4K og Radarr 4K i tillegg til de vanlige.
+- **E-postvarsler:** Via Gmail eller egen SMTP-server. Administrator får e-post om nye ønsker. Den som ønsket får e-post når ønsket blir godkjent, avslått eller tilgjengelig, med dato for neste episode. Malene kan skrives om med makroer, også `<logo>`.
+- **Tilkoblingstest før lagring:** «Test tilkobling» og «Hent profiler» bruker det som står i feltene, før noe er lagret.
+- **Egen logo, favicon og fargepalett:** Fargene hentes automatisk fra logoen. Logoen vises på innloggingssiden og som et dempet vannmerke midt på alle sider, med valgfri styrke. Du kan også laste opp eget favicon og egen logo for e-post.
+- **Plex-innlogging (PIN OAuth):** Brukerne logger inn med sin egen Plex-konto. Den første kontoen som logger inn på en ny installasjon blir administrator.
+- **Webhooks og pushvarsler:** Hendelser fra Sonarr, Radarr og Plex. Varsler i appen og via **ntfy / UnifiedPush**.
+- **Sikker lagring:** API-nøkler, passord og `X-Plex-Token` krypteres med **AES-256-GCM**. Plex-postere hentes gjennom en intern proxy, så tokenet aldri sendes til nettleseren.
 
 ---
 
@@ -56,107 +66,110 @@ Forsiden viser hva som kommer til serveren de neste dagene: nye episoder, premie
 
 **Alltid:**
 - En **Plex-konto** og tilgang til en **Plex Media Server**.
-- Lesetilgang til GitHub-repoet `Emigrante/plexguide` (se [Tilgang til repoet](#tilgang-til-repoet-privat)).
-
-**For Docker (metode 1–4):**
-- Docker Engine og Docker Compose v2. Sjekk med:
-  ```bash
-  docker --version
-  docker compose version
-  ```
-
-**For installasjon uten Docker (metode 5):**
-- **Node.js 22.18 eller nyere** og `npm`. Serveren startes med `node server.ts`, og eldre Node-versjoner kan ikke kjøre TypeScript direkte. Sjekk med:
-  ```bash
-  node -v
-  ```
-
-**For guiden og ønsker:**
 - **Sonarr** (serier) og/eller **Radarr** (filmer). Guiden bygges fra kalenderen deres, og godkjente ønsker legges inn der. Sonarr v4 anbefales, fordi den merker sesong- og serieavslutninger. Med Sonarr v3 hentes merkingen fra TMDB i stedet.
-- En gratis **TMDB API-nøkkel** fra [themoviedb.org](https://www.themoviedb.org/settings/api). Den trengs for **Legg til ønske**, for lokale titler på valgt språk og for høytidslister.
+- En gratis **TMDB API-nøkkel** fra [themoviedb.org](https://www.themoviedb.org/settings/api). Den trengs for **Legg til ønske**, for lokale titler og for høytidslister.
+
+**For Docker (metode 1–5):**
+- Docker Engine og Docker Compose v2 (`docker --version`, `docker compose version`).
+- Imaget finnes for både `amd64` (vanlige PC-er og servere) og `arm64` (Raspberry Pi 4/5, mange nyere NAS-er).
+
+**For installasjon uten Docker (metode 6):**
+- **Node.js 22.18 eller nyere** og `npm`. Serveren startes med `node server.ts`, og eldre Node-versjoner kan ikke kjøre TypeScript direkte.
 
 **Valgfritt:**
 - **Sonarr 4K** og **Radarr 4K** hvis du har egne servere for 4K-innhold.
+- **Gmail** eller annen SMTP-server for e-postvarsler.
 - **ntfy** (selvhostet eller `https://ntfy.sh`) for pushvarsler til mobil.
 
 ---
 
 ## Hurtigstart
 
-For deg som har Docker og GitHub-tilgang på plass fra før:
+For deg som har Docker og [tilgang til imaget](#tilgang-til-imaget-og-repoet-privat):
 
 ```bash
-git clone https://github.com/Emigrante/plexguide.git
-cd plexguide
-mkdir -p data && sudo chown 1000:1000 data
-docker compose up -d --build
+mkdir -p ~/plexguide/data && cd ~/plexguide
+sudo chown 1000:1000 data
+curl -fsSLO https://raw.githubusercontent.com/Emigrante/plexguide/main/docker-compose.yml   # eller lim inn filen fra metode 1
+docker compose up -d
 ```
 
 Åpne `http://<server-ip>:3000` og gå videre til [Førstegangsoppsett](#førstegangsoppsett).
 
+> Så lenge repoet er privat, krever også `curl`-linjen innlogging. Det enkleste er da å lime inn `docker-compose.yml` fra [metode 1](#metode-1-docker-compose-med-ferdig-image-anbefalt) for hånd.
+
 ---
 
-## Tilgang til repoet (privat)
+## Tilgang til imaget og repoet (privat)
 
-Repoet er privat, så `git clone` krever at du er logget inn på GitHub. Velg én av disse måtene på serveren:
+Repoet er privat. Imaget på GitHub Container Registry arver det, og er derfor også privat til du eventuelt gjør det offentlig.
 
-**A. GitHub CLI (enklest):**
-```bash
-gh auth login        # velg GitHub.com → HTTPS → logg inn i nettleseren
-git clone https://github.com/Emigrante/plexguide.git
-```
+### Hente imaget fra ghcr.io
 
-**B. SSH-nøkkel:**
-```bash
-ssh-keygen -t ed25519 -C "plexguide-server"
-cat ~/.ssh/id_ed25519.pub   # legg denne inn under GitHub → Settings → SSH and GPG keys
-git clone git@github.com:Emigrante/plexguide.git
-```
+1. Lag et **Personal Access Token (classic)** under GitHub → *Settings → Developer settings → Personal access tokens → Tokens (classic)* med bare tilgangen **`read:packages`**.
+2. Logg inn på serveren (én gang; Docker husker innloggingen):
+   ```bash
+   echo <token> | docker login ghcr.io -u Emigrante --password-stdin
+   ```
 
-**C. Personal Access Token:**
-Lag et token under GitHub → Settings → Developer settings → *Fine-grained tokens* med lesetilgang (*Contents: Read-only*) til bare dette repoet. Bruk tokenet som passord når `git clone` spør.
+> Vil du at hvem som helst skal kunne hente imaget uten innlogging, går du til GitHub → profilen din → *Packages → plexguide → Package settings → Change visibility → Public*. Kildekoden forblir privat.
 
-> Legg aldri tokenet inn i `docker-compose.yml`, URL-er eller filer som committes.
+### Klone kildekoden (bare for metode 5 og 6)
+
+- **GitHub CLI:** `gh auth login` og deretter `git clone https://github.com/Emigrante/plexguide.git`
+- **SSH-nøkkel:** legg `~/.ssh/id_ed25519.pub` inn under GitHub → *Settings → SSH and GPG keys*, og bruk `git clone git@github.com:Emigrante/plexguide.git`
+- **Token:** et *fine-grained token* med *Contents: Read-only* for dette repoet, brukt som passord ved `git clone`
+
+> Legg aldri tokens inn i `docker-compose.yml`, URL-er eller filer som committes.
 
 ---
 
 ## Installasjon
 
-### Metode 1: Docker Compose (anbefalt)
+### Metode 1: Docker Compose med ferdig image (anbefalt)
 
-PlexGuide kjører som en egen, isolert container.
+Ingen kloning og ingen bygging. Docker henter det ferdige imaget fra `ghcr.io`.
 
-1. **Klon repoet** (se [Tilgang til repoet](#tilgang-til-repoet-privat)):
+1. **Logg inn på ghcr.io** (se [over](#hente-imaget-fra-ghcrio)).
+2. **Lag en mappe med datamappe med riktig eier.** Containeren kjører som brukeren `node` (UID `1000`). Hvis Docker lager mappen selv, eies den av `root`, og da kan ikke PlexGuide lagre noe.
    ```bash
-   git clone https://github.com/Emigrante/plexguide.git
-   cd plexguide
-   ```
-2. **Opprett datamappen med riktig eier.** Containeren kjører som brukeren `node` (UID `1000`). Hvis Docker lager mappen selv, eies den av `root`, og da kan ikke PlexGuide lagre noe.
-   ```bash
-   mkdir -p data
+   mkdir -p ~/plexguide/data && cd ~/plexguide
    sudo chown 1000:1000 data
    ```
-3. *(Valgfritt)* **Endre port eller tidssone** ved å lage en `.env`-fil:
-   ```bash
-   cp .env.example .env
-   nano .env
+3. **Lag `docker-compose.yml`** med dette innholdet:
+   ```yaml
+   services:
+     plexguide:
+       image: ghcr.io/emigrante/plexguide:latest
+       container_name: PlexGuide
+       restart: unless-stopped
+       ports:
+         - "3000:3000"
+       environment:
+         NODE_ENV: production
+         TZ: Europe/Oslo
+       volumes:
+         - ./data:/app/data
+       healthcheck:
+         test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+         interval: 30s
+         timeout: 5s
+         retries: 3
    ```
-   Du trenger ikke fylle ut `SESSION_SECRET` eller `PLEX_CLIENT_ID`. De genereres automatisk ved første oppstart.
-4. **Bygg og start containeren:**
+   *(Repoet har en tilsvarende `docker-compose.yml` som også leser port og tidssone fra `.env`.)*
+4. **Start containeren:**
    ```bash
-   docker compose up -d --build
+   docker compose up -d
    ```
-   Første bygg tar noen minutter.
-5. **Sjekk at containeren kjører og er frisk:**
+5. **Sjekk at den kjører og er frisk:**
    ```bash
    docker ps --filter name=PlexGuide
-   ```
-   Kolonnen `STATUS` skal vise `Up ... (healthy)` etter omtrent 30 sekunder. Se loggen med:
-   ```bash
    docker logs -f PlexGuide
    ```
-   Der skal du se `MediaNexus server listening on http://0.0.0.0:3000`.
+   `STATUS` skal vise `Up ... (healthy)` etter omtrent 30 sekunder, og loggen `MediaNexus server listening on http://0.0.0.0:3000`.
 6. **Åpne portalen** på `http://<server-ip>:3000` og fortsett med [Førstegangsoppsett](#førstegangsoppsett).
+
+**Bestemt versjon:** `latest` følger `main`. For å låse til en utgitt versjon bruker du for eksempel `ghcr.io/emigrante/plexguide:1.2.0` (eller `:1.2` / `:1` for å få feilrettinger automatisk).
 
 ---
 
@@ -164,29 +177,23 @@ PlexGuide kjører som en egen, isolert container.
 
 Bruk denne hvis Plex, Sonarr og Radarr allerede kjører i én `docker-compose.yml`. Da kan containerne nå hverandre via containernavn.
 
-1. **Klon repoet** i en undermappe ved siden av din eksisterende `docker-compose.yml`:
+1. **Lag datamappen** ved siden av din `docker-compose.yml`:
    ```bash
-   cd /opt/docker
-   git clone https://github.com/Emigrante/plexguide.git
    mkdir -p plexguide-data && sudo chown 1000:1000 plexguide-data
    ```
-2. **Legg til `plexguide` under `services:`** i din `docker-compose.yml`, på samme nettverk som de andre tjenestene (her `media_net`):
+2. **Legg til `plexguide` under `services:`**, på samme nettverk som de andre tjenestene (her `media_net`):
    ```yaml
    services:
      # ... plex, sonarr, radarr ...
 
      plexguide:
-       build:
-         context: ./plexguide
-         dockerfile: Dockerfile
-       image: plexguide:latest
+       image: ghcr.io/emigrante/plexguide:latest
        container_name: PlexGuide
        restart: unless-stopped
        ports:
          - "3000:3000"
        environment:
          NODE_ENV: production
-         PORT: 3000
          TZ: Europe/Oslo
        volumes:
          - ./plexguide-data:/app/data
@@ -203,9 +210,9 @@ Bruk denne hvis Plex, Sonarr og Radarr allerede kjører i én `docker-compose.ym
        driver: bridge
    ```
    > `plex`, `sonarr` og `radarr` må også ha `networks: [media_net]`. Finnes nettverket fra før, bruk `external: true` i stedet for `driver: bridge`.
-3. **Bygg og start bare PlexGuide:**
+3. **Start bare PlexGuide:**
    ```bash
-   docker compose up -d --build plexguide
+   docker compose up -d plexguide
    ```
 4. **Bruk interne adresser** i Adminpanelet:
 
@@ -221,96 +228,69 @@ Bruk denne hvis Plex, Sonarr og Radarr allerede kjører i én `docker-compose.ym
 
 ### Metode 3: Ren Docker CLI
 
-For deg som vil bruke `docker`-kommandoer uten Compose.
+```bash
+mkdir -p ~/plexguide/data && sudo chown 1000:1000 ~/plexguide/data
 
-1. **Klon repoet:**
-   ```bash
-   git clone https://github.com/Emigrante/plexguide.git
-   cd plexguide
-   ```
-2. **Bygg imaget:**
-   ```bash
-   docker build -t plexguide:latest .
-   ```
-3. **Opprett datamappen og start containeren:**
-   ```bash
-   mkdir -p data && sudo chown 1000:1000 data
+docker run -d \
+  --name PlexGuide \
+  --restart unless-stopped \
+  -p 3000:3000 \
+  -e TZ=Europe/Oslo \
+  -v ~/plexguide/data:/app/data \
+  ghcr.io/emigrante/plexguide:latest
+```
 
-   docker run -d \
-     --name PlexGuide \
-     --restart unless-stopped \
-     -p 3000:3000 \
-     -e TZ=Europe/Oslo \
-     -v "$(pwd)/data:/app/data" \
-     plexguide:latest
-   ```
-   Legg til `--network media_net` hvis Plex og \*arr kjører på et eget Docker-nettverk.
-4. **Sjekk loggen:**
-   ```bash
-   docker logs -f PlexGuide
-   ```
+Legg til `--network media_net` hvis Plex og \*arr kjører på et eget Docker-nettverk. Se loggen med `docker logs -f PlexGuide`.
 
 ---
 
 ### Metode 4: Portainer, Unraid eller Synology
 
-Fordi repoet er privat, er det enklest å bygge imaget på serveren først og la Portainer / Container Manager bruke det ferdige imaget.
-
-1. **Bygg imaget via SSH på NAS-en/serveren** (som i metode 3, steg 1–2):
-   ```bash
-   git clone https://github.com/Emigrante/plexguide.git
-   cd plexguide
-   docker build -t plexguide:latest .
-   ```
-2. **Opprett en datamappe** og gi den riktig eier, for eksempel:
-   - Synology: `/volume1/docker/plexguide/data`
-   - Unraid: `/mnt/user/appdata/plexguide`
+1. **Legg inn ghcr.io som registry** (bare mens imaget er privat):
+   - Portainer: *Registries → Add registry → Custom registry*, URL `ghcr.io`, brukernavn `Emigrante`, passord = tokenet med `read:packages`.
+   - Synology Container Manager: *Registry → Settings → Add*, URL `https://ghcr.io`, samme brukernavn og token.
+   - Unraid: logg inn én gang via terminalen med `docker login ghcr.io` (se [over](#hente-imaget-fra-ghcrio)).
+2. **Lag en datamappe** med riktig eier, for eksempel `/volume1/docker/plexguide/data` (Synology) eller `/mnt/user/appdata/plexguide` (Unraid):
    ```bash
    sudo chown 1000:1000 /volume1/docker/plexguide/data
    ```
-3. **Lag en ny stack/prosjekt** (Portainer: *Stacks → Add stack → Web editor*, Synology: *Container Manager → Project → Create*) og lim inn:
-   ```yaml
-   services:
-     plexguide:
-       image: plexguide:latest
-       container_name: PlexGuide
-       restart: unless-stopped
-       ports:
-         - "3000:3000"
-       environment:
-         NODE_ENV: production
-         TZ: Europe/Oslo
-       volumes:
-         - /volume1/docker/plexguide/data:/app/data
-   ```
-   Bytt stien i `volumes` til mappen fra steg 2.
+3. **Lag en ny stack/prosjekt** (Portainer: *Stacks → Add stack → Web editor*, Synology: *Container Manager → Project → Create*) og lim inn YAML-en fra [metode 1](#metode-1-docker-compose-med-ferdig-image-anbefalt). Bytt `./data` i `volumes` til mappen fra steg 2.
 4. **Deploy** og åpne `http://<nas-ip>:3000`.
 
-> Vil du heller bruke Portainers *Repository*-modus direkte mot GitHub, må du slå på *Authentication* og oppgi GitHub-brukernavn og et Personal Access Token med lesetilgang.
+Oppdatering i Portainer: åpne stacken og velg *Update the stack* med *Re-pull image* slått på.
 
 ---
 
-### Metode 5: Uten Docker (Node.js)
+### Metode 5: Bygg imaget selv fra kildekoden
 
-1. **Sjekk Node-versjonen** (må være 22.18 eller nyere):
-   ```bash
-   node -v
-   ```
-2. **Klon og installer avhengigheter:**
+For deg som vil endre koden eller ikke bruke ghcr.io.
+
+```bash
+git clone https://github.com/Emigrante/plexguide.git
+cd plexguide
+mkdir -p data && sudo chown 1000:1000 data
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+`docker-compose.build.yml` bytter imaget fra ghcr.io ut med et som bygges lokalt (`plexguide:local`). Første bygg tar noen minutter. Oppdater med `git pull` og samme kommando.
+
+---
+
+### Metode 6: Uten Docker (Node.js)
+
+1. **Sjekk Node-versjonen** (må være 22.18 eller nyere): `node -v`
+2. **Klon, installer og bygg:**
    ```bash
    git clone https://github.com/Emigrante/plexguide.git
    cd plexguide
    npm ci
-   ```
-3. **Bygg webgrensesnittet:**
-   ```bash
    npm run build
    ```
-4. **Start serveren i produksjonsmodus:**
+3. **Start serveren i produksjonsmodus:**
 
    Linux / macOS:
    ```bash
-   NODE_ENV=production PORT=3000 npm start
+   NODE_ENV=production PORT=3000 TZ=Europe/Oslo npm start
    ```
    Windows (PowerShell):
    ```powershell
@@ -320,7 +300,7 @@ Fordi repoet er privat, er det enklest å bygge imaget på serveren først og la
 
    > `NODE_ENV=production` er viktig. Uten den starter serveren med demodata og demobrukere i stedet for en tom installasjon.
 
-5. *(Valgfritt, Linux)* **Kjør som tjeneste med `systemd`.** Opprett `/etc/systemd/system/plexguide.service`:
+4. *(Valgfritt, Linux)* **Kjør som tjeneste med `systemd`.** Opprett `/etc/systemd/system/plexguide.service`:
    ```ini
    [Unit]
    Description=PlexGuide (MediaNexus)
@@ -341,7 +321,6 @@ Fordi repoet er privat, er det enklest å bygge imaget på serveren først og la
    [Install]
    WantedBy=multi-user.target
    ```
-   Opprett brukeren, gi den eierskap til mappen og start tjenesten:
    ```bash
    sudo useradd --system --home /opt/plexguide plexguide
    sudo chown -R plexguide:plexguide /opt/plexguide
@@ -354,14 +333,15 @@ Fordi repoet er privat, er det enklest å bygge imaget på serveren først og la
 
 ## Miljøvariabler
 
-Alle er valgfrie. Med Docker Compose settes de i `.env` (se `.env.example`).
+Alle er valgfrie. Med Docker Compose settes de i `.env` ved siden av `docker-compose.yml` (se `.env.example`).
 
 | Variabel | Standard | Beskrivelse |
 | --- | --- | --- |
 | `PORT` | `3000` | Med Compose: porten på vertsmaskinen. Uten Docker: porten serveren lytter på. |
-| `TZ` | `Europe/Oslo` | Tidssone for logger, varsler og datoer. |
+| `TZ` | `Europe/Oslo` | Tidssone for guiden, logger, e-post og datoer. |
+| `PLEXGUIDE_TAG` | `latest` | Hvilken versjon av imaget `docker-compose.yml` henter, for eksempel `1.2.0`. |
 | `NODE_ENV` | `production` i Docker | Må være `production` ved vanlig drift. Uten den starter en ny installasjon med demodata. |
-| `SESSION_SECRET` | *(generert)* | Krypteringsnøkkel for lagrede API-nøkler. Står den tom, lages en tilfeldig nøkkel i `data/.instance-secret`. **Endres den senere, kan lagrede nøkler ikke lenger leses.** |
+| `SESSION_SECRET` | *(generert)* | Krypteringsnøkkel for lagrede API-nøkler og passord. Står den tom, lages en tilfeldig nøkkel i `data/.instance-secret`. **Endres den senere, kan lagrede nøkler ikke lenger leses.** |
 | `PLEX_CLIENT_ID` | *(generert)* | Unik `X-Plex-Client-Identifier` for installasjonen. Genereres som UUID hvis den står tom. |
 | `DEMO_SEED` | `false` | `true` gir demodata også i produksjonsmodus. Gjelder bare første oppstart, når `data/store.json` ikke finnes. |
 
@@ -373,24 +353,26 @@ All tilstand ligger i datamappen: `/app/data` i containeren, som er montert til 
 
 | Fil | Innhold |
 | --- | --- |
-| `store.json` | Brukere, forespørsler, krypterte API-nøkler, logo, fargepalett og servernavn. |
+| `store.json` | Brukere, ønsker, kvoter, krypterte API-nøkler og passord, e-postmaler, logoer, fargepalett og innstillinger. |
 | `.instance-secret` | Den automatisk genererte krypteringsnøkkelen. **Ta alltid backup av denne sammen med `store.json`.** Uten den kan lagrede nøkler ikke dekrypteres. |
+
+Data fra eldre versjoner oppgraderes automatisk ved oppstart.
 
 ---
 
 ## Førstegangsoppsett
 
 1. **Åpne portalen** på `http://<server-ip>:3000` (eller domenet ditt).
-2. **Logg inn med Plex.** Klikk **Logg inn med Plex** og godkjenn i vinduet som åpnes. Den **første** kontoen som logger inn blir administrator.
-3. **Velg Plex-server.** Gå til **Adminpanel → Integrasjoner**. Under *Plex Media Server* vises serverne på kontoen din. Velg en adresse (`[Lokal LAN]`, `[Ekstern]` eller `[Relay]`) og klikk **Velg denne**, eller skriv inn URL (for eksempel `http://plex:32400`) og `X-Plex-Token` manuelt. Klikk **Test tilkobling**.
-4. **Legg inn TMDB-nøkkel.** Lag en gratis konto på [themoviedb.org](https://www.themoviedb.org/signup) og hent nøkkelen under *Innstillinger → API*. Både den korte *API Key* og den lange *API Read Access Token* virker. Lim den inn under **TMDB**, kryss av for **Aktiv** og klikk **Test tilkobling**.
-5. **Koble til Sonarr og Radarr.** Fyll inn URL og API-nøkkel (*Settings → General → Security → API Key*), kryss av for **Aktiv** og klikk **Lagre konfigurasjon**. Etter lagring hentes kvalitetsprofiler og rotmapper automatisk. Velg hvilke ønsker som skal brukes, eller la stå på *Automatisk*. Har du egne 4K-servere, legger du dem inn under **Sonarr 4K** og **Radarr 4K** på samme måte.
-6. **Velg språk, guide og standarder.** Under **Adminpanel → Innstillinger** velger du systemspråk (norsk, svensk, dansk, finsk eller engelsk), hvor mange dager frem guiden skal vise, og standardkvote og standardtilgang for nye brukere. Kvoter og tilgang per bruker endres under **Plex-brukere**. Du som eier får ubegrenset kvote og full tilgang.
+2. **Logg inn med Plex.** Klikk **Logg inn med Plex** og godkjenn i vinduet som åpnes. Den **første** kontoen som logger inn blir administrator, med ubegrenset kvote og full tilgang.
+3. **Velg Plex-server.** Gå til **Adminpanel → Integrasjoner**. Under *Plex Media Server* vises serverne på kontoen din. Velg en adresse (`[Lokal LAN]`, `[Ekstern]` eller `[Relay]`) og klikk **Velg denne**, eller skriv inn URL (for eksempel `http://plex:32400`) og `X-Plex-Token` manuelt.
+4. **Legg inn TMDB-nøkkel.** Lag en gratis konto på [themoviedb.org](https://www.themoviedb.org/signup) og hent nøkkelen under *Innstillinger → API*. Både den korte *API Key* og den lange *API Read Access Token* virker. Lim den inn under **TMDB**, klikk **Test tilkobling**, kryss av for **Aktiv**.
+5. **Koble til Sonarr og Radarr.** Fyll inn URL og API-nøkkel (*Settings → General → Security → API Key*), klikk **Test tilkobling** og **Hent profiler**, og velg kvalitetsprofil og rotmappe (eller la stå på *Automatisk*). Har du egne 4K-servere, legger du dem inn under **Sonarr 4K** og **Radarr 4K** på samme måte. Klikk **Lagre konfigurasjon**.
+6. **Velg språk, guide og standarder.** Under **Adminpanel → Innstillinger** velger du systemspråk, hvor mange dager frem guiden skal vise, og standardkvote og standardtilgang for nye brukere. Kvoter og tilgang per bruker endres under **Plex-brukere**.
 7. *(Valgfritt)* **Sett opp e-post.** Se [E-postvarsler](#e-postvarsler).
-8. **Tilpass utseendet.** Sett **Servernavn** og last opp logo under **Logo & Fargepalett**.
+8. **Tilpass utseendet** under **Logo & Fargepalett**: navn, logo, vannmerke, favicon og e-postlogo.
 9. **Inviter brukere.** Alle med tilgang til Plex-serveren din kan nå åpne samme adresse og logge inn med sin egen Plex-konto.
 
-**Slik fungerer et ønske:** Brukeren åpner **Legg til ønske**, velger en tittel, eventuelt sesonger og 4K, og klikker **Send ønske**. Administrator ser ønsket under **Mine ønsker** og klikker **Godkjenn**. Tittelen legges da inn i Sonarr/Radarr og søk startes. Hvis Sonarr/Radarr avviser den, vises feilmeldingen, og ønsket kan prøves igjen eller avslås. Når filen er lastet ned, endres status til **Tilgjengelig**, enten via webhook eller ved automatisk sjekk hvert 10. minutt.
+**Slik fungerer et ønske:** Brukeren åpner **Legg til ønske**, velger en tittel, eventuelt sesonger og 4K, og klikker **Send ønske**. Administrator får e-post (hvis det er satt opp), ser ønsket under **Mine ønsker** og klikker **Godkjenn** eller **Avslå**. Ved godkjenning legges tittelen inn i Sonarr/Radarr og søk startes. Hvis Sonarr/Radarr avviser den, vises feilmeldingen, og ønsket kan prøves igjen. Når filen er lastet ned, blir status **Tilgjengelig**, via webhook eller automatisk sjekk hvert 10. minutt, og brukeren får beskjed.
 
 ---
 
@@ -515,12 +497,20 @@ server {
 ## Oppdatering, backup og gjenoppretting
 
 ### Oppdatere
+
+Nye versjoner publiseres automatisk til ghcr.io når `main` oppdateres. På serveren:
+
 ```bash
-cd plexguide
-git pull
-docker compose up -d --build
+cd ~/plexguide
+docker compose pull
+docker compose up -d
+docker image prune -f   # valgfritt: fjern gamle image-versjoner
 ```
-Data i `./data` beholdes.
+Data i `./data` beholdes, og eldre data oppgraderes automatisk ved oppstart.
+
+> Vil du ha automatiske oppdateringer, kan du bruke [Watchtower](https://containrrr.dev/watchtower/). Det følger med på `latest` og bytter containeren når et nytt image er publisert.
+
+Bygger du selv (metode 5): `git pull` og `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 
 Uten Docker:
 ```bash
@@ -560,10 +550,12 @@ docker compose up -d
 
 | Problem | Løsning |
 | --- | --- |
-| `git clone` ber om passord eller gir `Repository not found` | Repoet er privat. Se [Tilgang til repoet](#tilgang-til-repoet-privat). |
+| `docker compose pull` gir `denied` eller `unauthorized` | Imaget er privat. Logg inn med `docker login ghcr.io` og et token med `read:packages`, se [Tilgang til imaget](#tilgang-til-imaget-og-repoet-privat). |
+| `no matching manifest for linux/arm/v7` | Imaget finnes for `amd64` og `arm64`. Eldre 32-bits ARM (Raspberry Pi 2/3 med 32-bits OS) støttes ikke; bruk et 64-bits OS. |
+| `git clone` ber om passord eller gir `Repository not found` | Repoet er privat. Se [Tilgang til imaget og repoet](#tilgang-til-imaget-og-repoet-privat). |
 | Containeren starter på nytt hele tiden, eller loggen viser `EACCES` | Datamappen eies av `root`. Kjør `sudo chown -R 1000:1000 data` og `docker compose restart`. |
 | `port is already allocated` / `EADDRINUSE` | Port 3000 er i bruk. Sett `PORT=3001` (eller en annen ledig port) i `.env` og kjør `docker compose up -d`. |
-| Får ikke kontakt med Plex, Sonarr eller Radarr fra containeren | `localhost` inne i containeren er containeren selv. Bruk vertens LAN-IP (f.eks. `http://192.168.1.50:32400`), eller legg tjenestene i samme Docker-nettverk (metode 2). |
+| Får ikke kontakt med Plex, Sonarr eller Radarr fra containeren | `localhost` inne i containeren er containeren selv. Bruk vertens LAN-IP (f.eks. `http://192.168.1.50:32400`), eller legg tjenestene i samme Docker-nettverk ([metode 2](#metode-2-sammen-med-plex-og-arr-i-en-eksisterende-docker-composeyml)). |
 | Plex-innloggingen åpner ikke noe vindu | Nettleseren blokkerer popup-vinduer. Tillat popups for adressen og prøv igjen. |
 | Portalen viser demotitler og brukeren `henrik_admin` | Installasjonen ble startet uten `NODE_ENV=production`, eller med `DEMO_SEED=true`. Stopp, tøm `data/` og start på nytt med riktig innstilling. |
 | Lagrede API-nøkler virker ikke etter flytting eller gjenoppretting | `.instance-secret` mangler, eller `SESSION_SECRET` er endret. Gjenopprett filen fra backup, eller legg inn nøklene på nytt. |
@@ -581,7 +573,7 @@ curl http://localhost:3000/api/health # helsesjekk
 
 ---
 
-## Utvikling
+## Utvikling og nye versjoner
 
 Daglig utvikling skjer på branchen `utvikling`. Den merges inn i `main` når endringene er testet.
 
@@ -591,7 +583,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` starter serveren med Vite og automatisk omlasting på `http://localhost:3000`. I utviklingsmodus startes en ny installasjon med demodata og innlogget testbruker, så du kan klikke rundt uten Plex.
+`npm run dev` starter serveren med Vite og automatisk omlasting på `http://localhost:3000`. I utviklingsmodus startes en ny installasjon med demodata og innlogget testbruker, så du kan klikke rundt uten Plex. Guiden viser demodata så lenge Sonarr og Radarr ikke er satt opp.
 
 | Kommando | Hva den gjør |
 | --- | --- |
@@ -602,10 +594,25 @@ npm run dev
 
 > Utviklingsserveren og produksjon bruker samme `data/`-mappe når de kjøres fra samme katalog. Slett `data/` før du tester en ren produksjonsinstallasjon lokalt.
 
-Når noe skal over i `main`:
+### Publisere til `main` og ghcr.io
+
 ```bash
 git checkout main
 git merge utvikling
 git push
 git checkout utvikling
 ```
+
+Hver push til `main` starter GitHub Actions-workflowen **Docker image** (`.github/workflows/docker-publish.yml`). Den bygger imaget for `amd64` og `arm64` og publiserer det som `ghcr.io/emigrante/plexguide:latest`. Byggingen tar noen minutter og kan følges under *Actions* på GitHub. Workflowen kan også startes for hånd derfra (*Run workflow*).
+
+### Versjonsnummer
+
+For en versjon man kan låse seg til, lag en tag:
+
+```bash
+git checkout main
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Da publiseres `ghcr.io/emigrante/plexguide:1.0.0`, `:1.0` og `:1` i tillegg.

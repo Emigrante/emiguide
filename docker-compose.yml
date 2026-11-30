@@ -1,9 +1,9 @@
+# PlexGuide with the ready-made image from GitHub Container Registry.
+# Update:  docker compose pull && docker compose up -d
+# To build from source instead, see "Metode 5" in README.md.
 services:
   plexguide:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: plexguide:latest
+    image: ghcr.io/emigrante/plexguide:${PLEXGUIDE_TAG:-latest}
     container_name: PlexGuide
     restart: unless-stopped
     ports:
