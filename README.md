@@ -1,116 +1,177 @@
-# MediaNexus
+# PlexGuide (MediaNexus)
 
-**MediaNexus** er en komplett, selvhostet medieoversikt- og requestportal for **Plex**, **Overseerr / Seerr**, **Sonarr** og **Radarr**, utviklet for å kjøre enkelt og sikkert i Docker på Linux (eller direkte med Node.js).
+**MediaNexus** er en selvhostet medieoversikt og forespørselsportal for **Plex**, **Overseerr / Seerr**, **Sonarr** og **Radarr**. Den kjøres i Docker-containeren **`PlexGuide`**, eller direkte med Node.js.
 
-Målet med MediaNexus er å gi både servereier og Plex-brukere én samlet, lynrask og oversiktlig portal hvor man umiddelbart ser hva som finnes i biblioteket, hva som mangler, når nye serie- og sesongpremierer dukker opp, og kan sende forespørsler via Overseerr med full oversikt over kvoter og statusvarsler.
+Portalen gir servereieren og Plex-brukerne ett sted å se hva som finnes i biblioteket, hva som mangler og hvilke serie- og sesongpremierer som kommer. Brukerne kan sende forespørsler til Overseerr og se kvotene sine der.
 
 ---
 
-## Innholdsfortegnelse
+## Innhold
 
-- [Hva kan MediaNexus gjøre?](#hva-kan-medianexus-gjøre)
+- [Hva kan den gjøre?](#hva-kan-den-gjøre)
 - [Forutsetninger](#forutsetninger)
-- [Installasjonsmetoder (punkt for punkt)](#installasjonsmetoder-punkt-for-punkt)
-  - [Metode 1: Docker Compose (anbefalt — frittstående)](#metode-1-docker-compose-anbefalt--frittstående)
-  - [Metode 2: Legg inn i eksisterende `docker-compose.yml` (sammen med Plex / \*arr)](#metode-2-legg-inn-i-eksisterende-docker-composeyml-sammen-med-plex--arr)
-  - [Metode 3: Docker Compose direkte fra GitHub-URL (uten manuell kloning)](#metode-3-docker-compose-direkte-fra-github-url-uten-manuell-kloning)
-  - [Metode 4: Ren Docker CLI (`docker build` + `docker run`)](#metode-4-ren-docker-cli-docker-build--docker-run)
-  - [Metode 5: Portainer / Unraid / Synology (Stack via nettleser)](#metode-5-portainer--unraid--synology-stack-via-nettleser)
-  - [Metode 6: Manuell installasjon uten Docker (Node.js 22+ / `systemd`)](#metode-6-manuell-installasjon-uten-docker-nodejs-22--systemd)
-- [Miljøvariabler og lagring](#miljøvariabler-og-lagring)
-- [Førstegangsoppsett etter installasjon (punkt for punkt)](#førstegangsoppsett-etter-installasjon-punkt-for-punkt)
-- [Reverse Proxy og HTTPS (Caddy, Nginx, Traefik)](#reverse-proxy-og-https-caddy-nginx-traefik)
-- [Oppdatering, backup og feilsøking](#oppdatering-backup-og-feilsøking)
+- [Hurtigstart](#hurtigstart)
+- [Tilgang til repoet (privat)](#tilgang-til-repoet-privat)
+- [Installasjon](#installasjon)
+  - [Metode 1: Docker Compose (anbefalt)](#metode-1-docker-compose-anbefalt)
+  - [Metode 2: Sammen med Plex og \*arr i en eksisterende `docker-compose.yml`](#metode-2-sammen-med-plex-og-arr-i-en-eksisterende-docker-composeyml)
+  - [Metode 3: Ren Docker CLI](#metode-3-ren-docker-cli)
+  - [Metode 4: Portainer, Unraid eller Synology](#metode-4-portainer-unraid-eller-synology)
+  - [Metode 5: Uten Docker (Node.js)](#metode-5-uten-docker-nodejs)
+- [Miljøvariabler](#miljøvariabler)
+- [Lagring og data](#lagring-og-data)
+- [Førstegangsoppsett](#førstegangsoppsett)
+- [Webhooks og pushvarsler](#webhooks-og-pushvarsler)
+- [Reverse proxy og HTTPS](#reverse-proxy-og-https)
+- [Oppdatering, backup og gjenoppretting](#oppdatering-backup-og-gjenoppretting)
+- [Feilsøking](#feilsøking)
+- [Utvikling](#utvikling)
 
 ---
 
-## Hva kan MediaNexus gjøre?
+## Hva kan den gjøre?
 
-- **Universell installasjon — ikke låst til én eier:** Når en ny instans startes for første gang, er den helt åpen og uknyttet. Den **første** personen som logger inn med sin Plex-konto blir automatisk **Administrator** og kobler portalen til **sin egen** Plex-server.
-- **Plex-autentisering (PIN OAuth):** Brukere logger inn direkte med sin egen Plex-konto via `app.plex.tv`. Systemet sjekker automatisk om brukeren har tilgang til administratorens Plex-server — har de tilgang, logges de inn uten egne passord.
+- **Plex-innlogging (PIN OAuth):** Brukerne logger inn med sin egen Plex-konto via `app.plex.tv`. De som har tilgang til administratorens Plex-server slipper inn uten eget passord.
+- **Første innlogging blir administrator:** En ny installasjon er ikke knyttet til noen. Den første Plex-kontoen som logger inn blir administrator og kobler portalen til sin egen Plex-server.
 - **Tydelig tilgjengelighet på hvert cover:**
-  - **Grønn bunnbanner:** Tittelen er tilgjengelig, med ikon og dato/klokkeslett for når den ble lagt til.
-  - **Rød bunnbanner:** Tittelen mangler og kan forespørres.
-- **Seriepremierer og Sesongpremierer:** Egne filtre og tydelig premieremerking på seriekort og detaljsider slik at brukere raskt ser nye serier og nye sesonger.
-- **Forespørsler & kvoter via Overseerr / Seerr:** Alle forespørsler (hele filmer eller utvalgte TV-sesonger) sendes til Overseerr, med visning av gjenværende film- og seriekvote per bruker.
-- **Tilpasset servernavn på forsiden:** Administrator kan sette valgfritt servernavn slik at forsiden og detaljsidene automatisk viser f.eks. *«Nylig lagt til i MittBibliotek»*.
-- **Automatisk fargepalett fra egen logo:** Last opp egen logo (`PNG`, `SVG`, `JPG` eller `WebP`) i Adminpanelet. Systemet trekker automatisk ut primær- og aksentfarger og tilpasser hele grensesnittet (samt `/api/branding` for eksterne klienter).
-- **7 språk:** Øyeblikkelig bytte mellom **Norsk, Svensk, Dansk, Tysk, Fransk, Spansk og Engelsk**.
-- **Webhooks & Pushvarsler:** Mottar hendelser fra Overseerr, Sonarr, Radarr og Plex, og sender varsler i appen og pushvarsler via selvhostet **`ntfy` / UnifiedPush** (eller valgfri FCM) når en forespørsel blir godkjent og når tittelen er klar i Plex.
-- **Sikker håndtering av nøkler og postere:** Alle API-nøkler og `X-Plex-Token` krypteres med **AES-256-GCM** på serveren. Plex-postere hentes gjennom en intern proxy (`/api/plex/thumb`) slik at token aldri eksponeres i nettleseren.
+  - **Grønt banner:** Tittelen finnes i Plex, med dato og klokkeslett for når den ble lagt til.
+  - **Rødt banner:** Tittelen mangler og kan forespørres.
+- **Seriepremierer og sesongpremierer:** Egne filtre og merking på kort og detaljsider.
+- **Forespørsler og kvoter via Overseerr / Seerr:** Hele filmer eller utvalgte sesonger sendes til Overseerr, og hver bruker ser hvor mye av film- og seriekvoten som er igjen.
+- **Eget servernavn:** Forsiden viser for eksempel *«Nylig lagt til i HjemmeKino»*.
+- **Fargepalett fra egen logo:** Last opp en logo (`PNG`, `SVG`, `JPG` eller `WebP`), så hentes farger ut automatisk og brukes i hele grensesnittet og i `/api/branding`.
+- **7 språk:** Norsk, svensk, dansk, tysk, fransk, spansk og engelsk.
+- **Webhooks og pushvarsler:** Tar imot hendelser fra Overseerr, Sonarr, Radarr og Plex, og varsler i appen og via **ntfy / UnifiedPush** når en forespørsel blir godkjent og når tittelen er klar.
+- **Sikker lagring:** API-nøkler og `X-Plex-Token` krypteres med **AES-256-GCM**. Plex-postere hentes gjennom en intern proxy (`/api/plex/thumb`), så tokenet aldri sendes til nettleseren.
 
 ---
 
 ## Forutsetninger
 
-- **Obligatorisk:** En **Plex-konto** og tilgang til en **Plex Media Server**.
-- **Valgfritt (anbefalt for full funksjonalitet):**
-  - **Overseerr** (eller Jellyseerr/Seerr) for forespørsler og brukerkvoter.
-  - **Sonarr** (TV-serier) og **Radarr** (filmer).
-  - **ntfy** (selvhostet eller `https://ntfy.sh`) for pushvarsler til mobil/Android.
-- **For Docker-metodene:** Docker Engine + Docker Compose v2 (`docker compose version`).
-- **For manuell installasjon:** Node.js **v22.0 eller nyere** og `npm`.
+**Alltid:**
+- En **Plex-konto** og tilgang til en **Plex Media Server**.
+- Lesetilgang til GitHub-repoet `Emigrante/plexguide` (se [Tilgang til repoet](#tilgang-til-repoet-privat)).
+
+**For Docker (metode 1–4):**
+- Docker Engine og Docker Compose v2. Sjekk med:
+  ```bash
+  docker --version
+  docker compose version
+  ```
+
+**For installasjon uten Docker (metode 5):**
+- **Node.js 22.18 eller nyere** og `npm`. Serveren startes med `node server.ts`, og eldre Node-versjoner kan ikke kjøre TypeScript direkte. Sjekk med:
+  ```bash
+  node -v
+  ```
+
+**Valgfritt, men anbefalt:**
+- **Overseerr** (eller Jellyseerr / Seerr) for forespørsler og kvoter.
+- **Sonarr** (serier) og **Radarr** (filmer).
+- **ntfy** (selvhostet eller `https://ntfy.sh`) for pushvarsler til mobil.
 
 ---
 
-## Installasjonsmetoder (punkt for punkt)
+## Hurtigstart
 
-Velg den metoden som passer best for din server eller ditt oppsett.
+For deg som har Docker og GitHub-tilgang på plass fra før:
+
+```bash
+git clone https://github.com/Emigrante/plexguide.git
+cd plexguide
+mkdir -p data && sudo chown 1000:1000 data
+docker compose up -d --build
+```
+
+Åpne `http://<server-ip>:3000` og gå videre til [Førstegangsoppsett](#førstegangsoppsett).
 
 ---
 
-### Metode 1: Docker Compose (anbefalt — frittstående)
+## Tilgang til repoet (privat)
 
-Bruk denne metoden hvis du vil kjøre MediaNexus som en egen, isolert Docker-stack på serveren din.
+Repoet er privat, så `git clone` krever at du er logget inn på GitHub. Velg én av disse måtene på serveren:
 
-1. **Åpne terminalen på Linux-serveren** og klon repositoryet:
+**A. GitHub CLI (enklest):**
+```bash
+gh auth login        # velg GitHub.com → HTTPS → logg inn i nettleseren
+git clone https://github.com/Emigrante/plexguide.git
+```
+
+**B. SSH-nøkkel:**
+```bash
+ssh-keygen -t ed25519 -C "plexguide-server"
+cat ~/.ssh/id_ed25519.pub   # legg denne inn under GitHub → Settings → SSH and GPG keys
+git clone git@github.com:Emigrante/plexguide.git
+```
+
+**C. Personal Access Token:**
+Lag et token under GitHub → Settings → Developer settings → *Fine-grained tokens* med lesetilgang (*Contents: Read-only*) til bare dette repoet. Bruk tokenet som passord når `git clone` spør.
+
+> Legg aldri tokenet inn i `docker-compose.yml`, URL-er eller filer som committes.
+
+---
+
+## Installasjon
+
+### Metode 1: Docker Compose (anbefalt)
+
+PlexGuide kjører som en egen, isolert container.
+
+1. **Klon repoet** (se [Tilgang til repoet](#tilgang-til-repoet-privat)):
    ```bash
-   git clone https://github.com/<ditt-brukernavn>/medianexus.git
-   cd medianexus
+   git clone https://github.com/Emigrante/plexguide.git
+   cd plexguide
    ```
-2. *(Valgfritt)* Hvis du vil endre port (standard `3000`) eller tidssone, opprett en `.env`-fil fra malen:
+2. **Opprett datamappen med riktig eier.** Containeren kjører som brukeren `node` (UID `1000`). Hvis Docker lager mappen selv, eies den av `root`, og da kan ikke PlexGuide lagre noe.
+   ```bash
+   mkdir -p data
+   sudo chown 1000:1000 data
+   ```
+3. *(Valgfritt)* **Endre port eller tidssone** ved å lage en `.env`-fil:
    ```bash
    cp .env.example .env
    nano .env
    ```
-   > Du trenger **ikke** å fylle ut `SESSION_SECRET` eller `PLEX_CLIENT_ID` — disse genereres automatisk første gang containeren starter.
-3. **Bygg og start containeren** i bakgrunnen:
+   Du trenger ikke fylle ut `SESSION_SECRET` eller `PLEX_CLIENT_ID`. De genereres automatisk ved første oppstart.
+4. **Bygg og start containeren:**
    ```bash
    docker compose up -d --build
    ```
-4. **Kontroller at containeren kjører og er frisk:**
+   Første bygg tar noen minutter.
+5. **Sjekk at containeren kjører og er frisk:**
    ```bash
-   docker compose ps
-   docker compose logs -f medianexus
+   docker ps --filter name=PlexGuide
    ```
-5. **Åpne portalen i nettleseren:**
-   Gå til `http://<din-server-ip>:3000` og fortsett til [Førstegangsoppsett](#førstegangsoppsett-etter-installasjon-punkt-for-punkt).
+   Kolonnen `STATUS` skal vise `Up ... (healthy)` etter omtrent 30 sekunder. Se loggen med:
+   ```bash
+   docker logs -f PlexGuide
+   ```
+   Der skal du se `MediaNexus server listening on http://0.0.0.0:3000`.
+6. **Åpne portalen** på `http://<server-ip>:3000` og fortsett med [Førstegangsoppsett](#førstegangsoppsett).
 
 ---
 
-### Metode 2: Legg inn i eksisterende `docker-compose.yml` (sammen med Plex / \*arr)
+### Metode 2: Sammen med Plex og \*arr i en eksisterende `docker-compose.yml`
 
-Bruk denne metoden hvis du allerede har Plex, Overseerr, Sonarr og Radarr i én eksisterende `docker-compose.yml`. Da kan containerne kommunisere direkte via interne containernavn.
+Bruk denne hvis Plex, Overseerr, Sonarr og Radarr allerede kjører i én `docker-compose.yml`. Da kan containerne nå hverandre via containernavn.
 
-1. **Klon MediaNexus** inn i en undermappe ved siden av din eksisterende `docker-compose.yml` (f.eks. `/opt/docker/medianexus`):
+1. **Klon repoet** i en undermappe ved siden av din eksisterende `docker-compose.yml`:
    ```bash
    cd /opt/docker
-   git clone https://github.com/<ditt-brukernavn>/medianexus.git
+   git clone https://github.com/Emigrante/plexguide.git
+   mkdir -p plexguide-data && sudo chown 1000:1000 plexguide-data
    ```
-2. **Åpne din eksisterende `docker-compose.yml`:**
-   ```bash
-   nano docker-compose.yml
-   ```
-3. **Legg til `medianexus` under `services:`** og koble den til samme Docker-nettverk som Plex, Overseerr, Sonarr og Radarr (her kalt `media_net`):
+2. **Legg til `plexguide` under `services:`** i din `docker-compose.yml`, på samme nettverk som de andre tjenestene (her `media_net`):
    ```yaml
    services:
-     # ... dine eksisterende tjenester (plex, overseerr, sonarr, radarr) ...
+     # ... plex, overseerr, sonarr, radarr ...
 
-     medianexus:
+     plexguide:
        build:
-         context: ./medianexus
+         context: ./plexguide
          dockerfile: Dockerfile
-       container_name: medianexus
+       image: plexguide:latest
+       container_name: PlexGuide
        restart: unless-stopped
        ports:
          - "3000:3000"
@@ -118,11 +179,8 @@ Bruk denne metoden hvis du allerede har Plex, Overseerr, Sonarr og Radarr i én 
          NODE_ENV: production
          PORT: 3000
          TZ: Europe/Oslo
-         # Valgfrie: la stå tomme for automatisk generering i /app/data
-         SESSION_SECRET: ""
-         PLEX_CLIENT_ID: ""
        volumes:
-         - ./medianexus-data:/app/data
+         - ./plexguide-data:/app/data
        networks:
          - media_net
        healthcheck:
@@ -135,135 +193,136 @@ Bruk denne metoden hvis du allerede har Plex, Overseerr, Sonarr og Radarr i én 
      media_net:
        driver: bridge
    ```
-   > **Viktig:** Pass på at `plex`, `overseerr`, `sonarr` og `radarr` også har `networks: [media_net]` i samme `docker-compose.yml` (eller bruk `external: true` hvis nettverket allerede finnes).
-4. **Bygg og start `medianexus`:**
+   > `plex`, `overseerr`, `sonarr` og `radarr` må også ha `networks: [media_net]`. Finnes nettverket fra før, bruk `external: true` i stedet for `driver: bridge`.
+3. **Bygg og start bare PlexGuide:**
    ```bash
-   docker compose up -d --build medianexus
+   docker compose up -d --build plexguide
    ```
-5. **Bruk interne Docker-adresser under oppsettet:**
-   Når du åpner `http://<din-server-ip>:3000` og går til Adminpanelet, kan du bruke:
-   - Plex: `http://plex:32400`
-   - Overseerr: `http://overseerr:5055`
-   - Sonarr: `http://sonarr:8989`
-   - Radarr: `http://radarr:7878`
+4. **Bruk interne adresser** i Adminpanelet:
+
+   | Tjeneste | Adresse |
+   | --- | --- |
+   | Plex | `http://plex:32400` |
+   | Overseerr | `http://overseerr:5055` |
+   | Sonarr | `http://sonarr:8989` |
+   | Radarr | `http://radarr:7878` |
+
+   Navnene må stemme med tjenestenavnene i din `docker-compose.yml`.
 
 ---
 
-### Metode 3: Docker Compose direkte fra GitHub-URL (uten manuell kloning)
+### Metode 3: Ren Docker CLI
 
-Docker Compose kan bygge imaget direkte fra GitHub uten at du trenger å kjøre `git clone` først.
+For deg som vil bruke `docker`-kommandoer uten Compose.
 
-1. **Opprett en arbeidsmappe** og lag en `docker-compose.yml`:
+1. **Klon repoet:**
    ```bash
-   mkdir -p ~/medianexus && cd ~/medianexus
-   nano docker-compose.yml
+   git clone https://github.com/Emigrante/plexguide.git
+   cd plexguide
    ```
-2. **Lim inn følgende innhold** (bytt `<ditt-brukernavn>` med faktisk GitHub-konto/repo):
+2. **Bygg imaget:**
+   ```bash
+   docker build -t plexguide:latest .
+   ```
+3. **Opprett datamappen og start containeren:**
+   ```bash
+   mkdir -p data && sudo chown 1000:1000 data
+
+   docker run -d \
+     --name PlexGuide \
+     --restart unless-stopped \
+     -p 3000:3000 \
+     -e TZ=Europe/Oslo \
+     -v "$(pwd)/data:/app/data" \
+     plexguide:latest
+   ```
+   Legg til `--network media_net` hvis Plex og \*arr kjører på et eget Docker-nettverk.
+4. **Sjekk loggen:**
+   ```bash
+   docker logs -f PlexGuide
+   ```
+
+---
+
+### Metode 4: Portainer, Unraid eller Synology
+
+Fordi repoet er privat, er det enklest å bygge imaget på serveren først og la Portainer / Container Manager bruke det ferdige imaget.
+
+1. **Bygg imaget via SSH på NAS-en/serveren** (som i metode 3, steg 1–2):
+   ```bash
+   git clone https://github.com/Emigrante/plexguide.git
+   cd plexguide
+   docker build -t plexguide:latest .
+   ```
+2. **Opprett en datamappe** og gi den riktig eier, for eksempel:
+   - Synology: `/volume1/docker/plexguide/data`
+   - Unraid: `/mnt/user/appdata/plexguide`
+   ```bash
+   sudo chown 1000:1000 /volume1/docker/plexguide/data
+   ```
+3. **Lag en ny stack/prosjekt** (Portainer: *Stacks → Add stack → Web editor*, Synology: *Container Manager → Project → Create*) og lim inn:
    ```yaml
    services:
-     medianexus:
-       build: https://github.com/<ditt-brukernavn>/medianexus.git#main
-       container_name: medianexus
+     plexguide:
+       image: plexguide:latest
+       container_name: PlexGuide
        restart: unless-stopped
        ports:
          - "3000:3000"
        environment:
          NODE_ENV: production
-         PORT: 3000
          TZ: Europe/Oslo
        volumes:
-         - ./data:/app/data
+         - /volume1/docker/plexguide/data:/app/data
    ```
-3. **Start containeren:**
-   ```bash
-   docker compose up -d --build
-   ```
-4. **Åpne i nettleseren:** `http://<din-server-ip>:3000`.
+   Bytt stien i `volumes` til mappen fra steg 2.
+4. **Deploy** og åpne `http://<nas-ip>:3000`.
+
+> Vil du heller bruke Portainers *Repository*-modus direkte mot GitHub, må du slå på *Authentication* og oppgi GitHub-brukernavn og et Personal Access Token med lesetilgang.
 
 ---
 
-### Metode 4: Ren Docker CLI (`docker build` + `docker run`)
+### Metode 5: Uten Docker (Node.js)
 
-Bruk denne metoden hvis du foretrekker rene `docker`-kommandoer uten Docker Compose.
-
-1. **Klon koden og gå inn i mappen:**
-   ```bash
-   git clone https://github.com/<ditt-brukernavn>/medianexus.git
-   cd medianexus
-   ```
-2. **Bygg Docker-imaget:**
-   ```bash
-   docker build -t medianexus:latest .
-   ```
-3. **Opprett datamappe og start containeren:**
-   ```bash
-   mkdir -p $(pwd)/data
-
-   docker run -d \
-     --name medianexus \
-     --restart unless-stopped \
-     -p 3000:3000 \
-     -e NODE_ENV=production \
-     -e TZ=Europe/Oslo \
-     -v $(pwd)/data:/app/data \
-     medianexus:latest
-   ```
-   *(Valgfritt: legg til `--network media_net` hvis Plex/Overseerr kjører på et eget Docker-nettverk.)*
-4. **Bekreft at den kjører:**
-   ```bash
-   docker logs -f medianexus
-   ```
-
----
-
-### Metode 5: Portainer / Unraid / Synology (Stack via nettleser)
-
-Hvis du administrerer Docker via webgrensesnitt (Portainer Stacks, Synology Container Manager Projects eller Unraid Compose Manager):
-
-1. **Opprett en persistent mappe** på verten, f.eks. `/volume1/docker/medianexus/data` (Synology) eller `/mnt/user/appdata/medianexus` (Unraid).
-2. **Gå til Stacks / Projects → Add Stack / New Project** og velg **Repository** (eller lim inn Compose-filen fra Metode 3):
-   - **Repository URL:** `https://github.com/<ditt-brukernavn>/medianexus`
-   - **Compose path:** `docker-compose.yml`
-   - Eller bruk **Web Editor** med YAML-en fra Metode 3, og bytt `./data:/app/data` til stien du opprettet i punkt 1.
-3. **Legg eventuelt til miljøvariabler** (`PORT=3000`, `TZ=Europe/Oslo`).
-4. **Klikk Deploy the stack.**
-5. Åpne `http://<nas-ip>:3000`.
-
----
-
-### Metode 6: Manuell installasjon uten Docker (Node.js 22+ / `systemd`)
-
-Ønsker du å kjøre MediaNexus direkte på Linux, macOS eller Windows uten Docker:
-
-1. **Kontroller at du har Node.js 22 eller nyere:**
+1. **Sjekk Node-versjonen** (må være 22.18 eller nyere):
    ```bash
    node -v
    ```
-2. **Klon prosjektet og installer avhengigheter:**
+2. **Klon og installer avhengigheter:**
    ```bash
-   git clone https://github.com/<ditt-brukernavn>/medianexus.git
-   cd medianexus
+   git clone https://github.com/Emigrante/plexguide.git
+   cd plexguide
    npm ci
    ```
-3. **Bygg webapplikasjonen for produksjon:**
+3. **Bygg webgrensesnittet:**
    ```bash
    npm run build
    ```
-4. **Start produksjonsserveren:**
+4. **Start serveren i produksjonsmodus:**
+
+   Linux / macOS:
    ```bash
    NODE_ENV=production PORT=3000 npm start
    ```
-5. *(Valgfritt på Linux)* **Kjør som bakgrunnstjeneste med `systemd`:**
-   Opprett `/etc/systemd/system/medianexus.service`:
+   Windows (PowerShell):
+   ```powershell
+   $env:NODE_ENV = "production"; $env:PORT = "3000"; npm start
+   ```
+   Innstillinger kan også legges i en `.env`-fil i prosjektmappen (`cp .env.example .env`). Den leses automatisk.
+
+   > `NODE_ENV=production` er viktig. Uten den starter serveren med demodata og demobrukere i stedet for en tom installasjon.
+
+5. *(Valgfritt, Linux)* **Kjør som tjeneste med `systemd`.** Opprett `/etc/systemd/system/plexguide.service`:
    ```ini
    [Unit]
-   Description=MediaNexus Web Portal
-   After=network.target
+   Description=PlexGuide (MediaNexus)
+   After=network-online.target
+   Wants=network-online.target
 
    [Service]
    Type=simple
-   User=www-data
-   WorkingDirectory=/opt/medianexus
+   User=plexguide
+   WorkingDirectory=/opt/plexguide
    Environment=NODE_ENV=production
    Environment=PORT=3000
    Environment=TZ=Europe/Oslo
@@ -274,63 +333,87 @@ Hvis du administrerer Docker via webgrensesnitt (Portainer Stacks, Synology Cont
    [Install]
    WantedBy=multi-user.target
    ```
-   Aktiver og start tjenesten:
+   Opprett brukeren, gi den eierskap til mappen og start tjenesten:
    ```bash
+   sudo useradd --system --home /opt/plexguide plexguide
+   sudo chown -R plexguide:plexguide /opt/plexguide
    sudo systemctl daemon-reload
-   sudo systemctl enable --now medianexus
+   sudo systemctl enable --now plexguide
+   sudo journalctl -u plexguide -f
    ```
 
 ---
 
-## Miljøvariabler og lagring
+## Miljøvariabler
+
+Alle er valgfrie. Med Docker Compose settes de i `.env` (se `.env.example`).
 
 | Variabel | Standard | Beskrivelse |
 | --- | --- | --- |
-| `NODE_ENV` | `production` | Skal stå til `production` ved vanlig drift slik at instansen starter uten demobrukere og krever Plex-innlogging. |
-| `PORT` | `3000` | Porten serveren lytter på inne i containeren. |
-| `TZ` | `Europe/Oslo` | Tidssone for logger, varsler og datovisning. |
-| `SESSION_SECRET` | *(auto-generert)* | Nøkkel brukt til kryptering av API-nøkler (AES-256-GCM). Hvis den ikke settes, opprettes en tilfeldig 256-bits nøkkel automatisk i `/app/data/.instance-secret`. |
-| `PLEX_CLIENT_ID` | *(auto-generert)* | Unik `X-Plex-Client-Identifier` for din installasjon. Genereres automatisk som UUID ved første oppstart hvis den ikke er oppgitt. |
-
-**Persistent lagring (`/app/data`):**
-All konfigurasjon lagres i `/app/data` (montert til `./data` eller `./medianexus-data`):
-- `store.json` — krypterte API-nøkler, brukere, forespørsler, logo, fargepalett og servernavn.
-- `.instance-secret` — automatisk generert krypteringsnøkkel for denne instansen.
+| `PORT` | `3000` | Med Compose: porten på vertsmaskinen. Uten Docker: porten serveren lytter på. |
+| `TZ` | `Europe/Oslo` | Tidssone for logger, varsler og datoer. |
+| `NODE_ENV` | `production` i Docker | Må være `production` ved vanlig drift. Uten den starter en ny installasjon med demodata. |
+| `SESSION_SECRET` | *(generert)* | Krypteringsnøkkel for lagrede API-nøkler. Står den tom, lages en tilfeldig nøkkel i `data/.instance-secret`. **Endres den senere, kan lagrede nøkler ikke lenger leses.** |
+| `PLEX_CLIENT_ID` | *(generert)* | Unik `X-Plex-Client-Identifier` for installasjonen. Genereres som UUID hvis den står tom. |
+| `DEMO_SEED` | `false` | `true` gir demodata også i produksjonsmodus. Gjelder bare første oppstart, når `data/store.json` ikke finnes. |
 
 ---
 
-## Førstegangsoppsett etter installasjon (punkt for punkt)
+## Lagring og data
 
-1. **Åpne portalen:** Gå til `http://<din-server-ip>:3000` (eller ditt domene).
-2. **Krev eierskap med din egen Plex-konto:**
-   - Klikk **Logg inn med Plex**.
-   - Godkjenn i Plex-vinduet som åpnes.
-   - Den **første** Plex-kontoen som logger inn blir automatisk **Administrator** for denne installasjonen.
-3. **Velg din egen Plex-server:**
-   - Gå til **Adminpanel → Integrasjoner**.
-   - Under *Plex Media Server* ser du automatisk serverne som tilhører Plex-kontoen din.
-   - Velg ønsket tilkoblingsadresse fra rullegardinlisten (`[Lokal LAN]`, `[Ekstern]` eller `[Relay]`) og klikk **Velg denne**, eller skriv inn egen Docker/LAN-URL (f.eks. `http://plex:32400`) og `X-Plex-Token` manuelt.
-   - Klikk **Test tilkobling** for å bekrefte kontakt.
-4. **Koble til Overseerr / Seerr, Sonarr og Radarr:**
-   - Fyll inn URL og API-nøkkel for tjenestene du bruker.
-   - Kryss av for **Aktiv**, klikk **Test tilkobling**, og trykk **Lagre konfigurasjon**.
-5. **Sett ditt eget servernavn på forsiden og tilpass design:**
-   - Skriv inn ønsket **Servernavn** under *Plex Media Server* eller *Logo & Fargepalett* (f.eks. `HjemmeKino`) slik at forsiden viser *«Nylig lagt til i HjemmeKino»*.
-   - Last opp egen logo under **Logo & Fargepalett** for automatisk generering av fargepalett.
-6. **Synkroniser biblioteket:**
-   - Klikk **Synkroniser nå** øverst i Adminpanelet for å hente inn filmer, serier og postere fra Plex-serveren din.
-7. *(Valgfritt)* **Sett opp Webhooks & Pushvarsler:**
-   - Gå til **Adminpanel → Webhooks & Push**, angi en valgfri Webhook Secret og `ntfy`-topic, og legg inn webhook-URL-ene i Overseerr, Sonarr, Radarr og Plex.
-8. **Inviter brukere:**
-   - Alle som har tilgang til din Plex-server kan nå åpne samme nettside og logge inn med sin egen Plex-konto.
+All tilstand ligger i datamappen: `/app/data` i containeren, som er montert til `./data` på vertsmaskinen.
+
+| Fil | Innhold |
+| --- | --- |
+| `store.json` | Brukere, forespørsler, krypterte API-nøkler, logo, fargepalett og servernavn. |
+| `.instance-secret` | Den automatisk genererte krypteringsnøkkelen. **Ta alltid backup av denne sammen med `store.json`.** Uten den kan lagrede nøkler ikke dekrypteres. |
 
 ---
 
-## Reverse Proxy og HTTPS (Caddy, Nginx, Traefik)
+## Førstegangsoppsett
 
-Skal portalen deles utenfor lokalnettet, anbefales HTTPS via reverse proxy.
+1. **Åpne portalen** på `http://<server-ip>:3000` (eller domenet ditt).
+2. **Logg inn med Plex.** Klikk **Logg inn med Plex** og godkjenn i vinduet som åpnes. Den **første** kontoen som logger inn blir administrator.
+3. **Velg Plex-server.** Gå til **Adminpanel → Integrasjoner**. Under *Plex Media Server* vises serverne på kontoen din. Velg en adresse (`[Lokal LAN]`, `[Ekstern]` eller `[Relay]`) og klikk **Velg denne**, eller skriv inn URL (for eksempel `http://plex:32400`) og `X-Plex-Token` manuelt. Klikk **Test tilkobling**.
+4. **Koble til Overseerr, Sonarr og Radarr.** Fyll inn URL og API-nøkkel, kryss av for **Aktiv**, klikk **Test tilkobling** og **Lagre konfigurasjon**.
 
-### Caddy (`Caddyfile`)
+   API-nøklene finner du her:
+   - Overseerr: *Settings → General → API Key*
+   - Sonarr / Radarr: *Settings → General → Security → API Key*
+5. **Tilpass utseendet.** Sett **Servernavn** og last opp logo under **Logo & Fargepalett**.
+6. **Synkroniser biblioteket.** Klikk **Synkroniser nå** øverst i Adminpanelet for å hente filmer, serier og postere fra Plex.
+7. **Inviter brukere.** Alle med tilgang til Plex-serveren din kan nå åpne samme adresse og logge inn med sin egen Plex-konto.
+
+---
+
+## Webhooks og pushvarsler
+
+Gå til **Adminpanel → Webhooks & Push**. Der vises de ferdige URL-ene, og du kan sette en **Webhook Secret** og et **ntfy-topic**.
+
+Formatet er:
+
+```
+http(s)://<din-adresse>/api/webhooks/<kilde>
+```
+
+| Kilde | URL-slutt | Hvor den legges inn |
+| --- | --- | --- |
+| Overseerr | `/api/webhooks/overseerr` | *Settings → Notifications → Webhook* |
+| Sonarr | `/api/webhooks/sonarr` | *Settings → Connect → + → Webhook* |
+| Radarr | `/api/webhooks/radarr` | *Settings → Connect → + → Webhook* |
+| Plex | `/api/webhooks/plex` | *Plex → Settings → Webhooks* (krever Plex Pass) |
+
+Har du satt en Webhook Secret, send den med som header `x-webhook-secret: <hemmelighet>`. Tjenester som ikke støtter egne headere kan bruke `?secret=<hemmelighet>` på slutten av URL-en.
+
+Webhook-tjenesten må kunne nå PlexGuide. Kjører alt i samme Docker-nettverk, bruk `http://PlexGuide:3000/api/webhooks/...` eller tjenestenavnet `http://plexguide:3000/...`.
+
+---
+
+## Reverse proxy og HTTPS
+
+Skal portalen brukes utenfor hjemmenettet, bør den ligge bak en reverse proxy med HTTPS.
+
+### Caddy
 ```caddyfile
 media.dittdomene.no {
     encode zstd gzip
@@ -344,7 +427,9 @@ server {
     listen 443 ssl http2;
     server_name media.dittdomene.no;
 
-    client_max_body_size 10M;
+    # ssl_certificate og ssl_certificate_key settes her (f.eks. fra Certbot)
+
+    client_max_body_size 10M;   # gir plass til logo-opplasting
 
     location / {
         proxy_pass http://127.0.0.1:3000;
@@ -357,40 +442,110 @@ server {
 }
 ```
 
-### Traefik (Docker labels i `docker-compose.yml`)
+### Traefik (labels på `plexguide`-tjenesten)
 ```yaml
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.medianexus.rule=Host(`media.dittdomene.no`)"
-      - "traefik.http.routers.medianexus.entrypoints=websecure"
-      - "traefik.http.routers.medianexus.tls.certresolver=letsencrypt"
-      - "traefik.http.services.medianexus.loadbalancer.server.port=3000"
+      - "traefik.http.routers.plexguide.rule=Host(`media.dittdomene.no`)"
+      - "traefik.http.routers.plexguide.entrypoints=websecure"
+      - "traefik.http.routers.plexguide.tls.certresolver=letsencrypt"
+      - "traefik.http.services.plexguide.loadbalancer.server.port=3000"
 ```
 
 ---
 
-## Oppdatering, backup og feilsøking
+## Oppdatering, backup og gjenoppretting
 
-### Oppdatere til nyeste versjon
+### Oppdatere
 ```bash
-cd medianexus
+cd plexguide
 git pull
 docker compose up -d --build
 ```
+Data i `./data` beholdes.
 
-### Ta backup av innstillinger, brukere og logo
-All tilstand ligger i datamappen (`./data` eller `./medianexus-data`):
+Uten Docker:
 ```bash
-tar -czf medianexus-backup-$(date +%F).tar.gz ./data
+git pull
+npm ci
+npm run build
+sudo systemctl restart plexguide
 ```
 
-### Feilsøking
-- **Plex-innlogging åpner ikke vindu:** Kontroller at nettleseren ikke blokkerer popup-vinduer når du klikker *Åpne Plex-innlogging*.
-- **Får ikke kontakt med Plex/Overseerr fra Docker:** Hvis tjenestene kjører på samme vertsmaskin uten felles Docker-nettverk, bruk vertens LAN-IP (f.eks. `http://192.168.1.50:32400`) i stedet for `localhost` eller `127.0.0.1`.
-- **Rettighetsfeil i `/app/data`:** Containeren kjører som ikke-root (`node`, UID `1000`). På Linux kan du ved behov sette eierskap på lokal datamappe med `sudo chown -R 1000:1000 ./data`.
-- **Se sanntidslogger:**
-  ```bash
-  docker compose logs -f medianexus
-  ```
-- **Starte helt på nytt (nullstill eier og innstillinger):**
-  Stopp containeren, slett innholdet i `./data` og start containeren på nytt — neste Plex-innlogging blir ny Administrator.
+### Backup
+```bash
+docker compose stop
+tar -czf plexguide-backup-$(date +%F).tar.gz data
+docker compose start
+```
+Arkivet inneholder både `store.json` og `.instance-secret`.
+
+### Gjenoppretting
+```bash
+docker compose down
+tar -xzf plexguide-backup-ÅÅÅÅ-MM-DD.tar.gz
+sudo chown -R 1000:1000 data
+docker compose up -d
+```
+
+### Starte helt på nytt
+Stopp containeren, slett innholdet i `./data` og start igjen. Neste Plex-innlogging blir ny administrator.
+```bash
+docker compose down
+rm -rf data/* data/.instance-secret
+docker compose up -d
+```
+
+---
+
+## Feilsøking
+
+| Problem | Løsning |
+| --- | --- |
+| `git clone` ber om passord eller gir `Repository not found` | Repoet er privat. Se [Tilgang til repoet](#tilgang-til-repoet-privat). |
+| Containeren starter på nytt hele tiden, eller loggen viser `EACCES` | Datamappen eies av `root`. Kjør `sudo chown -R 1000:1000 data` og `docker compose restart`. |
+| `port is already allocated` / `EADDRINUSE` | Port 3000 er i bruk. Sett `PORT=3001` (eller en annen ledig port) i `.env` og kjør `docker compose up -d`. |
+| Får ikke kontakt med Plex eller Overseerr fra containeren | `localhost` inne i containeren er containeren selv. Bruk vertens LAN-IP (f.eks. `http://192.168.1.50:32400`), eller legg tjenestene i samme Docker-nettverk (metode 2). |
+| Plex-innloggingen åpner ikke noe vindu | Nettleseren blokkerer popup-vinduer. Tillat popups for adressen og prøv igjen. |
+| Portalen viser demotitler og brukeren `henrik_admin` | Installasjonen ble startet uten `NODE_ENV=production`, eller med `DEMO_SEED=true`. Stopp, tøm `data/` og start på nytt med riktig innstilling. |
+| Lagrede API-nøkler virker ikke etter flytting eller gjenoppretting | `.instance-secret` mangler, eller `SESSION_SECRET` er endret. Gjenopprett filen fra backup, eller legg inn nøklene på nytt. |
+| `npm start` feiler med `Unknown file extension ".ts"` | Node er eldre enn 22.18. Oppgrader Node. |
+
+Nyttige kommandoer:
+```bash
+docker logs -f PlexGuide              # sanntidslogg
+docker ps --filter name=PlexGuide     # status og helse
+docker exec -it PlexGuide sh          # skall inne i containeren
+curl http://localhost:3000/api/health # helsesjekk
+```
+
+---
+
+## Utvikling
+
+Daglig utvikling skjer på branchen `utvikling`. Den merges inn i `main` når endringene er testet.
+
+```bash
+git checkout utvikling
+npm install
+npm run dev
+```
+
+`npm run dev` starter serveren med Vite og automatisk omlasting på `http://localhost:3000`. I utviklingsmodus startes en ny installasjon med demodata og innlogget testbruker, så du kan klikke rundt uten Plex.
+
+| Kommando | Hva den gjør |
+| --- | --- |
+| `npm run dev` | Utviklingsserver med demodata og hot reload. |
+| `npm run lint` | Typesjekk med TypeScript. |
+| `npm run build` | Bygger webgrensesnittet til `dist/`. |
+| `npm start` | Starter serveren (bruk `NODE_ENV=production` for produksjon). |
+
+> Utviklingsserveren og produksjon bruker samme `data/`-mappe når de kjøres fra samme katalog. Slett `data/` før du tester en ren produksjonsinstallasjon lokalt.
+
+Når noe skal over i `main`:
+```bash
+git checkout main
+git merge utvikling
+git push
+git checkout utvikling
+```

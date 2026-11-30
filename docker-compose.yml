@@ -1,9 +1,10 @@
 services:
-  medianexus:
+  plexguide:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: medianexus
+    image: plexguide:latest
+    container_name: PlexGuide
     restart: unless-stopped
     ports:
       - "${PORT:-3000}:3000"
@@ -14,6 +15,7 @@ services:
       # Valgfrie miljøvariabler — genereres automatisk per installasjon i /app/data hvis de står tomme
       SESSION_SECRET: ${SESSION_SECRET:-}
       PLEX_CLIENT_ID: ${PLEX_CLIENT_ID:-}
+      DEMO_SEED: ${DEMO_SEED:-false}
     volumes:
       - ./data:/app/data
     healthcheck:
