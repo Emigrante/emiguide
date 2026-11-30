@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
-import type { MediaItem, MediaRequest, UserAccount } from '../src/types.ts';
+import type { ArrServiceKey, MediaRequest, ServiceKey, UserAccount } from '../src/types.ts';
+import { arrKind, isRequestComplete, serviceFor, testArr } from './arr.ts';
 import { decryptSecret, encryptSecret } from './crypto.ts';
-import { appendLog, type StoredDatabase, type StoredPlexServer } from './store.ts';
+import { cleanBaseUrl, clearCache, fetchWithTimeout } from './http.ts';
+import { ARR_SERVICES, appendLog, isEndpointReady, type StoredDatabase, type StoredPlexServer } from './store.ts';
+import { testTmdb } from './tmdb.ts';
 
 const PLEX_PRODUCT = 'MediaNexus';
 
@@ -13,20 +16,6 @@ function getPlexClientId(db: StoredDatabase): string {
   const generated = crypto.randomUUID();
   db.integrations.plex.extra.clientId = generated;
   return generated;
-}
-
-async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 8000): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function cleanBaseUrl(url: string): string {
-  return url.trim().replace(/\/+$/, '');
 }
 
 export async function createPlexAuthPin(
@@ -160,68 +149,39 @@ export async function pollPlexAuthPin(
   };
 }
 
-export async function testServiceConnection(
-  service: 'plex' | 'overseerr' | 'sonarr' | 'radarr',
-  db: StoredDatabase
-): Promise<{ ok: boolean; message: string }> {
-  const endpoint = db.integrations[service];
+async function testPlex(db: StoredDatabase): Promise<{ ok: boolean; message: string }> {
+  const endpoint = db.integrations.plex;
   const baseUrl = cleanBaseUrl(endpoint.url);
-  const apiKey = decryptSecret(endpoint.secretEncrypted);
-
-  if (!baseUrl) {
-    return { ok: false, message: 'URL mangler' };
-  }
-
+  const token = decryptSecret(endpoint.secretEncrypted);
+  if (!baseUrl) return { ok: false, message: 'URL mangler' };
   try {
-    if (service === 'plex') {
-      const res = await fetchWithTimeout(`${baseUrl}/identity`, {
-        headers: {
-          Accept: 'application/json',
-          'X-Plex-Client-Identifier': getPlexClientId(db),
-          ...(apiKey ? { 'X-Plex-Token': apiKey } : {}),
-        },
-      });
-      if (!res.ok) return { ok: false, message: `HTTP ${res.status}` };
-      const data = (await res.json()) as { MediaContainer?: { machineIdentifier?: string; version?: string } };
-      const machineId = data.MediaContainer?.machineIdentifier;
-      if (machineId) {
-        endpoint.extra.machineIdentifier = machineId;
-      }
-      return {
-        ok: true,
-        message: `Tilkoblet Plex ${data.MediaContainer?.version || ''}`.trim(),
-      };
-    }
-
-    if (service === 'overseerr') {
-      const res = await fetchWithTimeout(`${baseUrl}/api/v1/status`, {
-        headers: {
-          Accept: 'application/json',
-          'X-Api-Key': apiKey,
-        },
-      });
-      if (!res.ok) return { ok: false, message: `HTTP ${res.status}` };
-      const data = (await res.json()) as { version?: string };
-      return { ok: true, message: `Tilkoblet Overseerr ${data.version || ''}`.trim() };
-    }
-
-    if (service === 'sonarr' || service === 'radarr') {
-      const res = await fetchWithTimeout(`${baseUrl}/api/v3/system/status`, {
-        headers: {
-          Accept: 'application/json',
-          'X-Api-Key': apiKey,
-        },
-      });
-      if (!res.ok) return { ok: false, message: `HTTP ${res.status}` };
-      const data = (await res.json()) as { version?: string };
-      return { ok: true, message: `Tilkoblet ${service} ${data.version || ''}`.trim() };
-    }
-
-    return { ok: false, message: 'Ukjent tjeneste' };
+    const res = await fetchWithTimeout(`${baseUrl}/identity`, {
+      headers: {
+        Accept: 'application/json',
+        'X-Plex-Client-Identifier': getPlexClientId(db),
+        ...(token ? { 'X-Plex-Token': token } : {}),
+      },
+    });
+    if (!res.ok) return { ok: false, message: `HTTP ${res.status}` };
+    const data = (await res.json()) as { MediaContainer?: { machineIdentifier?: string; version?: string } };
+    const machineId = data.MediaContainer?.machineIdentifier;
+    if (machineId) endpoint.extra.machineIdentifier = machineId;
+    return { ok: true, message: `Tilkoblet Plex ${data.MediaContainer?.version || ''}`.trim() };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Tilkoblingsfeil';
-    return { ok: false, message: msg };
+    return { ok: false, message: err instanceof Error ? err.message : 'Tilkoblingsfeil' };
   }
+}
+
+export async function testServiceConnection(service: ServiceKey, db: StoredDatabase): Promise<{ ok: boolean; message: string }> {
+  if (service === 'plex') return testPlex(db);
+  if (service === 'tmdb') {
+    if (!decryptSecret(db.integrations.tmdb.secretEncrypted)) return { ok: false, message: 'API-nøkkel mangler' };
+    return testTmdb(db);
+  }
+  const ep = db.integrations[service];
+  if (!ep.url.trim()) return { ok: false, message: 'URL mangler' };
+  if (!decryptSecret(ep.secretEncrypted)) return { ok: false, message: 'API-nøkkel mangler' };
+  return testArr(db, service);
 }
 
 export async function dispatchNtfyNotification(
@@ -235,15 +195,19 @@ export async function dispatchNtfyNotification(
   if (!ntfyUrl || !topic) return false;
 
   try {
-    const res = await fetchWithTimeout(`${ntfyUrl}/${encodeURIComponent(topic)}`, {
-      method: 'POST',
-      headers: {
-        Title: title,
-        Priority: priority,
-        Tags: 'clapper,bell',
+    const res = await fetchWithTimeout(
+      `${ntfyUrl}/${encodeURIComponent(topic)}`,
+      {
+        method: 'POST',
+        headers: {
+          Title: title,
+          Priority: priority,
+          Tags: 'clapper,bell',
+        },
+        body: message,
       },
-      body: message,
-    }, 5000);
+      5000
+    );
     if (res.ok) {
       appendLog(db, 'info', 'ntfy', `Dispatched push notification to ${ntfyUrl}/${topic}: ${title}`);
       return true;
@@ -256,173 +220,8 @@ export async function dispatchNtfyNotification(
   }
 }
 
-export async function forwardRequestToOverseerr(
-  db: StoredDatabase,
-  item: MediaItem,
-  seasons?: number[]
-): Promise<{ externalId: number | null; synced: boolean }> {
-  const overseerr = db.integrations.overseerr;
-  if (!overseerr.enabled || !overseerr.url) {
-    return { externalId: null, synced: false };
-  }
-  const baseUrl = cleanBaseUrl(overseerr.url);
-  const apiKey = decryptSecret(overseerr.secretEncrypted);
-  if (!apiKey) {
-    return { externalId: null, synced: false };
-  }
-
-  try {
-    const res = await fetchWithTimeout(`${baseUrl}/api/v1/request`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Api-Key': apiKey,
-      },
-      body: JSON.stringify({
-        mediaType: item.type === 'series' ? 'tv' : 'movie',
-        mediaId: item.tmdbId,
-        ...(item.type === 'series' && seasons?.length ? { seasons } : {}),
-      }),
-    });
-    if (!res.ok) {
-      appendLog(db, 'warn', 'overseerr', `Overseerr request API returned HTTP ${res.status} for ${item.title}`);
-      return { externalId: null, synced: false };
-    }
-    const payload = (await res.json()) as { id?: number };
-    appendLog(db, 'info', 'overseerr', `Created Overseerr request #${payload.id ?? '?'} for ${item.title}`);
-    return { externalId: payload.id ?? null, synced: true };
-  } catch (err) {
-    appendLog(db, 'error', 'overseerr', `Overseerr request failed: ${err instanceof Error ? err.message : 'unknown'}`);
-    return { externalId: null, synced: false };
-  }
-}
-
-export async function runFullIntegrationSync(db: StoredDatabase): Promise<{
-  syncedSources: string[];
-  updatedCount: number;
-}> {
-  const syncedSources: string[] = [];
-  let updatedCount = 0;
-
-  // 1. Live Plex library sections sync if configured
-  if (db.integrations.plex.enabled && db.integrations.plex.url) {
-    const baseUrl = cleanBaseUrl(db.integrations.plex.url);
-    const token = decryptSecret(db.integrations.plex.secretEncrypted);
-    try {
-      const clientId = getPlexClientId(db);
-      const secRes = await fetchWithTimeout(`${baseUrl}/library/sections`, {
-        headers: {
-          Accept: 'application/json',
-          'X-Plex-Token': token,
-          'X-Plex-Client-Identifier': clientId,
-        },
-      });
-      if (secRes.ok) {
-        const secData = (await secRes.json()) as {
-          MediaContainer?: { Directory?: Array<{ key: string; type: string }> };
-        };
-        const dirs = secData.MediaContainer?.Directory || [];
-        for (const dir of dirs.slice(0, 4)) {
-          if (dir.type !== 'movie' && dir.type !== 'show') continue;
-          const itemsRes = await fetchWithTimeout(`${baseUrl}/library/sections/${dir.key}/all`, {
-            headers: {
-              Accept: 'application/json',
-              'X-Plex-Token': token,
-              'X-Plex-Client-Identifier': clientId,
-            },
-          });
-          if (!itemsRes.ok) continue;
-          const itemsData = (await itemsRes.json()) as {
-            MediaContainer?: {
-              Metadata?: Array<{
-                ratingKey: string;
-                title: string;
-                year?: number;
-                summary?: string;
-                addedAt?: number;
-                duration?: number;
-                rating?: number;
-                thumb?: string;
-                Genre?: Array<{ tag: string }>;
-              }>;
-            };
-          };
-          const plexItems = itemsData.MediaContainer?.Metadata || [];
-          for (const p of plexItems.slice(0, 40)) {
-            const existing = db.media.find(
-              (m) => m.plexRatingKey === p.ratingKey || m.title.toLowerCase() === p.title.toLowerCase()
-            );
-            const availableAt = p.addedAt ? new Date(p.addedAt * 1000).toISOString() : new Date().toISOString();
-            const proxiedPoster = p.thumb ? `/api/plex/thumb?path=${encodeURIComponent(p.thumb)}` : undefined;
-            if (existing) {
-              existing.availability = 'available';
-              existing.availableAt = availableAt;
-              existing.plexRatingKey = p.ratingKey;
-              if (proxiedPoster) existing.posterUrl = proxiedPoster;
-              updatedCount++;
-            } else {
-              db.media.push({
-                id: `plex-${p.ratingKey}`,
-                tmdbId: Number(p.ratingKey) || Math.floor(Math.random() * 900000),
-                plexRatingKey: p.ratingKey,
-                type: dir.type === 'show' ? 'series' : 'movie',
-                title: p.title,
-                year: p.year || new Date().getFullYear(),
-                genres: (p.Genre || []).map((g) => g.tag).slice(0, 3),
-                runtimeMinutes: p.duration ? Math.round(p.duration / 60000) : 110,
-                rating: p.rating ? Number(p.rating.toFixed(1)) : 7.5,
-                overview: p.summary || 'Tilgjengelig i Plex-biblioteket.',
-                posterKey: dir.type === 'show' ? 'poster_fjord_shadow' : 'poster_nordlys',
-                ...(proxiedPoster ? { posterUrl: proxiedPoster } : {}),
-                availability: 'available',
-                availableAt,
-                addedBySource: 'plex',
-              });
-              updatedCount++;
-            }
-          }
-        }
-        syncedSources.push('plex');
-        appendLog(db, 'info', 'plex', `Synced ${updatedCount} items from Plex library.`);
-      }
-    } catch (err) {
-      appendLog(db, 'warn', 'plex', `Plex sync skipped: ${err instanceof Error ? err.message : 'unreachable'}`);
-    }
-  }
-
-  // 2. Live Overseerr quota & request sync if configured
-  if (db.integrations.overseerr.enabled && db.integrations.overseerr.url) {
-    const baseUrl = cleanBaseUrl(db.integrations.overseerr.url);
-    const apiKey = decryptSecret(db.integrations.overseerr.secretEncrypted);
-    try {
-      const reqRes = await fetchWithTimeout(`${baseUrl}/api/v1/request?take=20`, {
-        headers: { Accept: 'application/json', 'X-Api-Key': apiKey },
-      });
-      if (reqRes.ok) {
-        syncedSources.push('overseerr');
-        appendLog(db, 'info', 'overseerr', 'Synchronized Overseerr request states.');
-      }
-    } catch (err) {
-      appendLog(db, 'warn', 'overseerr', `Overseerr sync skipped: ${err instanceof Error ? err.message : 'unreachable'}`);
-    }
-  }
-
-  // 3. Live Sonarr/Radarr reachability sync
-  for (const arr of ['sonarr', 'radarr'] as const) {
-    const ep = db.integrations[arr];
-    if (ep.enabled && ep.url) {
-      const test = await testServiceConnection(arr, db);
-      if (test.ok) {
-        syncedSources.push(arr);
-        ep.lastStatus = 'ok';
-        ep.lastMessage = test.message;
-        ep.lastTestedAt = new Date().toISOString();
-      }
-    }
-  }
-
-  db.integrations.lastFullSyncAt = new Date().toISOString();
-  return { syncedSources, updatedCount };
+export function requestMediaId(req: Pick<MediaRequest, 'mediaType' | 'tmdbId'>): string {
+  return `${req.mediaType}-${req.tmdbId}`;
 }
 
 export function createNotificationForRequestEvent(
@@ -434,13 +233,13 @@ export function createNotificationForRequestEvent(
   const isAvailable = eventType === 'media_available';
   const message = isAvailable
     ? `${req.mediaTitle} er nå tilgjengelig i Plex.`
-    : `Forespørsel om ${req.mediaTitle} ble godkjent i Overseerr.`;
+    : `Ønsket om ${req.mediaTitle} ble godkjent og sendt til ${req.mediaType === 'movie' ? 'Radarr' : 'Sonarr'}${req.is4k ? ' (4K)' : ''}.`;
 
   db.notifications.unshift({
     id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     userId: req.userId,
     type: eventType,
-    mediaId: req.mediaId,
+    mediaId: requestMediaId(req),
     mediaTitle: req.mediaTitle,
     mediaType: req.mediaType,
     message,
@@ -449,7 +248,11 @@ export function createNotificationForRequestEvent(
     createdAt: new Date().toISOString(),
   });
 
-  if (user && ((isAvailable && db.integrations.notifications.notifyOnAvailable) || (!isAvailable && db.integrations.notifications.notifyOnApproved))) {
+  if (
+    user &&
+    ((isAvailable && db.integrations.notifications.notifyOnAvailable) ||
+      (!isAvailable && db.integrations.notifications.notifyOnApproved))
+  ) {
     void dispatchNtfyNotification(
       db,
       isAvailable ? `Tilgjengelig: ${req.mediaTitle}` : `Godkjent: ${req.mediaTitle}`,
@@ -457,4 +260,62 @@ export function createNotificationForRequestEvent(
       isAvailable ? 'high' : 'default'
     );
   }
+}
+
+export function markRequestAvailable(db: StoredDatabase, req: MediaRequest): void {
+  if (req.status === 'available') return;
+  const nowIso = new Date().toISOString();
+  req.status = 'available';
+  req.availableAt = nowIso;
+  req.updatedAt = nowIso;
+  if (!req.approvedAt) req.approvedAt = nowIso;
+  createNotificationForRequestEvent(
+    db,
+    req,
+    db.users.find((u) => u.id === req.userId),
+    'media_available'
+  );
+}
+
+/** Checks approved/downloading requests against Sonarr/Radarr and marks finished ones as available. */
+export async function refreshRequestStatuses(db: StoredDatabase): Promise<number> {
+  let changed = 0;
+  const open = db.requests.filter((r) => (r.status === 'approved' || r.status === 'downloading') && r.arrId);
+  for (const req of open) {
+    const service: ArrServiceKey = serviceFor(req.mediaType === 'movie' ? 'radarr' : 'sonarr', req.is4k);
+    if (!isEndpointReady(db.integrations[service])) continue;
+    try {
+      if (await isRequestComplete(db, service, req.arrId!, req.requestedSeasons)) {
+        markRequestAvailable(db, req);
+        appendLog(db, 'info', arrKind(service), `"${req.mediaTitle}" er lastet ned og markert som tilgjengelig.`);
+        changed++;
+      }
+    } catch {
+      // try again on the next round
+    }
+  }
+  return changed;
+}
+
+export async function runFullIntegrationSync(db: StoredDatabase): Promise<{
+  syncedSources: string[];
+  updatedCount: number;
+}> {
+  const syncedSources: string[] = [];
+  clearCache();
+
+  for (const service of ['plex', 'tmdb', ...ARR_SERVICES] as ServiceKey[]) {
+    const ep = db.integrations[service];
+    if (!ep.enabled) continue;
+    const result = await testServiceConnection(service, db);
+    ep.lastTestedAt = new Date().toISOString();
+    ep.lastStatus = result.ok ? 'ok' : 'error';
+    ep.lastMessage = result.message;
+    if (result.ok) syncedSources.push(service);
+  }
+
+  const updatedCount = await refreshRequestStatuses(db);
+  db.integrations.lastFullSyncAt = new Date().toISOString();
+  appendLog(db, 'info', 'system', `Synkronisering: ${syncedSources.join(', ') || 'ingen tjenester'} OK, ${updatedCount} ønsker oppdatert.`);
+  return { syncedSources, updatedCount };
 }

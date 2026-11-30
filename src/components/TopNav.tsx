@@ -3,15 +3,19 @@ import { Bell, Globe, LogIn, LogOut, Shield, User as UserIcon } from 'lucide-rea
 import type { AppNotification, BrandingConfig, LanguageCode, UserAccount } from '../types';
 import { SUPPORTED_LANGUAGES, type TranslationDict } from '../i18n/translations';
 
-export type ActiveView = 'library' | 'requests' | 'blueprint' | 'admin';
+export type ActiveView = 'guide' | 'discover' | 'requests' | 'blueprint' | 'admin';
 
 interface TopNavProps {
   branding: BrandingConfig;
   activeView: ActiveView;
   onSelectView: (view: ActiveView) => void;
   currentUser: UserAccount | null;
+  /** Language in effect right now. */
   language: LanguageCode;
-  onChangeLanguage: (lang: LanguageCode) => void;
+  /** The user's own choice, or null when following the system language. */
+  personalLanguage: LanguageCode | null;
+  systemLanguage: LanguageCode;
+  onChangeLanguage: (lang: LanguageCode | null) => void;
   notifications: AppNotification[];
   onMarkNotificationsRead: () => void;
   onOpenAuthModal: () => void;
@@ -25,6 +29,8 @@ export const TopNav: React.FC<TopNavProps> = ({
   onSelectView,
   currentUser,
   language,
+  personalLanguage,
+  systemLanguage,
   onChangeLanguage,
   notifications,
   onMarkNotificationsRead,
@@ -52,8 +58,11 @@ export const TopNav: React.FC<TopNavProps> = ({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
+  const systemLangLabel = SUPPORTED_LANGUAGES.find((l) => l.code === systemLanguage)?.label || systemLanguage;
+
   const navItems: Array<{ id: ActiveView; label: string; adminOnly?: boolean }> = [
-    { id: 'library', label: t.navLibrary },
+    { id: 'guide', label: t.navGuide },
+    { id: 'discover', label: t.navDiscover },
     { id: 'requests', label: t.navRequests },
     { id: 'blueprint', label: t.navBlueprint },
     ...(currentUser?.role === 'admin' ? [{ id: 'admin' as ActiveView, label: t.navAdmin, adminOnly: true }] : []),
@@ -65,7 +74,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         {/* Zone 1: Brand wordmark / custom uploaded logo */}
         <button
           type="button"
-          onClick={() => onSelectView('library')}
+          onClick={() => onSelectView('guide')}
           className="flex items-center gap-3 text-left whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] rounded-lg py-1"
         >
           {branding.logoDataUrl ? (
@@ -118,7 +127,7 @@ export const TopNav: React.FC<TopNavProps> = ({
 
         {/* Zone 3: Language, Notifications & Primary Plex Auth / Profile action */}
         <div ref={dropdownRef} className="relative flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* 7-Language Selector */}
+          {/* Language selector: system default + personal override */}
           <div className="relative">
             <button
               type="button"
@@ -134,7 +143,22 @@ export const TopNav: React.FC<TopNavProps> = ({
               <span>{activeLang.shortLabel}</span>
             </button>
             {langOpen && (
-              <div className="absolute right-0 mt-2 w-44 rounded-xl border border-white/[0.1] bg-[#131924] py-1.5 shadow-2xl z-50">
+              <div className="absolute right-0 mt-2 w-56 rounded-xl border border-white/[0.1] bg-[#131924] py-1.5 shadow-2xl z-50">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeLanguage(null);
+                    setLangOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-sm transition-colors cursor-pointer border-b border-white/[0.06] ${
+                    personalLanguage === null
+                      ? 'bg-white/[0.06] text-white font-medium'
+                      : 'text-slate-300 hover:bg-white/[0.04]'
+                  }`}
+                >
+                  <span>{t.languageSystemDefault}</span>
+                  <span className="text-xs text-slate-400">{systemLangLabel}</span>
+                </button>
                 {SUPPORTED_LANGUAGES.map((lang) => (
                   <button
                     key={lang.code}
@@ -144,7 +168,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                       setLangOpen(false);
                     }}
                     className={`flex w-full items-center justify-between px-3.5 py-2 text-left text-sm transition-colors cursor-pointer ${
-                      lang.code === language
+                      personalLanguage === lang.code
                         ? 'bg-white/[0.06] text-white font-medium'
                         : 'text-slate-300 hover:bg-white/[0.04]'
                     }`}

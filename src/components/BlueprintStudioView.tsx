@@ -15,7 +15,7 @@ import {
   User as UserIcon,
   XCircle,
 } from 'lucide-react';
-import type { BrandingConfig, LanguageCode, MediaItem, UserAccount } from '../types';
+import type { BrandingConfig, LanguageCode, UserAccount } from '../types';
 import { formatLocalizedDateTime, SUPPORTED_LANGUAGES, type TranslationDict } from '../i18n/translations';
 import {
   ANDROID_KOTLIN_SNIPPET,
@@ -28,9 +28,24 @@ import {
 } from '../utils/blueprintGenerators';
 import { resolvePosterSrc } from '../utils/mediaArtwork';
 
+/** Sample titles for the Android app mock-up (this page does not show real library data). */
+const SAMPLE_MEDIA: Array<{
+  id: string;
+  title: string;
+  posterKey: string;
+  type: 'movie' | 'series';
+  premiereType?: 'series_premiere' | 'season_premiere';
+  availability: 'available' | 'unavailable';
+  availableAt: string | null;
+}> = [
+  { id: 's1', title: 'Nordlys: Ekspedisjonen', posterKey: 'poster_nordlys', type: 'movie', availability: 'available', availableAt: new Date().toISOString() },
+  { id: 's2', title: 'Skygger ved fjorden', posterKey: 'poster_fjord_shadow', type: 'series', premiereType: 'season_premiere', availability: 'available', availableAt: new Date().toISOString() },
+  { id: 's3', title: 'Arktisk Signal', posterKey: 'poster_arctic_signal', type: 'series', premiereType: 'series_premiere', availability: 'unavailable', availableAt: null },
+  { id: 's4', title: 'Solaris Orbit', posterKey: 'poster_solaris_orbit', type: 'movie', availability: 'unavailable', availableAt: null },
+];
+
 interface BlueprintStudioViewProps {
   branding: BrandingConfig;
-  media: MediaItem[];
   currentUser: UserAccount | null;
   language: LanguageCode;
   t: TranslationDict;
@@ -41,7 +56,6 @@ type AndroidScreen = 'home' | 'library' | 'detail' | 'requests' | 'profile';
 
 export const BlueprintStudioView: React.FC<BlueprintStudioViewProps> = ({
   branding,
-  media,
   currentUser,
   language,
   t,
@@ -92,8 +106,15 @@ export const BlueprintStudioView: React.FC<BlueprintStudioViewProps> = ({
     { id: 'api', label: t.blueprintTabApi, Icon: Code2 },
   ];
 
-  const featuredAvailable = media.find((m) => m.availability === 'available') || media[0];
-  const featuredMissing = media.find((m) => m.availability === 'unavailable') || media[1] || media[0];
+  const media = SAMPLE_MEDIA;
+  // Static sample titles for the Android preview mock-up.
+  const featuredAvailable = { id: 'f1', title: 'Nordlys: Ekspedisjonen', posterKey: 'poster_nordlys', overview: '' };
+  const featuredMissing = {
+    id: 'f2',
+    title: 'Solaris Orbit',
+    posterKey: 'poster_solaris_orbit',
+    overview: 'Den største roterende romstasjonen i bane rundt Europa mister stabilitet samtidig som mannskapet forsøker å berge ti års klimadata.',
+  };
 
   return (
     <div className="space-y-6">
@@ -295,8 +316,8 @@ export const BlueprintStudioView: React.FC<BlueprintStudioViewProps> = ({
               {(
                 [
                   { id: 'home', label: 'Startside' },
-                  { id: 'library', label: t.navLibrary },
-                  { id: 'detail', label: t.heroViewDetails },
+                  { id: 'library', label: t.navGuide },
+                  { id: 'detail', label: t.viewDetails },
                   { id: 'requests', label: t.navRequests },
                   { id: 'profile', label: t.profileTitle },
                 ] as const
@@ -354,7 +375,7 @@ export const BlueprintStudioView: React.FC<BlueprintStudioViewProps> = ({
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F17] via-transparent to-transparent p-3 flex flex-col justify-end">
                         <p className="text-[10px] font-semibold" style={{ color: 'var(--brand-primary)' }}>
-                          {t.heroSpotlightLabel}
+                          {t.guideHeading}
                         </p>
                         <p className="text-sm font-bold text-white">{featuredAvailable.title}</p>
                       </div>
@@ -424,8 +445,8 @@ export const BlueprintStudioView: React.FC<BlueprintStudioViewProps> = ({
                                     }}
                                   >
                                     {m.premiereType === 'series_premiere'
-                                      ? t.labelSeriesPremiere
-                                      : t.labelSeasonPremiere}
+                                      ? t.markerSeriesPremiere
+                                      : t.markerSeasonPremiere}
                                   </p>
                                 )}
                               </div>
@@ -471,7 +492,7 @@ export const BlueprintStudioView: React.FC<BlueprintStudioViewProps> = ({
                       className="w-full rounded-lg py-2.5 text-xs font-semibold"
                       style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
                     >
-                      {t.requestViaOverseerr}
+                      {t.requestAction}
                     </button>
                   </div>
                 )}

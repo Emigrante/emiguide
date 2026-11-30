@@ -16,9 +16,14 @@ const ARTWORK_BY_KEY: Record<string, string> = {
   poster_arctic_signal: posterArcticSignal,
 };
 
-export function resolvePosterSrc(posterKey: string, posterUrl?: string): string {
+/** Neutral dark placeholder for titles without artwork. */
+export const POSTER_PLACEHOLDER =
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 3'><rect width='2' height='3' fill='%23131924'/></svg>";
+
+export function resolvePosterSrc(posterKey?: string, posterUrl?: string): string {
   if (posterUrl && posterUrl.trim() !== '') return posterUrl;
-  return ARTWORK_BY_KEY[posterKey] || posterNordlys;
+  if (posterKey && ARTWORK_BY_KEY[posterKey]) return ARTWORK_BY_KEY[posterKey];
+  return POSTER_PLACEHOLDER;
 }
 
 export function resolveBackdropSrc(backdropKey?: string, posterKey?: string): string {

@@ -1,12 +1,6 @@
-import React from 'react';
-import { Bell, Check, CheckCircle2, Clock, Download, XCircle } from 'lucide-react';
-import type {
-  AppNotification,
-  LanguageCode,
-  MediaRequest,
-  RequestStatus,
-  UserAccount,
-} from '../types';
+import React, { useState } from 'react';
+import { AlertTriangle, Bell, Check, CheckCircle2, Clock, Download, Loader2, XCircle } from 'lucide-react';
+import type { AppNotification, LanguageCode, MediaRequest, RequestStatus, UserAccount } from '../types';
 import { formatLocalizedDateTime, type TranslationDict } from '../i18n/translations';
 import { resolvePosterSrc } from '../utils/mediaArtwork';
 
@@ -16,7 +10,7 @@ interface RequestsViewProps {
   currentUser: UserAccount | null;
   language: LanguageCode;
   t: TranslationDict;
-  onUpdateRequestStatus: (requestId: string, status: RequestStatus) => Promise<void>;
+  onUpdateRequestStatus: (requestId: string, status: Extract<RequestStatus, 'approved' | 'available' | 'declined'>) => Promise<void>;
   onMarkAllRead: () => Promise<void>;
 }
 
@@ -29,6 +23,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
   onUpdateRequestStatus,
   onMarkAllRead,
 }) => {
+  const [busyId, setBusyId] = useState<string | null>(null);
   const movieLeft = currentUser ? Math.max(0, currentUser.movieQuotaLimit - currentUser.movieQuotaUsed) : 0;
   const tvLeft = currentUser ? Math.max(0, currentUser.tvQuotaLimit - currentUser.tvQuotaUsed) : 0;
   const isAdmin = currentUser?.role === 'admin';
@@ -43,14 +38,36 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
         return { label: t.statusDownloading, color: 'text-amber-400', Icon: Download };
       case 'declined':
         return { label: t.statusDeclined, color: 'text-red-400', Icon: XCircle };
+      case 'failed':
+        return { label: t.statusFailed, color: 'text-red-400', Icon: AlertTriangle };
       default:
         return { label: t.statusPending, color: 'text-slate-300', Icon: Clock };
     }
   };
 
+  const act = async (id: string, status: 'approved' | 'available' | 'declined') => {
+    setBusyId(id);
+    try {
+      await onUpdateRequestStatus(id, status);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const actionButton = (req: MediaRequest, status: 'approved' | 'available' | 'declined', label: string, tone: string) => (
+    <button
+      type="button"
+      disabled={busyId === req.id}
+      onClick={() => void act(req.id, status)}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer whitespace-nowrap disabled:opacity-50 ${tone}`}
+    >
+      {busyId === req.id && status === 'approved' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+      {label}
+    </button>
+  );
+
   return (
     <div className="space-y-8">
-      {/* Header + Overseerr Quota Strip */}
       <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">{t.requestsPageTitle}</h1>
@@ -75,9 +92,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
         )}
       </div>
 
-      {/* Main Split: Requests List + Notification History */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Requests List (2 cols) */}
         <div className="lg:col-span-2 rounded-xl border border-white/[0.08] bg-[#131924] overflow-hidden">
           {requests.length === 0 ? (
             <div className="py-14 text-center text-sm text-slate-400">{t.noRequests}</div>
@@ -93,24 +108,37 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
                     <div className="flex items-center gap-4 min-w-0">
                       <img
                         src={resolvePosterSrc(req.posterKey, req.posterUrl)}
-                        alt={req.mediaTitle}
+                        alt=""
                         referrerPolicy="no-referrer"
-                        className="h-16 w-12 shrink-0 rounded-md object-cover border border-white/10"
+                        className="h-16 w-11 shrink-0 rounded-md object-cover border border-white/10"
                       />
                       <div className="min-w-0">
-                        <h3 className="font-display text-sm font-semibold text-white truncate">
-                          {req.mediaTitle}
-                        </h3>
+                        <h3 className="font-display text-sm font-semibold text-white truncate">{req.mediaTitle}</h3>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
                           <span>{req.mediaType === 'movie' ? t.movieLabel : t.seriesLabel}</span>
                           <span aria-hidden="true">·</span>
                           <span className="tabular-nums">{req.year}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums">Overseerr #{req.overseerrRequestId}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{req.username}</span>
+                          {req.is4k && (
+                            <span className="rounded border border-violet-400/40 bg-violet-500/10 px-1 text-[10px] font-bold text-violet-300">
+                              4K
+                            </span>
+                          )}
+                          {req.mediaType === 'series' && req.requestedSeasons && req.requestedSeasons.length > 0 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>
+                                {t.seasonLabel} {req.requestedSeasons.join(', ')}
+                              </span>
+                            </>
+                          )}
+                          {isAdmin && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{req.username}</span>
+                            </>
+                          )}
                         </div>
-                        <div className="mt-1.5 flex items-center gap-2">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
                           <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${color}`}>
                             <Icon className="h-3.5 w-3.5" />
                             {label}
@@ -119,27 +147,32 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
                             {formatLocalizedDateTime(req.availableAt || req.updatedAt, language)}
                           </span>
                         </div>
+                        {req.status === 'failed' && req.statusMessage && (
+                          <p className="mt-1 text-xs text-red-300/90">{req.statusMessage}</p>
+                        )}
                       </div>
                     </div>
 
-                    {isAdmin && req.status !== 'available' && (
-                      <div className="flex items-center gap-2 shrink-0">
-                        {req.status === 'pending' && (
-                          <button
-                            type="button"
-                            onClick={() => void onUpdateRequestStatus(req.id, 'approved')}
-                            className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500/20 cursor-pointer whitespace-nowrap"
-                          >
-                            {t.approveAction}
-                          </button>
+                    {isAdmin && (
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {(req.status === 'pending' || req.status === 'failed') && (
+                          <>
+                            {actionButton(
+                              req,
+                              'approved',
+                              req.status === 'failed' ? t.retryAction : t.approveAction,
+                              'border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20'
+                            )}
+                            {actionButton(req, 'declined', t.declineAction, 'border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20')}
+                          </>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => void onUpdateRequestStatus(req.id, 'available')}
-                          className="rounded-lg border border-emerald-500/30 bg-emerald-600/20 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-600/30 cursor-pointer whitespace-nowrap"
-                        >
-                          {t.markAvailableAction}
-                        </button>
+                        {(req.status === 'approved' || req.status === 'downloading') &&
+                          actionButton(
+                            req,
+                            'available',
+                            t.markAvailableAction,
+                            'border-emerald-500/30 bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30'
+                          )}
                       </div>
                     )}
                   </div>
@@ -149,7 +182,6 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
           )}
         </div>
 
-        {/* Notifications Panel (1 col) */}
         <div className="rounded-xl border border-white/[0.08] bg-[#131924] overflow-hidden">
           <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3.5">
             <div className="flex items-center gap-2">
@@ -175,9 +207,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
                 <div key={n.id} className={`p-4 space-y-1.5 ${n.read ? 'opacity-65' : 'bg-white/[0.02]'}`}>
                   <p className="text-xs font-medium text-slate-100 leading-relaxed">{n.message}</p>
                   <div className="flex items-center justify-between text-[11px] text-slate-400">
-                    <span className="font-mono tabular-nums">
-                      {formatLocalizedDateTime(n.createdAt, language)}
-                    </span>
+                    <span className="font-mono tabular-nums">{formatLocalizedDateTime(n.createdAt, language)}</span>
                     <span className="font-mono">{n.channels.join(' · ')}</span>
                   </div>
                 </div>

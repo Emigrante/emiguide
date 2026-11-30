@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import {
   Check,
   Copy,
+  Loader2,
   Palette,
   RefreshCw,
   RotateCcw,
   Server,
+  Settings2,
   Shield,
   Terminal,
   Upload,
@@ -13,13 +15,19 @@ import {
   Webhook,
 } from 'lucide-react';
 import type {
+  ArrOptions,
+  ArrServiceKey,
   BrandingConfig,
   DiscoveredPlexServer,
   IntegrationsPublicView,
+  LanguageCode,
   OperationalLog,
+  ServiceEndpointView,
+  ServiceKey,
+  SystemSettings,
   UserAccount,
 } from '../types';
-import { formatServerText, type TranslationDict } from '../i18n/translations';
+import { SUPPORTED_LANGUAGES, formatServerText, type TranslationDict } from '../i18n/translations';
 import { extractPaletteFromImageDataUrl } from '../utils/paletteExtractor';
 
 interface AdminViewProps {
@@ -27,30 +35,64 @@ interface AdminViewProps {
   discoveredPlexServers: DiscoveredPlexServer[];
   ownerClaimed: boolean;
   branding: BrandingConfig;
+  settings: SystemSettings;
   users: UserAccount[];
   logs: OperationalLog[];
   t: TranslationDict;
+  requestHeaders: () => Record<string, string>;
   onSaveIntegrations: (payload: Record<string, unknown>) => Promise<void>;
+  onSaveSettings: (patch: Partial<SystemSettings>) => Promise<void>;
   onSelectPlexServer: (machineIdentifier: string, connectionUri: string) => Promise<void>;
   onResetFreshSetup: () => Promise<void>;
   onOpenAuthModal: () => void;
-  onTestService: (service: 'plex' | 'overseerr' | 'sonarr' | 'radarr' | 'ntfy') => Promise<{ ok: boolean; message: string }>;
+  onTestService: (service: ServiceKey | 'ntfy') => Promise<{ ok: boolean; message: string }>;
   onRunSync: () => Promise<void>;
   onSaveBranding: (branding: Partial<BrandingConfig>) => Promise<void>;
   onUpdateUser: (userId: string, patch: Partial<UserAccount>) => Promise<void>;
 }
 
-type AdminTab = 'integrations' | 'branding' | 'webhooks' | 'users' | 'logs';
+type AdminTab = 'integrations' | 'settings' | 'branding' | 'webhooks' | 'users' | 'logs';
+
+interface ArrFormState {
+  enabled: boolean;
+  url: string;
+  apiKey: string;
+  qualityProfileId: number | null;
+  rootFolder: string;
+}
+
+const ARR_CARDS: Array<{ service: ArrServiceKey; title: string; placeholder: string; is4k: boolean }> = [
+  { service: 'sonarr', title: 'Sonarr (TV-serier)', placeholder: 'http://sonarr:8989', is4k: false },
+  { service: 'sonarr4k', title: 'Sonarr 4K', placeholder: 'http://sonarr4k:8989', is4k: true },
+  { service: 'radarr', title: 'Radarr (Filmer)', placeholder: 'http://radarr:7878', is4k: false },
+  { service: 'radarr4k', title: 'Radarr 4K', placeholder: 'http://radarr4k:7878', is4k: true },
+];
+
+function arrFormFrom(view?: ServiceEndpointView): ArrFormState {
+  return {
+    enabled: view?.enabled ?? false,
+    url: view?.url || '',
+    apiKey: '',
+    qualityProfileId: view?.extra?.qualityProfileId ? Number(view.extra.qualityProfileId) : null,
+    rootFolder: String(view?.extra?.rootFolder || ''),
+  };
+}
+
+const inputClass =
+  'h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono focus:border-[var(--brand-primary)] focus:outline-none';
 
 export const AdminView: React.FC<AdminViewProps> = ({
   integrations,
   discoveredPlexServers,
   ownerClaimed,
   branding,
+  settings,
   users,
   logs,
   t,
+  requestHeaders,
   onSaveIntegrations,
+  onSaveSettings,
   onSelectPlexServer,
   onResetFreshSetup,
   onOpenAuthModal,
@@ -68,7 +110,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  // Integration form states
+  // Plex
   const [plexUrl, setPlexUrl] = useState(integrations?.plex.url || '');
   const [plexKey, setPlexKey] = useState('');
   const [plexEnabled, setPlexEnabled] = useState(integrations?.plex.enabled ?? false);
@@ -85,21 +127,36 @@ export const AdminView: React.FC<AdminViewProps> = ({
     setPlexClientId(String(integrations.plex.extra?.clientId || ''));
   }, [integrations?.plex]);
 
-  const [overseerrUrl, setOverseerrUrl] = useState(integrations?.overseerr.url || '');
-  const [overseerrKey, setOverseerrKey] = useState('');
-  const [overseerrEnabled, setOverseerrEnabled] = useState(integrations?.overseerr.enabled ?? false);
-  const [defaultMovieQuota, setDefaultMovieQuota] = useState(Number(integrations?.overseerr.extra?.defaultMovieQuota ?? 5));
-  const [defaultTvQuota, setDefaultTvQuota] = useState(Number(integrations?.overseerr.extra?.defaultTvQuota ?? 3));
+  // TMDB
+  const [tmdbEnabled, setTmdbEnabled] = useState(integrations?.tmdb.enabled ?? false);
+  const [tmdbKey, setTmdbKey] = useState('');
+  useEffect(() => {
+    if (integrations?.tmdb) setTmdbEnabled(integrations.tmdb.enabled);
+  }, [integrations?.tmdb]);
 
-  const [sonarrUrl, setSonarrUrl] = useState(integrations?.sonarr.url || '');
-  const [sonarrKey, setSonarrKey] = useState('');
-  const [sonarrEnabled, setSonarrEnabled] = useState(integrations?.sonarr.enabled ?? false);
-  const [sonarrRoot, setSonarrRoot] = useState(String(integrations?.sonarr.extra?.rootFolder || '/tv'));
+  // Sonarr / Radarr (regular and 4K)
+  const [arrForms, setArrForms] = useState<Record<ArrServiceKey, ArrFormState>>(() => ({
+    sonarr: arrFormFrom(integrations?.sonarr),
+    sonarr4k: arrFormFrom(integrations?.sonarr4k),
+    radarr: arrFormFrom(integrations?.radarr),
+    radarr4k: arrFormFrom(integrations?.radarr4k),
+  }));
+  useEffect(() => {
+    if (!integrations) return;
+    setArrForms({
+      sonarr: arrFormFrom(integrations.sonarr),
+      sonarr4k: arrFormFrom(integrations.sonarr4k),
+      radarr: arrFormFrom(integrations.radarr),
+      radarr4k: arrFormFrom(integrations.radarr4k),
+    });
+  }, [integrations]);
+  const updateArr = (service: ArrServiceKey, patch: Partial<ArrFormState>) =>
+    setArrForms((prev) => ({ ...prev, [service]: { ...prev[service], ...patch } }));
 
-  const [radarrUrl, setRadarrUrl] = useState(integrations?.radarr.url || '');
-  const [radarrKey, setRadarrKey] = useState('');
-  const [radarrEnabled, setRadarrEnabled] = useState(integrations?.radarr.enabled ?? false);
-  const [radarrRoot, setRadarrRoot] = useState(String(integrations?.radarr.extra?.rootFolder || '/movies'));
+  // System settings
+  const [settingsForm, setSettingsForm] = useState<SystemSettings>(settings);
+  const [savingSettings, setSavingSettings] = useState(false);
+  useEffect(() => setSettingsForm(settings), [settings]);
 
   // Notifications & Webhooks
   const [ntfyUrl, setNtfyUrl] = useState(integrations?.notifications.ntfyUrl || 'https://ntfy.sh');
@@ -136,6 +193,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
     setSaving(true);
     setStatusNotice(null);
     try {
+      const arrPayload = Object.fromEntries(
+        ARR_CARDS.map(({ service }) => {
+          const f = arrForms[service];
+          return [
+            service,
+            {
+              enabled: f.enabled,
+              url: f.url,
+              ...(f.apiKey ? { apiKey: f.apiKey } : {}),
+              qualityProfileId: f.qualityProfileId,
+              rootFolder: f.rootFolder,
+            },
+          ];
+        })
+      );
       await onSaveIntegrations({
         plex: {
           enabled: plexEnabled,
@@ -145,25 +217,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
           machineIdentifier: plexMachineId,
           clientId: plexClientId,
         },
-        overseerr: {
-          enabled: overseerrEnabled,
-          url: overseerrUrl,
-          ...(overseerrKey ? { apiKey: overseerrKey } : {}),
-          defaultMovieQuota,
-          defaultTvQuota,
+        tmdb: {
+          enabled: tmdbEnabled,
+          ...(tmdbKey ? { apiKey: tmdbKey } : {}),
         },
-        sonarr: {
-          enabled: sonarrEnabled,
-          url: sonarrUrl,
-          ...(sonarrKey ? { apiKey: sonarrKey } : {}),
-          rootFolder: sonarrRoot,
-        },
-        radarr: {
-          enabled: radarrEnabled,
-          url: radarrUrl,
-          ...(radarrKey ? { apiKey: radarrKey } : {}),
-          rootFolder: radarrRoot,
-        },
+        ...arrPayload,
         notifications: {
           ntfyUrl,
           ntfyTopic,
@@ -175,14 +233,26 @@ export const AdminView: React.FC<AdminViewProps> = ({
         },
       });
       setPlexKey('');
-      setOverseerrKey('');
-      setSonarrKey('');
-      setRadarrKey('');
+      setTmdbKey('');
       setFcmKey('');
       setWebhookSecret('');
       setStatusNotice('Konfigurasjon lagret og kryptert på server.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    setStatusNotice(null);
+    try {
+      await onSaveSettings(settingsForm);
+      setStatusNotice(t.settingsSaved);
+    } catch (err) {
+      setStatusNotice(err instanceof Error ? err.message : t.errorGeneric);
+    } finally {
+      setSavingSettings(false);
     }
   };
 
@@ -230,11 +300,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   const tabs: Array<{ id: AdminTab; label: string; Icon: React.FC<{ className?: string }> }> = [
     { id: 'integrations', label: t.tabIntegrations, Icon: Server },
+    { id: 'settings', label: t.tabSettings, Icon: Settings2 },
     { id: 'branding', label: t.tabBranding, Icon: Palette },
     { id: 'webhooks', label: t.tabWebhooks, Icon: Webhook },
     { id: 'users', label: t.tabUsers, Icon: Users },
     { id: 'logs', label: t.tabLogs, Icon: Terminal },
   ];
+
+  const anyArr = ARR_CARDS.some(({ service }) => integrations?.[service].url);
 
   return (
     <div className="space-y-6">
@@ -292,25 +365,23 @@ export const AdminView: React.FC<AdminViewProps> = ({
       {/* Tab 1: Integrations */}
       {activeTab === 'integrations' && (
         <form onSubmit={handleSaveAllIntegrations} className="space-y-6">
-          {/* Self-hosted server configuration guide */}
           <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-white">Koble til din egen medie-stack</p>
               <p className="text-xs text-slate-400">
-                1. Hent eller velg din Plex-server · 2. Legg inn Overseerr/Sonarr/Radarr URL og API-nøkkel · 3. Klikk{' '}
-                <span className="text-slate-200 font-medium">{t.saveConfig}</span> og{' '}
-                <span className="text-slate-200 font-medium">{t.syncNow}</span>.
+                1. Velg Plex-server · 2. Legg inn TMDB-nøkkel · 3. Legg inn Sonarr/Radarr (og eventuelt 4K) · 4. Klikk{' '}
+                <span className="text-slate-200 font-medium">{t.saveConfig}</span>.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-xs shrink-0">
               <span className={integrations?.plex.url ? 'text-emerald-400' : 'text-slate-400'}>
                 Plex: {integrations?.plex.url ? 'Konfigurert' : 'Venter'}
               </span>
-              <span className={integrations?.overseerr.url ? 'text-emerald-400' : 'text-slate-400'}>
-                Overseerr: {integrations?.overseerr.url ? 'Konfigurert' : 'Valgfri'}
+              <span className={integrations?.tmdb.hasSecret ? 'text-emerald-400' : 'text-slate-400'}>
+                TMDB: {integrations?.tmdb.hasSecret ? 'Konfigurert' : 'Venter'}
               </span>
-              <span className={integrations?.sonarr.url || integrations?.radarr.url ? 'text-emerald-400' : 'text-slate-400'}>
-                Sonarr/Radarr: {integrations?.sonarr.url || integrations?.radarr.url ? 'Konfigurert' : 'Valgfri'}
+              <span className={anyArr ? 'text-emerald-400' : 'text-slate-400'}>
+                Sonarr/Radarr: {anyArr ? 'Konfigurert' : 'Venter'}
               </span>
             </div>
           </div>
@@ -330,7 +401,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     onChange={(e) => setPlexEnabled(e.target.checked)}
                     className="h-4 w-4 accent-[var(--brand-primary)]"
                   />
-                  Aktiv
+                  {t.enabledLabel}
                 </label>
               </div>
               <div className="space-y-3">
@@ -341,7 +412,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     value={plexUrl}
                     onChange={(e) => setPlexUrl(e.target.value)}
                     placeholder="http://plex:32400"
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono focus:border-[var(--brand-primary)] focus:outline-none"
+                    className={inputClass}
                   />
                 </div>
                 <div>
@@ -352,8 +423,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     type="password"
                     value={plexKey}
                     onChange={(e) => setPlexKey(e.target.value)}
-                    placeholder={integrations?.plex.hasSecret ? 'La stå tom for å beholde nøkkel' : 'Lim inn Plex-token'}
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono focus:border-[var(--brand-primary)] focus:outline-none"
+                    placeholder={integrations?.plex.hasSecret ? t.keepKeyPlaceholder : 'Lim inn Plex-token'}
+                    className={inputClass}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
@@ -379,9 +450,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">
-                    PLEX_CLIENT_ID (auto-generert per Docker-installasjon)
-                  </label>
+                  <label className="block text-xs text-slate-400 mb-1">PLEX_CLIENT_ID (auto-generert per Docker-installasjon)</label>
                   <div className="flex gap-2">
                     <input
                       type="text"
@@ -394,9 +463,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       type="button"
                       onClick={() =>
                         setPlexClientId(
-                          typeof crypto !== 'undefined' && crypto.randomUUID
-                            ? crypto.randomUUID()
-                            : `medianexus-${Date.now()}`
+                          typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `medianexus-${Date.now()}`
                         )
                       }
                       className="rounded-lg border border-white/[0.12] px-3 text-xs font-medium text-slate-200 hover:bg-white/[0.05] whitespace-nowrap cursor-pointer"
@@ -499,72 +566,41 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
             </div>
 
-            {/* Overseerr / Seerr */}
+            {/* TMDB */}
             <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="font-display text-base font-semibold text-white">Overseerr / Seerr</h3>
-                  <p className="text-xs text-slate-400">{integrations?.overseerr.lastMessage || 'Ikke testet'}</p>
+                  <h3 className="font-display text-base font-semibold text-white">TMDB (The Movie Database)</h3>
+                  <p className="text-xs text-slate-400">{integrations?.tmdb.lastMessage || 'Ikke testet'}</p>
                 </div>
                 <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={overseerrEnabled}
-                    onChange={(e) => setOverseerrEnabled(e.target.checked)}
+                    checked={tmdbEnabled}
+                    onChange={(e) => setTmdbEnabled(e.target.checked)}
                     className="h-4 w-4 accent-[var(--brand-primary)]"
                   />
-                  Aktiv
+                  {t.enabledLabel}
                 </label>
               </div>
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Overseerr URL</label>
-                  <input
-                    type="url"
-                    value={overseerrUrl}
-                    onChange={(e) => setOverseerrUrl(e.target.value)}
-                    placeholder="http://overseerr:5055"
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono focus:border-[var(--brand-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">
-                    API Key {integrations?.overseerr.hasSecret ? `(${integrations.overseerr.maskedSecret})` : ''}
-                  </label>
-                  <input
-                    type="password"
-                    value={overseerrKey}
-                    onChange={(e) => setOverseerrKey(e.target.value)}
-                    placeholder={integrations?.overseerr.hasSecret ? 'La stå tom for å beholde nøkkel' : 'Lim inn Overseerr API-nøkkel'}
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono focus:border-[var(--brand-primary)] focus:outline-none"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs text-slate-400 mb-1">Standard filmkvote</label>
-                    <input
-                      type="number"
-                      value={defaultMovieQuota}
-                      onChange={(e) => setDefaultMovieQuota(Number(e.target.value))}
-                      className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-xs text-white font-mono tabular-nums focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-400 mb-1">Standard seriekvote</label>
-                    <input
-                      type="number"
-                      value={defaultTvQuota}
-                      onChange={(e) => setDefaultTvQuota(Number(e.target.value))}
-                      className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-xs text-white font-mono tabular-nums focus:outline-none"
-                    />
-                  </div>
-                </div>
+              <p className="text-xs text-slate-400 leading-relaxed">{t.tmdbHelp}</p>
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">
+                  API Key / Read Access Token {integrations?.tmdb.hasSecret ? `(${integrations.tmdb.maskedSecret})` : ''}
+                </label>
+                <input
+                  type="password"
+                  value={tmdbKey}
+                  onChange={(e) => setTmdbKey(e.target.value)}
+                  placeholder={integrations?.tmdb.hasSecret ? t.keepKeyPlaceholder : 'Lim inn TMDB API-nøkkel'}
+                  className={inputClass}
+                />
               </div>
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await onTestService('overseerr');
-                  setStatusNotice(`Overseerr: ${res.message}`);
+                  const res = await onTestService('tmdb');
+                  setStatusNotice(`TMDB: ${res.message}`);
                 }}
                 className="rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer"
               >
@@ -572,129 +608,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </button>
             </div>
 
-            {/* Sonarr */}
-            <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-display text-base font-semibold text-white">Sonarr (TV-serier)</h3>
-                  <p className="text-xs text-slate-400">{integrations?.sonarr.lastMessage || 'Ikke testet'}</p>
-                </div>
-                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={sonarrEnabled}
-                    onChange={(e) => setSonarrEnabled(e.target.checked)}
-                    className="h-4 w-4 accent-[var(--brand-primary)]"
-                  />
-                  Aktiv
-                </label>
-              </div>
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Sonarr URL</label>
-                  <input
-                    type="url"
-                    value={sonarrUrl}
-                    onChange={(e) => setSonarrUrl(e.target.value)}
-                    placeholder="http://sonarr:8989"
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono focus:border-[var(--brand-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">
-                    API Key {integrations?.sonarr.hasSecret ? `(${integrations.sonarr.maskedSecret})` : ''}
-                  </label>
-                  <input
-                    type="password"
-                    value={sonarrKey}
-                    onChange={(e) => setSonarrKey(e.target.value)}
-                    placeholder={integrations?.sonarr.hasSecret ? 'La stå tom for å beholde nøkkel' : 'Lim inn Sonarr API-nøkkel'}
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono focus:border-[var(--brand-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Root Folder</label>
-                  <input
-                    type="text"
-                    value={sonarrRoot}
-                    onChange={(e) => setSonarrRoot(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-xs text-white font-mono focus:outline-none"
-                  />
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await onTestService('sonarr');
-                  setStatusNotice(`Sonarr: ${res.message}`);
+            {ARR_CARDS.map((card) => (
+              <ArrCard
+                key={card.service}
+                {...card}
+                view={integrations?.[card.service]}
+                form={arrForms[card.service]}
+                t={t}
+                requestHeaders={requestHeaders}
+                onChange={(patch) => updateArr(card.service, patch)}
+                onTest={async () => {
+                  const res = await onTestService(card.service);
+                  setStatusNotice(`${card.title}: ${res.message}`);
                 }}
-                className="rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer"
-              >
-                {t.testConnection}
-              </button>
-            </div>
-
-            {/* Radarr */}
-            <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-display text-base font-semibold text-white">Radarr (Filmer)</h3>
-                  <p className="text-xs text-slate-400">{integrations?.radarr.lastMessage || 'Ikke testet'}</p>
-                </div>
-                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={radarrEnabled}
-                    onChange={(e) => setRadarrEnabled(e.target.checked)}
-                    className="h-4 w-4 accent-[var(--brand-primary)]"
-                  />
-                  Aktiv
-                </label>
-              </div>
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Radarr URL</label>
-                  <input
-                    type="url"
-                    value={radarrUrl}
-                    onChange={(e) => setRadarrUrl(e.target.value)}
-                    placeholder="http://radarr:7878"
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono focus:border-[var(--brand-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">
-                    API Key {integrations?.radarr.hasSecret ? `(${integrations.radarr.maskedSecret})` : ''}
-                  </label>
-                  <input
-                    type="password"
-                    value={radarrKey}
-                    onChange={(e) => setRadarrKey(e.target.value)}
-                    placeholder={integrations?.radarr.hasSecret ? 'La stå tom for å beholde nøkkel' : 'Lim inn Radarr API-nøkkel'}
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono focus:border-[var(--brand-primary)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Root Folder</label>
-                  <input
-                    type="text"
-                    value={radarrRoot}
-                    onChange={(e) => setRadarrRoot(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-xs text-white font-mono focus:outline-none"
-                  />
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await onTestService('radarr');
-                  setStatusNotice(`Radarr: ${res.message}`);
-                }}
-                className="rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer"
-              >
-                {t.testConnection}
-              </button>
-            </div>
+              />
+            ))}
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#131924] p-5">
@@ -702,9 +630,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <p className="text-xs font-semibold text-white">
                 Universell Docker-installasjon ·{' '}
                 <span className={ownerClaimed ? 'text-emerald-400' : 'text-amber-300'}>
-                  {ownerClaimed
-                    ? 'Eier koblet via Plex OAuth'
-                    : 'Ikke låst (første Plex-innlogging blir Admin)'}
+                  {ownerClaimed ? 'Eier koblet via Plex OAuth' : 'Ikke låst (første Plex-innlogging blir Admin)'}
                 </span>
               </p>
               <p className="text-xs text-slate-400">
@@ -739,7 +665,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     onClick={() => setConfirmReset(false)}
                     className="rounded-lg border border-white/15 px-3 py-2 text-xs text-slate-300 hover:bg-white/5 cursor-pointer"
                   >
-                    Avbryt
+                    {t.cancelButton}
                   </button>
                 </div>
               )}
@@ -755,6 +681,108 @@ export const AdminView: React.FC<AdminViewProps> = ({
           </div>
         </form>
       )}
+
+      {/* Tab: System settings */}
+      {activeTab === 'settings' && (
+        <form onSubmit={handleSaveSettings} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-5">
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-2">{t.settingsLanguageLabel}</label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {SUPPORTED_LANGUAGES.map((lang) => (
+                  <label
+                    key={lang.code}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer transition-colors ${
+                      settingsForm.defaultLanguage === lang.code
+                        ? 'border-[var(--brand-primary)] bg-white/[0.05] text-white'
+                        : 'border-white/[0.08] bg-[#0B0F17] text-slate-300 hover:border-white/20'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="defaultLanguage"
+                      checked={settingsForm.defaultLanguage === lang.code}
+                      onChange={() => setSettingsForm((s) => ({ ...s, defaultLanguage: lang.code as LanguageCode }))}
+                      className="accent-[var(--brand-primary)]"
+                    />
+                    <span>{lang.label}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-slate-400 leading-relaxed">{t.settingsLanguageHelp}</p>
+            </div>
+
+            <div>
+              <label htmlFor="guideDays" className="block text-xs font-medium text-slate-300 mb-2">
+                {t.settingsGuideDaysLabel}
+              </label>
+              <div className="flex items-center gap-3">
+                <input
+                  id="guideDays"
+                  type="number"
+                  min={1}
+                  max={90}
+                  value={settingsForm.guideDaysAhead}
+                  onChange={(e) => setSettingsForm((s) => ({ ...s, guideDaysAhead: Number(e.target.value) }))}
+                  className="h-10 w-24 rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono tabular-nums focus:border-[var(--brand-primary)] focus:outline-none"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {[7, 14, 30, 60].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setSettingsForm((s) => ({ ...s, guideDaysAhead: d }))}
+                      className={`rounded-md border px-2.5 py-1 text-xs font-mono cursor-pointer ${
+                        settingsForm.guideDaysAhead === d
+                          ? 'border-[var(--brand-primary)] text-white'
+                          : 'border-white/[0.1] text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {d}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="mt-2 text-xs text-slate-400">{t.settingsGuideDaysHelp}</p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-5">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-2">{t.settingsQuotaMovies}</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={settingsForm.defaultMovieQuota}
+                  onChange={(e) => setSettingsForm((s) => ({ ...s, defaultMovieQuota: Number(e.target.value) }))}
+                  className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono tabular-nums focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-2">{t.settingsQuotaSeries}</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={settingsForm.defaultTvQuota}
+                  onChange={(e) => setSettingsForm((s) => ({ ...s, defaultTvQuota: Number(e.target.value) }))}
+                  className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono tabular-nums focus:outline-none"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-slate-400">{t.settingsQuotaHelp}</p>
+            <button
+              type="submit"
+              disabled={savingSettings}
+              className="rounded-lg px-6 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-50"
+              style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
+            >
+              {t.saveConfig}
+            </button>
+          </div>
+        </form>
+      )}
+
 
       {/* Tab 2: Logo & Automatic Color Palette Extraction */}
       {activeTab === 'branding' && (
@@ -773,7 +801,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   type="button"
                   onClick={async () => {
                     await onSaveBranding({ appName, serverName, logoDataUrl: previewLogo, palette: previewPalette });
-                    setStatusNotice(`Branding og servernavn lagret ("${formatServerText(t.heroSpotlightLabel, serverName)}").`);
+                    setStatusNotice(`Branding og servernavn lagret ("${formatServerText(t.guideHeading, serverName)}").`);
                   }}
                   className="rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer"
                   style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
@@ -797,7 +825,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   type="button"
                   onClick={async () => {
                     await onSaveBranding({ appName, serverName, logoDataUrl: previewLogo, palette: previewPalette });
-                    setStatusNotice(`Servernavn lagret: "${formatServerText(t.heroSpotlightLabel, serverName)}"`);
+                    setStatusNotice(`Servernavn lagret: "${formatServerText(t.guideHeading, serverName)}"`);
                   }}
                   className="rounded-lg border border-white/[0.12] px-4 py-2 text-xs font-medium text-white hover:bg-white/[0.05] cursor-pointer"
                 >
@@ -807,7 +835,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <p className="mt-1.5 text-xs text-slate-400">
                 Forsidetekst:{' '}
                 <span className="font-semibold" style={{ color: 'var(--brand-primary)' }}>
-                  {formatServerText(t.heroSpotlightLabel, serverName)}
+                  {formatServerText(t.guideHeading, serverName)}
                 </span>
               </p>
             </div>
@@ -873,13 +901,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   className="rounded-lg px-4 py-2 text-xs font-semibold"
                   style={{ backgroundColor: previewPalette.primary, color: previewPalette.contrast }}
                 >
-                  {t.requestViaOverseerr}
+                  {t.requestAction}
                 </span>
                 <span
                   className="rounded-lg border px-4 py-2 text-xs font-medium"
                   style={{ borderColor: previewPalette.accent, color: previewPalette.accent }}
                 >
-                  {t.heroViewDetails}
+                  {t.viewDetails}
                 </span>
               </div>
             </div>
@@ -893,12 +921,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-4">
             <h3 className="font-display text-base font-semibold text-white">Webhook-endepunkter</h3>
             <p className="text-xs text-slate-400">
-              Legg disse URL-ene inn i Overseerr, Sonarr, Radarr og Plex. Webhook Secret er påkrevd: send den som header{' '}
+              Legg disse URL-ene inn i Sonarr, Radarr og Plex (Sonarr/Radarr: Settings → Connect → Webhook). Webhook Secret er påkrevd: send den som header{' '}
               <code className="text-slate-200">x-webhook-secret</code> eller legg til{' '}
               <code className="text-slate-200">?secret=&lt;hemmelighet&gt;</code> på URL-en.
             </p>
             <div className="space-y-2.5">
-              {(['overseerr', 'sonarr', 'radarr', 'plex'] as const).map((src) => {
+              {(['sonarr', 'radarr', 'plex'] as const).map((src) => {
                 const url = `${originUrl}/api/webhooks/${src}`;
                 return (
                   <div
@@ -1119,6 +1147,142 @@ export const AdminView: React.FC<AdminViewProps> = ({
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+/** Settings card for one Sonarr/Radarr instance (regular or 4K). */
+const ArrCard: React.FC<{
+  service: ArrServiceKey;
+  title: string;
+  placeholder: string;
+  is4k: boolean;
+  view?: ServiceEndpointView;
+  form: ArrFormState;
+  t: TranslationDict;
+  requestHeaders: () => Record<string, string>;
+  onChange: (patch: Partial<ArrFormState>) => void;
+  onTest: () => Promise<void>;
+}> = ({ service, title, placeholder, is4k, view, form, t, requestHeaders, onChange, onTest }) => {
+  const [options, setOptions] = useState<ArrOptions | null>(null);
+  const [loadingOptions, setLoadingOptions] = useState(false);
+  const [optionsError, setOptionsError] = useState<string | null>(null);
+
+  const loadOptions = async () => {
+    setLoadingOptions(true);
+    setOptionsError(null);
+    try {
+      const res = await fetch(`/api/admin/arr/${service}/options`, { headers: requestHeaders() });
+      const body = (await res.json()) as ArrOptions & { error?: string };
+      if (!res.ok) throw new Error(body.error || t.errorGeneric);
+      setOptions(body);
+    } catch (err) {
+      setOptionsError(err instanceof Error ? err.message : t.errorGeneric);
+    } finally {
+      setLoadingOptions(false);
+    }
+  };
+
+  // Load profiles automatically once the service has been saved with URL and key.
+  useEffect(() => {
+    if (view?.url && view.hasSecret) void loadOptions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view?.url, view?.hasSecret]);
+
+  return (
+    <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-5 space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="font-display text-base font-semibold text-white flex items-center gap-2">
+            {title}
+            {is4k && (
+              <span className="rounded border border-violet-400/40 bg-violet-500/10 px-1.5 text-[10px] font-bold text-violet-300">4K</span>
+            )}
+          </h3>
+          <p className="text-xs text-slate-400">{view?.lastMessage || 'Ikke testet'}</p>
+        </div>
+        <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={form.enabled}
+            onChange={(e) => onChange({ enabled: e.target.checked })}
+            className="h-4 w-4 accent-[var(--brand-primary)]"
+          />
+          {t.enabledLabel}
+        </label>
+      </div>
+      {is4k && <p className="text-xs text-slate-400">{t.arr4kHelp}</p>}
+      <div className="space-y-3">
+        <div>
+          <label className="block text-xs text-slate-400 mb-1">URL</label>
+          <input type="url" value={form.url} onChange={(e) => onChange({ url: e.target.value })} placeholder={placeholder} className={inputClass} />
+        </div>
+        <div>
+          <label className="block text-xs text-slate-400 mb-1">API Key {view?.hasSecret ? `(${view.maskedSecret})` : ''}</label>
+          <input
+            type="password"
+            value={form.apiKey}
+            onChange={(e) => onChange({ apiKey: e.target.value })}
+            placeholder={view?.hasSecret ? t.keepKeyPlaceholder : 'Settings → General → API Key'}
+            className={inputClass}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs text-slate-400 mb-1">{t.arrQualityProfile}</label>
+            <select
+              value={form.qualityProfileId ?? ''}
+              onChange={(e) => onChange({ qualityProfileId: e.target.value ? Number(e.target.value) : null })}
+              disabled={!options}
+              className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-2 text-xs text-white focus:outline-none disabled:opacity-50"
+            >
+              <option value="">{t.arrAutomatic}</option>
+              {options?.qualityProfiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+              {!options && form.qualityProfileId && <option value={form.qualityProfileId}>#{form.qualityProfileId}</option>}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs text-slate-400 mb-1">{t.arrRootFolder}</label>
+            <select
+              value={form.rootFolder}
+              onChange={(e) => onChange({ rootFolder: e.target.value })}
+              disabled={!options}
+              className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-2 text-xs text-white font-mono focus:outline-none disabled:opacity-50"
+            >
+              <option value="">{t.arrAutomatic}</option>
+              {options?.rootFolders.map((f) => (
+                <option key={f.path} value={f.path}>
+                  {f.path}
+                </option>
+              ))}
+              {!options && form.rootFolder && <option value={form.rootFolder}>{form.rootFolder}</option>}
+            </select>
+          </div>
+        </div>
+        {optionsError && <p className="text-xs text-red-300">{optionsError}</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => void onTest()}
+          className="rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer"
+        >
+          {t.testConnection}
+        </button>
+        <button
+          type="button"
+          disabled={loadingOptions || !view?.url || !view?.hasSecret}
+          onClick={() => void loadOptions()}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer disabled:opacity-40"
+        >
+          {loadingOptions && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+          {t.arrLoadOptions}
+        </button>
+      </div>
     </div>
   );
 };

@@ -6,32 +6,45 @@ import type {
   DiscoveredPlexServer,
   IntegrationsPublicView,
   LanguageCode,
-  MediaItem,
   MediaRequest,
+  MediaType,
   OperationalLog,
-  RequestStatus,
+  ServiceKey,
+  SystemSettings,
   UserAccount,
 } from './types';
 import { TRANSLATIONS } from './i18n/translations';
 import { applyBrandPaletteToDocument } from './utils/paletteExtractor';
 import { TopNav, type ActiveView } from './components/TopNav';
-import { LibraryView } from './components/LibraryView';
-import { MediaDetailModal } from './components/MediaDetailModal';
+import { GuideView } from './components/GuideView';
+import { DiscoverView } from './components/DiscoverView';
+import { TitleDetailModal } from './components/TitleDetailModal';
 import { RequestsView } from './components/RequestsView';
 import { AdminView } from './components/AdminView';
 import { BlueprintStudioView } from './components/BlueprintStudioView';
 import { AuthModal } from './components/AuthModal';
 
 const SESSION_STORAGE_KEY = 'medianexus_session_id';
+/** Personal language override chosen in the top menu. Absent = follow the system language. */
 const LANG_STORAGE_KEY = 'medianexus_language';
+const LOGGED_OUT_KEY = 'medianexus_logged_out';
+
+const DEFAULT_SETTINGS: SystemSettings = {
+  defaultLanguage: 'no',
+  guideDaysAhead: 14,
+  defaultMovieQuota: 5,
+  defaultTvQuota: 3,
+};
+
+function storedLanguage(): LanguageCode | null {
+  const saved = localStorage.getItem(LANG_STORAGE_KEY) as LanguageCode | null;
+  return saved && TRANSLATIONS[saved] ? saved : null;
+}
 
 export default function App() {
   const [loading, setLoading] = useState(true);
-  const [activeView, setActiveView] = useState<ActiveView>('library');
-  const [language, setLanguage] = useState<LanguageCode>(() => {
-    const saved = localStorage.getItem(LANG_STORAGE_KEY) as LanguageCode | null;
-    return saved && TRANSLATIONS[saved] ? saved : 'no';
-  });
+  const [activeView, setActiveView] = useState<ActiveView>('guide');
+  const [personalLanguage, setPersonalLanguage] = useState<LanguageCode | null>(storedLanguage);
 
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [ownerClaimed, setOwnerClaimed] = useState<boolean>(true);
@@ -48,39 +61,55 @@ export default function App() {
     },
     updatedAt: new Date().toISOString(),
   });
-  const [media, setMedia] = useState<MediaItem[]>([]);
+  const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
+  const [capabilities, setCapabilities] = useState<BootstrapPayload['capabilities']>({
+    tmdb: false,
+    sonarr: false,
+    radarr: false,
+    sonarr4k: false,
+    radarr4k: false,
+  });
   const [requests, setRequests] = useState<MediaRequest[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationsPublicView | null>(null);
   const [logs, setLogs] = useState<OperationalLog[]>([]);
 
-  const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
+  const [selectedTitle, setSelectedTitle] = useState<{ type: MediaType; tmdbId: number } | null>(null);
+  const [discoverRefresh, setDiscoverRefresh] = useState(0);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  // Personal choice > the user's saved choice > the system language set by the admin.
+  const language: LanguageCode = personalLanguage ?? currentUser?.language ?? settings.defaultLanguage;
+  const t = TRANSLATIONS[language] || TRANSLATIONS.no;
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3200);
+    setTimeout(() => setToast(null), 3600);
   }, []);
 
-  const authHeaders = useCallback(() => {
+  /** Headers for every API call: the session, and a marker after an explicit logout. */
+  const requestHeaders = useCallback((): Record<string, string> => {
     const sid = localStorage.getItem(SESSION_STORAGE_KEY);
     return {
-      'Content-Type': 'application/json',
       ...(sid ? { 'x-session-id': sid } : {}),
+      ...(localStorage.getItem(LOGGED_OUT_KEY) ? { 'x-logged-out': '1' } : {}),
     };
   }, []);
 
-  const fetchBootstrap = useCallback(async (loggedOut = false) => {
+  const jsonHeaders = useCallback(
+    () => ({ 'Content-Type': 'application/json', ...requestHeaders() }),
+    [requestHeaders]
+  );
+
+  const fetchBootstrap = useCallback(async () => {
     try {
-      const sid = localStorage.getItem(SESSION_STORAGE_KEY);
-      const res = await fetch('/api/bootstrap', {
-        headers: {
-          ...(sid ? { 'x-session-id': sid } : {}),
-          ...(loggedOut ? { 'x-logged-out': '1' } : {}),
-        },
-      });
+      const res = await fetch('/api/bootstrap', { headers: requestHeaders() });
       if (!res.ok) return;
       const data = (await res.json()) as BootstrapPayload;
       setCurrentUser(data.currentUser);
@@ -88,34 +117,31 @@ export default function App() {
       setDiscoveredPlexServers(data.discoveredPlexServers || []);
       setBranding(data.branding);
       applyBrandPaletteToDocument(data.branding.palette);
-      setMedia(data.media);
+      setSettings(data.settings);
+      setCapabilities(data.capabilities);
       setRequests(data.requests);
       setNotifications(data.notifications);
       setUsers(data.users);
       setIntegrations(data.integrations);
       setLogs(data.logs);
-      if (data.currentUser?.language && !localStorage.getItem(LANG_STORAGE_KEY)) {
-        setLanguage(data.currentUser.language);
-      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [requestHeaders]);
 
   useEffect(() => {
     void fetchBootstrap();
   }, [fetchBootstrap]);
 
-  const t = TRANSLATIONS[language] || TRANSLATIONS.no;
-
-  const handleChangeLanguage = async (newLang: LanguageCode) => {
-    setLanguage(newLang);
-    localStorage.setItem(LANG_STORAGE_KEY, newLang);
-    document.documentElement.lang = newLang;
+  const handleChangeLanguage = async (newLang: LanguageCode | null) => {
+    setPersonalLanguage(newLang);
+    if (newLang) localStorage.setItem(LANG_STORAGE_KEY, newLang);
+    else localStorage.removeItem(LANG_STORAGE_KEY);
     if (currentUser) {
+      setCurrentUser({ ...currentUser, language: newLang });
       await fetch('/api/user/language', {
         method: 'PATCH',
-        headers: authHeaders(),
+        headers: jsonHeaders(),
         body: JSON.stringify({ language: newLang }),
       });
     }
@@ -130,84 +156,57 @@ export default function App() {
     const data = (await res.json()) as { sessionId?: string; user?: UserAccount };
     if (data.sessionId) {
       localStorage.setItem(SESSION_STORAGE_KEY, data.sessionId);
+      localStorage.removeItem(LOGGED_OUT_KEY);
       await fetchBootstrap();
-      if (role !== 'admin' && activeView === 'admin') {
-        setActiveView('library');
-      }
+      if (role !== 'admin' && activeView === 'admin') setActiveView('guide');
     }
   };
 
   const handlePlexAuthSuccess = async (sessionId: string) => {
     localStorage.setItem(SESSION_STORAGE_KEY, sessionId);
+    localStorage.removeItem(LOGGED_OUT_KEY);
     await fetchBootstrap();
     showToast(t.plexAccessGranted);
   };
 
   const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST', headers: authHeaders() });
+    await fetch('/api/auth/logout', { method: 'POST', headers: requestHeaders() });
     localStorage.removeItem(SESSION_STORAGE_KEY);
+    localStorage.setItem(LOGGED_OUT_KEY, '1');
     setCurrentUser(null);
-    if (activeView === 'admin') setActiveView('library');
-    await fetchBootstrap(true);
-  };
-
-  const handleAddDiscoverTitle = async (payload: {
-    title: string;
-    type: 'movie' | 'series';
-    year: number;
-    overview: string;
-    premiereType?: 'series_premiere' | 'season_premiere' | null;
-  }) => {
-    const res = await fetch('/api/media/discover', {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) return;
-    const item = (await res.json()) as MediaItem;
-    setMedia((prev) => [item, ...prev]);
-    setSelectedMedia(item);
-  };
-
-  const handleSubmitRequest = async (mediaId: string, seasons?: number[]) => {
-    const res = await fetch('/api/requests', {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ mediaId, seasons }),
-    });
-    const data = (await res.json()) as {
-      request?: MediaRequest;
-      user?: UserAccount;
-      error?: string;
-    };
-    if (!res.ok || !data.request) {
-      throw new Error(data.error || 'Could not create request');
-    }
-    setRequests((prev) => [data.request!, ...prev]);
-    if (data.user) setCurrentUser(data.user);
+    if (activeView === 'admin') setActiveView('guide');
     await fetchBootstrap();
-    showToast(`${t.requestAlreadySent}: ${data.request.mediaTitle}`);
   };
 
-  const handleUpdateRequestStatus = async (requestId: string, status: RequestStatus) => {
+  const handleRequested = (request: MediaRequest, user?: UserAccount) => {
+    setRequests((prev) => [request, ...prev.filter((r) => r.id !== request.id)]);
+    if (user) setCurrentUser(user);
+    setDiscoverRefresh((n) => n + 1);
+    showToast(`${t.requestSentToast}: ${request.mediaTitle}`);
+    void fetchBootstrap();
+  };
+
+  const handleUpdateRequestStatus = async (requestId: string, status: 'approved' | 'available' | 'declined') => {
     const res = await fetch(`/api/admin/requests/${requestId}/status`, {
       method: 'POST',
-      headers: authHeaders(),
+      headers: jsonHeaders(),
       body: JSON.stringify({ status }),
     });
-    if (!res.ok) return;
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
     await fetchBootstrap();
+    if (!res.ok) {
+      showToast(data.error || t.errorGeneric);
+      return;
+    }
     showToast(
-      status === 'available'
-        ? `${t.statusAvailable} — pushvarsel sendt`
-        : `${t.statusApproved} — pushvarsel sendt`
+      status === 'available' ? t.statusAvailable : status === 'declined' ? t.statusDeclined : t.statusApproved
     );
   };
 
   const handleMarkNotificationsRead = async () => {
     await fetch('/api/notifications/read', {
       method: 'POST',
-      headers: authHeaders(),
+      headers: jsonHeaders(),
       body: JSON.stringify({}),
     });
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
@@ -216,18 +215,27 @@ export default function App() {
   const handleSaveIntegrations = async (payload: Record<string, unknown>) => {
     const res = await fetch('/api/admin/integrations', {
       method: 'PATCH',
-      headers: authHeaders(),
+      headers: jsonHeaders(),
       body: JSON.stringify(payload),
     });
-    if (res.ok) {
-      await fetchBootstrap();
-    }
+    if (res.ok) await fetchBootstrap();
   };
 
-  const handleTestService = async (service: 'plex' | 'overseerr' | 'sonarr' | 'radarr' | 'ntfy') => {
+  const handleSaveSettings = async (patch: Partial<SystemSettings>) => {
+    const res = await fetch('/api/admin/settings', {
+      method: 'PATCH',
+      headers: jsonHeaders(),
+      body: JSON.stringify(patch),
+    });
+    const data = (await res.json()) as SystemSettings & { error?: string };
+    if (!res.ok) throw new Error(data.error || t.errorGeneric);
+    setSettings(data);
+  };
+
+  const handleTestService = async (service: ServiceKey | 'ntfy') => {
     const res = await fetch(`/api/admin/integrations/${service}/test`, {
       method: 'POST',
-      headers: authHeaders(),
+      headers: requestHeaders(),
     });
     const data = (await res.json()) as { ok: boolean; message: string; integrations?: IntegrationsPublicView };
     if (data.integrations) setIntegrations(data.integrations);
@@ -235,19 +243,14 @@ export default function App() {
   };
 
   const handleRunSync = async () => {
-    const res = await fetch('/api/admin/sync', {
-      method: 'POST',
-      headers: authHeaders(),
-    });
-    if (res.ok) {
-      await fetchBootstrap();
-    }
+    const res = await fetch('/api/admin/sync', { method: 'POST', headers: requestHeaders() });
+    if (res.ok) await fetchBootstrap();
   };
 
   const handleSaveBranding = async (patch: Partial<BrandingConfig>) => {
     const res = await fetch('/api/admin/branding', {
       method: 'POST',
-      headers: authHeaders(),
+      headers: jsonHeaders(),
       body: JSON.stringify(patch),
     });
     if (res.ok) {
@@ -260,37 +263,33 @@ export default function App() {
   const handleUpdateUser = async (userId: string, patch: Partial<UserAccount>) => {
     const res = await fetch(`/api/admin/users/${userId}`, {
       method: 'PATCH',
-      headers: authHeaders(),
+      headers: jsonHeaders(),
       body: JSON.stringify(patch),
     });
-    if (res.ok) {
-      await fetchBootstrap();
-    }
+    if (res.ok) await fetchBootstrap();
   };
 
   const handleSelectPlexServer = async (machineIdentifier: string, connectionUri: string) => {
     const res = await fetch('/api/admin/plex/select-server', {
       method: 'POST',
-      headers: authHeaders(),
+      headers: jsonHeaders(),
       body: JSON.stringify({ machineIdentifier, connectionUri }),
     });
-    if (res.ok) {
-      await fetchBootstrap();
-    }
+    if (res.ok) await fetchBootstrap();
   };
 
   const handleResetFreshSetup = async () => {
-    const res = await fetch('/api/admin/setup/reset', {
-      method: 'POST',
-      headers: authHeaders(),
-    });
+    const res = await fetch('/api/admin/setup/reset', { method: 'POST', headers: requestHeaders() });
     if (res.ok) {
       localStorage.removeItem(SESSION_STORAGE_KEY);
-      setActiveView('library');
-      await fetchBootstrap(true);
+      localStorage.setItem(LOGGED_OUT_KEY, '1');
+      setActiveView('guide');
+      await fetchBootstrap();
       setAuthModalOpen(true);
     }
   };
+
+  const needsLogin = !loading && !currentUser;
 
   return (
     <div className="min-h-screen bg-[#0B0F17] text-slate-100 flex flex-col">
@@ -300,7 +299,9 @@ export default function App() {
         onSelectView={setActiveView}
         currentUser={currentUser}
         language={language}
-        onChangeLanguage={handleChangeLanguage}
+        personalLanguage={personalLanguage}
+        systemLanguage={settings.defaultLanguage}
+        onChangeLanguage={(lang) => void handleChangeLanguage(lang)}
         notifications={notifications}
         onMarkNotificationsRead={() => void handleMarkNotificationsRead()}
         onOpenAuthModal={() => setAuthModalOpen(true)}
@@ -330,27 +331,40 @@ export default function App() {
             </button>
           </div>
         )}
+
         {loading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div
-                key={i}
-                className="aspect-[3/4] rounded-xl border border-white/[0.06] bg-[#131924] animate-pulse"
-              />
+          <div className="space-y-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-20 rounded-xl border border-white/[0.06] bg-[#131924] animate-pulse" />
             ))}
           </div>
-        ) : activeView === 'library' ? (
-          <LibraryView
-            media={media}
-            requests={requests}
-            currentUser={currentUser}
+        ) : needsLogin && activeView !== 'blueprint' ? (
+          <div className="mx-auto max-w-md rounded-xl border border-white/[0.08] bg-[#131924] p-8 text-center space-y-4">
+            <p className="text-sm text-slate-300">{t.plexAuthDescription}</p>
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className="rounded-lg px-5 py-2.5 text-sm font-semibold cursor-pointer"
+              style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
+            >
+              {t.signInPlex}
+            </button>
+          </div>
+        ) : activeView === 'guide' ? (
+          <GuideView
             language={language}
             serverName={branding.serverName}
             t={t}
-            onSelectMedia={setSelectedMedia}
-            onOpenAuthModal={() => setAuthModalOpen(true)}
-            onOpenAdmin={() => setActiveView('admin')}
-            onAddDiscoverTitle={handleAddDiscoverTitle}
+            requestHeaders={requestHeaders}
+            onSelectTitle={(type, tmdbId) => setSelectedTitle({ type, tmdbId })}
+          />
+        ) : activeView === 'discover' ? (
+          <DiscoverView
+            language={language}
+            t={t}
+            requestHeaders={requestHeaders}
+            onSelectTitle={(type, tmdbId) => setSelectedTitle({ type, tmdbId })}
+            refreshToken={discoverRefresh}
           />
         ) : activeView === 'requests' ? (
           <RequestsView
@@ -363,23 +377,20 @@ export default function App() {
             onMarkAllRead={handleMarkNotificationsRead}
           />
         ) : activeView === 'blueprint' ? (
-          <BlueprintStudioView
-            branding={branding}
-            media={media}
-            currentUser={currentUser}
-            language={language}
-            t={t}
-          />
+          <BlueprintStudioView branding={branding} currentUser={currentUser} language={language} t={t} />
         ) : (
           <AdminView
             integrations={integrations}
             discoveredPlexServers={discoveredPlexServers}
             ownerClaimed={ownerClaimed}
             branding={branding}
+            settings={settings}
             users={users}
             logs={logs}
             t={t}
+            requestHeaders={requestHeaders}
             onSaveIntegrations={handleSaveIntegrations}
+            onSaveSettings={handleSaveSettings}
             onSelectPlexServer={handleSelectPlexServer}
             onResetFreshSetup={handleResetFreshSetup}
             onOpenAuthModal={() => setAuthModalOpen(true)}
@@ -391,18 +402,20 @@ export default function App() {
         )}
       </main>
 
-      {selectedMedia && (
-        <MediaDetailModal
-          item={selectedMedia}
-          existingRequest={requests.find((r) => r.mediaId === selectedMedia.id && r.status !== 'declined')}
-          currentUser={currentUser}
+      {selectedTitle && (
+        <TitleDetailModal
+          type={selectedTitle.type}
+          tmdbId={selectedTitle.tmdbId}
           language={language}
           serverName={branding.serverName}
+          currentUser={currentUser}
+          capabilities={capabilities}
           t={t}
-          onClose={() => setSelectedMedia(null)}
-          onSubmitRequest={handleSubmitRequest}
+          requestHeaders={requestHeaders}
+          onClose={() => setSelectedTitle(null)}
+          onRequested={handleRequested}
           onOpenAuthModal={() => {
-            setSelectedMedia(null);
+            setSelectedTitle(null);
             setAuthModalOpen(true);
           }}
         />
@@ -413,7 +426,7 @@ export default function App() {
           t={t}
           currentUser={currentUser}
           ownerClaimed={ownerClaimed}
-          hasDemoUsers={!import.meta.env.PROD && !ownerClaimed && currentUser !== null}
+          hasDemoUsers={!import.meta.env.PROD && !ownerClaimed}
           onClose={() => setAuthModalOpen(false)}
           onDemoLogin={handleDemoLogin}
           onPlexAuthSuccess={(sid) => void handlePlexAuthSuccess(sid)}

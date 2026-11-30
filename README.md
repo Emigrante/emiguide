@@ -1,8 +1,8 @@
 # PlexGuide (MediaNexus)
 
-**MediaNexus** er en selvhostet medieoversikt og forespørselsportal for **Plex**, **Overseerr / Seerr**, **Sonarr** og **Radarr**. Den kjøres i Docker-containeren **`PlexGuide`**, eller direkte med Node.js.
+**MediaNexus** er en selvhostet TV- og filmguide og ønskeportal for **Plex**, **Sonarr** og **Radarr**, med metadata og lokale titler fra **TMDB**. Den kjøres i Docker-containeren **`PlexGuide`**, eller direkte med Node.js.
 
-Portalen gir servereieren og Plex-brukerne ett sted å se hva som finnes i biblioteket, hva som mangler og hvilke serie- og sesongpremierer som kommer. Brukerne kan sende forespørsler til Overseerr og se kvotene sine der.
+Forsiden viser hva som kommer til serveren de neste dagene: nye episoder, premierer, sesong- og serieavslutninger og filmutgivelser. Under **Legg til ønske** ser brukerne populære titler som ikke finnes på serveren ennå, og kan ønske dem. Ønsker godkjennes av administrator og legges rett inn i Sonarr eller Radarr.
 
 ---
 
@@ -31,17 +31,19 @@ Portalen gir servereieren og Plex-brukerne ett sted å se hva som finnes i bibli
 
 ## Hva kan den gjøre?
 
+- **TV- og filmguide på forsiden:** Viser hva som kommer fra Sonarr og Radarr de neste dagene (antall dager settes i Adminpanelet), gruppert per dag. Hver episode og film får merker:
+  - **Seriepremiere** og **Sesongpremiere** (med egne filtre)
+  - **Sesongavslutning**, **Serieavslutning** og **Midtsesongavslutning** når informasjonen finnes
+  - **4K** når tittelen også ligger på en 4K-server, og **Lastet ned** når filen er på plass
+- **Legg til ønske:** Viser populære filmer og serier som *ikke* finnes på serveren. Listen velger automatisk tema etter årstiden (jul, påske, halloween, valentinsdag, sommer). Temaet kan byttes eller fjernes for å se generelt populære titler, og det finnes søk etter bestemte titler.
+- **Ønsker rett til Sonarr/Radarr:** Brukeren velger sesonger og eventuelt 4K. Administrator godkjenner under **Mine ønsker**, og tittelen legges da rett inn i Sonarr eller Radarr (vanlig eller 4K) med valgt kvalitetsprofil og rotmappe, og søk startes. Status oppdateres automatisk til *Tilgjengelig* når filen er lastet ned.
+- **Kvoter:** Hver bruker har egen film- og seriekvote. Avslåtte ønsker gir kvoten tilbake.
+- **Egne 4K-servere:** Sonarr 4K og Radarr 4K kan legges inn i tillegg til de vanlige.
+- **5 språk med lokale titler:** Norsk, svensk, dansk, finsk og engelsk. Administrator velger systemspråket, og hver bruker kan velge sitt eget. Film- og serietitler vises med offisiell tittel på valgt språk når TMDB har en oversettelse (for eksempel *Full House* → *«Under samme tak»* på norsk). Ellers brukes engelsk tittel.
 - **Plex-innlogging (PIN OAuth):** Brukerne logger inn med sin egen Plex-konto via `app.plex.tv`. De som har tilgang til administratorens Plex-server slipper inn uten eget passord.
 - **Første innlogging blir administrator:** En ny installasjon er ikke knyttet til noen. Den første Plex-kontoen som logger inn blir administrator og kobler portalen til sin egen Plex-server.
-- **Tydelig tilgjengelighet på hvert cover:**
-  - **Grønt banner:** Tittelen finnes i Plex, med dato og klokkeslett for når den ble lagt til.
-  - **Rødt banner:** Tittelen mangler og kan forespørres.
-- **Seriepremierer og sesongpremierer:** Egne filtre og merking på kort og detaljsider.
-- **Forespørsler og kvoter via Overseerr / Seerr:** Hele filmer eller utvalgte sesonger sendes til Overseerr, og hver bruker ser hvor mye av film- og seriekvoten som er igjen.
-- **Eget servernavn:** Forsiden viser for eksempel *«Nylig lagt til i HjemmeKino»*.
 - **Fargepalett fra egen logo:** Last opp en logo (`PNG`, `SVG`, `JPG` eller `WebP`), så hentes farger ut automatisk og brukes i hele grensesnittet og i `/api/branding`.
-- **7 språk:** Norsk, svensk, dansk, tysk, fransk, spansk og engelsk.
-- **Webhooks og pushvarsler:** Tar imot hendelser fra Overseerr, Sonarr, Radarr og Plex, og varsler i appen og via **ntfy / UnifiedPush** når en forespørsel blir godkjent og når tittelen er klar.
+- **Webhooks og pushvarsler:** Tar imot hendelser fra Sonarr, Radarr og Plex, og varsler i appen og via **ntfy / UnifiedPush** når et ønske blir godkjent og når tittelen er klar.
 - **Sikker lagring:** API-nøkler og `X-Plex-Token` krypteres med **AES-256-GCM**. Plex-postere hentes gjennom en intern proxy (`/api/plex/thumb`), så tokenet aldri sendes til nettleseren.
 
 ---
@@ -65,9 +67,12 @@ Portalen gir servereieren og Plex-brukerne ett sted å se hva som finnes i bibli
   node -v
   ```
 
-**Valgfritt, men anbefalt:**
-- **Overseerr** (eller Jellyseerr / Seerr) for forespørsler og kvoter.
-- **Sonarr** (serier) og **Radarr** (filmer).
+**For guiden og ønsker:**
+- **Sonarr** (serier) og/eller **Radarr** (filmer). Guiden bygges fra kalenderen deres, og godkjente ønsker legges inn der. Sonarr v4 anbefales, fordi den merker sesong- og serieavslutninger. Med Sonarr v3 hentes merkingen fra TMDB i stedet.
+- En gratis **TMDB API-nøkkel** fra [themoviedb.org](https://www.themoviedb.org/settings/api). Den trengs for **Legg til ønske**, for lokale titler på valgt språk og for høytidslister.
+
+**Valgfritt:**
+- **Sonarr 4K** og **Radarr 4K** hvis du har egne servere for 4K-innhold.
 - **ntfy** (selvhostet eller `https://ntfy.sh`) for pushvarsler til mobil.
 
 ---
@@ -153,7 +158,7 @@ PlexGuide kjører som en egen, isolert container.
 
 ### Metode 2: Sammen med Plex og \*arr i en eksisterende `docker-compose.yml`
 
-Bruk denne hvis Plex, Overseerr, Sonarr og Radarr allerede kjører i én `docker-compose.yml`. Da kan containerne nå hverandre via containernavn.
+Bruk denne hvis Plex, Sonarr og Radarr allerede kjører i én `docker-compose.yml`. Da kan containerne nå hverandre via containernavn.
 
 1. **Klon repoet** i en undermappe ved siden av din eksisterende `docker-compose.yml`:
    ```bash
@@ -164,7 +169,7 @@ Bruk denne hvis Plex, Overseerr, Sonarr og Radarr allerede kjører i én `docker
 2. **Legg til `plexguide` under `services:`** i din `docker-compose.yml`, på samme nettverk som de andre tjenestene (her `media_net`):
    ```yaml
    services:
-     # ... plex, overseerr, sonarr, radarr ...
+     # ... plex, sonarr, radarr ...
 
      plexguide:
        build:
@@ -193,7 +198,7 @@ Bruk denne hvis Plex, Overseerr, Sonarr og Radarr allerede kjører i én `docker
      media_net:
        driver: bridge
    ```
-   > `plex`, `overseerr`, `sonarr` og `radarr` må også ha `networks: [media_net]`. Finnes nettverket fra før, bruk `external: true` i stedet for `driver: bridge`.
+   > `plex`, `sonarr` og `radarr` må også ha `networks: [media_net]`. Finnes nettverket fra før, bruk `external: true` i stedet for `driver: bridge`.
 3. **Bygg og start bare PlexGuide:**
    ```bash
    docker compose up -d --build plexguide
@@ -203,7 +208,6 @@ Bruk denne hvis Plex, Overseerr, Sonarr og Radarr allerede kjører i én `docker
    | Tjeneste | Adresse |
    | --- | --- |
    | Plex | `http://plex:32400` |
-   | Overseerr | `http://overseerr:5055` |
    | Sonarr | `http://sonarr:8989` |
    | Radarr | `http://radarr:7878` |
 
@@ -375,14 +379,13 @@ All tilstand ligger i datamappen: `/app/data` i containeren, som er montert til 
 1. **Åpne portalen** på `http://<server-ip>:3000` (eller domenet ditt).
 2. **Logg inn med Plex.** Klikk **Logg inn med Plex** og godkjenn i vinduet som åpnes. Den **første** kontoen som logger inn blir administrator.
 3. **Velg Plex-server.** Gå til **Adminpanel → Integrasjoner**. Under *Plex Media Server* vises serverne på kontoen din. Velg en adresse (`[Lokal LAN]`, `[Ekstern]` eller `[Relay]`) og klikk **Velg denne**, eller skriv inn URL (for eksempel `http://plex:32400`) og `X-Plex-Token` manuelt. Klikk **Test tilkobling**.
-4. **Koble til Overseerr, Sonarr og Radarr.** Fyll inn URL og API-nøkkel, kryss av for **Aktiv**, klikk **Test tilkobling** og **Lagre konfigurasjon**.
+4. **Legg inn TMDB-nøkkel.** Lag en gratis konto på [themoviedb.org](https://www.themoviedb.org/signup) og hent nøkkelen under *Innstillinger → API*. Både den korte *API Key* og den lange *API Read Access Token* virker. Lim den inn under **TMDB**, kryss av for **Aktiv** og klikk **Test tilkobling**.
+5. **Koble til Sonarr og Radarr.** Fyll inn URL og API-nøkkel (*Settings → General → Security → API Key*), kryss av for **Aktiv** og klikk **Lagre konfigurasjon**. Etter lagring hentes kvalitetsprofiler og rotmapper automatisk. Velg hvilke ønsker som skal brukes, eller la stå på *Automatisk*. Har du egne 4K-servere, legger du dem inn under **Sonarr 4K** og **Radarr 4K** på samme måte.
+6. **Velg språk og guide.** Under **Adminpanel → Innstillinger** velger du systemspråk (norsk, svensk, dansk, finsk eller engelsk), hvor mange dager frem guiden skal vise, og standardkvoter for nye brukere.
+7. **Tilpass utseendet.** Sett **Servernavn** og last opp logo under **Logo & Fargepalett**.
+8. **Inviter brukere.** Alle med tilgang til Plex-serveren din kan nå åpne samme adresse og logge inn med sin egen Plex-konto.
 
-   API-nøklene finner du her:
-   - Overseerr: *Settings → General → API Key*
-   - Sonarr / Radarr: *Settings → General → Security → API Key*
-5. **Tilpass utseendet.** Sett **Servernavn** og last opp logo under **Logo & Fargepalett**.
-6. **Synkroniser biblioteket.** Klikk **Synkroniser nå** øverst i Adminpanelet for å hente filmer, serier og postere fra Plex.
-7. **Inviter brukere.** Alle med tilgang til Plex-serveren din kan nå åpne samme adresse og logge inn med sin egen Plex-konto.
+**Slik fungerer et ønske:** Brukeren åpner **Legg til ønske**, velger en tittel, eventuelt sesonger og 4K, og klikker **Send ønske**. Administrator ser ønsket under **Mine ønsker** og klikker **Godkjenn**. Tittelen legges da inn i Sonarr/Radarr og søk startes. Hvis Sonarr/Radarr avviser den, vises feilmeldingen, og ønsket kan prøves igjen eller avslås. Når filen er lastet ned, endres status til **Tilgjengelig**, enten via webhook eller ved automatisk sjekk hvert 10. minutt.
 
 ---
 
@@ -398,7 +401,6 @@ http(s)://<din-adresse>/api/webhooks/<kilde>
 
 | Kilde | URL-slutt | Hvor den legges inn |
 | --- | --- | --- |
-| Overseerr | `/api/webhooks/overseerr` | *Settings → Notifications → Webhook* |
 | Sonarr | `/api/webhooks/sonarr` | *Settings → Connect → + → Webhook* |
 | Radarr | `/api/webhooks/radarr` | *Settings → Connect → + → Webhook* |
 | Plex | `/api/webhooks/plex` | *Plex → Settings → Webhooks* (krever Plex Pass) |
@@ -408,7 +410,9 @@ http(s)://<din-adresse>/api/webhooks/<kilde>
 1. Skriv inn din egen hemmelighet i feltet **Webhook Secret** og lagre. Lag gjerne en tilfeldig en med `openssl rand -hex 16`.
 2. Send den med hvert kall, enten som header `x-webhook-secret: <hemmelighet>` eller ved å legge `?secret=<hemmelighet>` på slutten av URL-en.
 
-Plex og Overseerr kan ikke sende egne headere, så bruk `?secret=` der, for eksempel:
+Sonarr/Radarr-webhooks oppdaterer ønsker til *Laster ned* (`Grab`) og *Tilgjengelig* (`Download`), og guiden oppdateres med en gang. Uten webhooks skjer det samme ved automatisk sjekk hvert 10. minutt.
+
+Plex kan ikke sende egne headere, så bruk `?secret=` der, for eksempel:
 ```
 https://media.dittdomene.no/api/webhooks/plex?secret=<hemmelighet>
 ```
@@ -513,7 +517,7 @@ docker compose up -d
 | `git clone` ber om passord eller gir `Repository not found` | Repoet er privat. Se [Tilgang til repoet](#tilgang-til-repoet-privat). |
 | Containeren starter på nytt hele tiden, eller loggen viser `EACCES` | Datamappen eies av `root`. Kjør `sudo chown -R 1000:1000 data` og `docker compose restart`. |
 | `port is already allocated` / `EADDRINUSE` | Port 3000 er i bruk. Sett `PORT=3001` (eller en annen ledig port) i `.env` og kjør `docker compose up -d`. |
-| Får ikke kontakt med Plex eller Overseerr fra containeren | `localhost` inne i containeren er containeren selv. Bruk vertens LAN-IP (f.eks. `http://192.168.1.50:32400`), eller legg tjenestene i samme Docker-nettverk (metode 2). |
+| Får ikke kontakt med Plex, Sonarr eller Radarr fra containeren | `localhost` inne i containeren er containeren selv. Bruk vertens LAN-IP (f.eks. `http://192.168.1.50:32400`), eller legg tjenestene i samme Docker-nettverk (metode 2). |
 | Plex-innloggingen åpner ikke noe vindu | Nettleseren blokkerer popup-vinduer. Tillat popups for adressen og prøv igjen. |
 | Portalen viser demotitler og brukeren `henrik_admin` | Installasjonen ble startet uten `NODE_ENV=production`, eller med `DEMO_SEED=true`. Stopp, tøm `data/` og start på nytt med riktig innstilling. |
 | Lagrede API-nøkler virker ikke etter flytting eller gjenoppretting | `.instance-secret` mangler, eller `SESSION_SECRET` er endret. Gjenopprett filen fra backup, eller legg inn nøklene på nytt. |

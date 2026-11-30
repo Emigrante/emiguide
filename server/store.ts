@@ -3,15 +3,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   AppNotification,
+  ArrServiceKey,
   BrandingConfig,
   DiscoveredPlexServer,
   IntegrationsPublicView,
-  MediaItem,
+  LanguageCode,
   MediaRequest,
   OperationalLog,
+  SystemSettings,
   UserAccount,
 } from '../src/types.ts';
 import { decryptSecret, encryptSecret, generateToken, maskSecret } from './crypto.ts';
+
+export const VALID_LANGS: LanguageCode[] = ['no', 'sv', 'da', 'fi', 'en'];
+export const ARR_SERVICES: ArrServiceKey[] = ['sonarr', 'sonarr4k', 'radarr', 'radarr4k'];
 
 export interface StoredIntegrationEndpoint {
   enabled: boolean;
@@ -32,11 +37,14 @@ export interface StoredDatabase {
   discoveredPlexServers: StoredPlexServer[];
   users: UserAccount[];
   branding: BrandingConfig;
+  settings: SystemSettings;
   integrations: {
     plex: StoredIntegrationEndpoint;
-    overseerr: StoredIntegrationEndpoint;
+    tmdb: StoredIntegrationEndpoint;
     sonarr: StoredIntegrationEndpoint;
+    sonarr4k: StoredIntegrationEndpoint;
     radarr: StoredIntegrationEndpoint;
+    radarr4k: StoredIntegrationEndpoint;
     notifications: {
       ntfyUrl: string;
       ntfyTopic: string;
@@ -48,7 +56,6 @@ export interface StoredDatabase {
     };
     lastFullSyncAt: string | null;
   };
-  media: MediaItem[];
   requests: MediaRequest[];
   notifications: AppNotification[];
   logs: OperationalLog[];
@@ -58,10 +65,28 @@ export interface StoredDatabase {
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
 
+export const DEFAULT_SETTINGS: SystemSettings = {
+  defaultLanguage: 'no',
+  guideDaysAhead: 14,
+  defaultMovieQuota: 5,
+  defaultTvQuota: 3,
+};
+
+function emptyEndpoint(extra: Record<string, string | number | boolean> = {}): StoredIntegrationEndpoint {
+  return {
+    enabled: false,
+    url: '',
+    secretEncrypted: '',
+    lastTestedAt: null,
+    lastStatus: 'untested',
+    lastMessage: 'Ikke konfigurert',
+    extra,
+  };
+}
+
 function createSeedStore(): StoredDatabase {
   const now = Date.now();
   const hoursAgo = (h: number) => new Date(now - h * 3600 * 1000).toISOString();
-  const daysAgo = (d: number) => new Date(now - d * 86400 * 1000).toISOString();
 
   const defaultUsers: UserAccount[] = [
     {
@@ -72,9 +97,9 @@ function createSeedStore(): StoredDatabase {
       avatarInitials: 'HA',
       role: 'admin',
       hasPlexServerAccess: true,
-      language: 'no',
+      language: null,
       movieQuotaLimit: 10,
-      movieQuotaUsed: 2,
+      movieQuotaUsed: 1,
       tvQuotaLimit: 5,
       tvQuotaUsed: 1,
       lastLoginAt: hoursAgo(1),
@@ -87,289 +112,48 @@ function createSeedStore(): StoredDatabase {
       avatarInitials: 'AP',
       role: 'user',
       hasPlexServerAccess: true,
-      language: 'no',
+      language: null,
       movieQuotaLimit: 5,
-      movieQuotaUsed: 2,
+      movieQuotaUsed: 1,
       tvQuotaLimit: 3,
       tvQuotaUsed: 1,
       lastLoginAt: hoursAgo(4),
     },
   ];
 
-  const defaultMedia: MediaItem[] = [
-    {
-      id: 'med-nordlys',
-      tmdbId: 940551,
-      plexRatingKey: '10421',
-      type: 'movie',
-      title: 'Nordlys: Ekspedisjonen',
-      originalTitle: 'Aurora: The Expedition',
-      year: 2026,
-      genres: ['Sci-Fi', 'Drama', 'Thriller'],
-      runtimeMinutes: 138,
-      rating: 8.4,
-      overview:
-        'En isolert forskningsstasjon i de norske fjellene fanger opp et uforklarlig geomagnetisk signal som endrer kommunikasjonen med omverdenen for alltid.',
-      posterKey: 'poster_nordlys',
-      backdropKey: 'hero_cinema_backdrop',
-      availability: 'available',
-      availableAt: hoursAgo(3),
-      addedBySource: 'plex',
-      qualityProfile: '4K HDR10 · Remux',
-    },
-    {
-      id: 'med-fjord-shadow',
-      tmdbId: 214998,
-      tvdbId: 418920,
-      plexRatingKey: '20811',
-      type: 'series',
-      premiereType: 'season_premiere',
-      premiereDate: daysAgo(2),
-      title: 'Skygger ved fjorden',
-      originalTitle: 'Fjord Shadows',
-      year: 2025,
-      genres: ['Krim', 'Mystery', 'Nordic Noir'],
-      runtimeMinutes: 52,
-      rating: 8.7,
-      overview:
-        'Når en forlatt fiskebåt driver inn i Hardangerfjorden i tett morgentåke, må etterforsker Ingrid Solberg nøste opp en tretti år gammel hemmelighet.',
-      posterKey: 'poster_fjord_shadow',
-      availability: 'available',
-      availableAt: daysAgo(2),
-      addedBySource: 'plex',
-      qualityProfile: '1080p WEB-DL',
-      seasons: [
-        { seasonNumber: 1, episodeCount: 8, availableEpisodes: 8, monitored: true },
-        { seasonNumber: 2, episodeCount: 8, availableEpisodes: 8, monitored: true },
-      ],
-    },
-    {
-      id: 'med-solaris-orbit',
-      tmdbId: 882104,
-      type: 'movie',
-      title: 'Solaris Orbit',
-      originalTitle: 'Solaris Orbit',
-      year: 2026,
-      genres: ['Sci-Fi', 'Eventyr'],
-      runtimeMinutes: 154,
-      rating: 8.9,
-      overview:
-        'Den største roterende romstasjonen i bane rundt Europa mister stabilitet samtidig som mannskapet forsøker å berge ti års klimadata.',
-      posterKey: 'poster_solaris_orbit',
-      availability: 'unavailable',
-      availableAt: null,
-      addedBySource: 'overseerr',
-      qualityProfile: '4K / 1080p',
-    },
-    {
-      id: 'med-midnight-harbor',
-      tmdbId: 245011,
-      tvdbId: 441203,
-      plexRatingKey: '20944',
-      type: 'series',
-      premiereType: 'series_premiere',
-      premiereDate: daysAgo(6),
-      title: 'Midnattshavnen',
-      originalTitle: 'Midnight Harbor',
-      year: 2024,
-      genres: ['Drama', 'Krim'],
-      runtimeMinutes: 48,
-      rating: 8.1,
-      overview:
-        'En regntung havneby blir arena for et oppgjør mellom lokale tollere og et internasjonalt smuglernettverk.',
-      posterKey: 'poster_midnight_harbor',
-      availability: 'available',
-      availableAt: daysAgo(6),
-      addedBySource: 'plex',
-      qualityProfile: '1080p BluRay',
-      seasons: [
-        { seasonNumber: 1, episodeCount: 10, availableEpisodes: 10, monitored: true },
-      ],
-    },
-    {
-      id: 'med-obsidian-crown',
-      tmdbId: 791330,
-      type: 'movie',
-      title: 'Obsidiankronen',
-      originalTitle: 'The Obsidian Crown',
-      year: 2025,
-      genres: ['Historisk', 'Drama'],
-      runtimeMinutes: 146,
-      rating: 7.9,
-      overview:
-        'Et dramatisk kammerspill lagt til en værhard nordatlantisk festning på 1600-tallet hvor maktkampen mellom arvinger avgjøres før vinterstormen treffer.',
-      posterKey: 'poster_obsidian_crown',
-      availability: 'unavailable',
-      availableAt: null,
-      addedBySource: 'radarr',
-      qualityProfile: '1080p / 4K',
-    },
-    {
-      id: 'med-arctic-signal',
-      tmdbId: 259102,
-      tvdbId: 459001,
-      type: 'series',
-      premiereType: 'series_premiere',
-      premiereDate: daysAgo(-7),
-      title: 'Arktisk Signal',
-      originalTitle: 'Arctic Signal',
-      year: 2026,
-      genres: ['Thriller', 'Spionasje'],
-      runtimeMinutes: 55,
-      rating: 8.5,
-      overview:
-        'Under den kalde krigens siste vinter avslører en avsidesliggende radarstasjon på Svalbard et dobbeltspill på høyeste politiske nivå.',
-      posterKey: 'poster_arctic_signal',
-      availability: 'unavailable',
-      availableAt: null,
-      addedBySource: 'sonarr',
-      qualityProfile: '1080p WEB-DL',
-      seasons: [
-        { seasonNumber: 1, episodeCount: 6, availableEpisodes: 0, monitored: true },
-        { seasonNumber: 2, episodeCount: 6, availableEpisodes: 0, monitored: false },
-      ],
-    },
-    {
-      id: 'med-bergen-echo',
-      tmdbId: 912044,
-      plexRatingKey: '10887',
-      type: 'movie',
-      title: 'Ekko fra vest',
-      originalTitle: 'Western Echo',
-      year: 2024,
-      genres: ['Drama', 'Musikk'],
-      runtimeMinutes: 118,
-      rating: 7.8,
-      overview:
-        'En lydtekniker vender tilbake til vestlandskysten for å restaurere glemte arkivopptak, men oppdager historien bak farens forsvinning.',
-      posterKey: 'poster_fjord_shadow',
-      availability: 'available',
-      availableAt: daysAgo(12),
-      addedBySource: 'plex',
-      qualityProfile: '1080p BluRay',
-    },
-    {
-      id: 'med-komet-9',
-      tmdbId: 963201,
-      type: 'movie',
-      title: 'Komet 9: Retur',
-      originalTitle: 'Comet 9: Return',
-      year: 2026,
-      genres: ['Sci-Fi', 'Thriller'],
-      runtimeMinutes: 129,
-      rating: 8.2,
-      overview:
-        'Når en automatisert gruvesonde vender tilbake tidligere enn beregnet, må bakkekontrollen ta en umulig avgjørelse før landing.',
-      posterKey: 'poster_solaris_orbit',
-      availability: 'unavailable',
-      availableAt: null,
-      addedBySource: 'overseerr',
-      qualityProfile: '4K HDR',
-    },
-    {
-      id: 'med-kystvakt-nord',
-      tmdbId: 271490,
-      tvdbId: 472110,
-      type: 'series',
-      premiereType: 'season_premiere',
-      premiereDate: daysAgo(-3),
-      title: 'Kystvakt: Nord (Sesong 3)',
-      originalTitle: 'Coast Guard North',
-      year: 2026,
-      genres: ['Action', 'Drama'],
-      runtimeMinutes: 46,
-      rating: 8.3,
-      overview:
-        'Den tredje sesongen åpner med en dramatisk redningsaksjon i Barentshavet når et forskningsskip mister motorkraften i full storm.',
-      posterKey: 'poster_midnight_harbor',
-      availability: 'unavailable',
-      availableAt: null,
-      addedBySource: 'sonarr',
-      qualityProfile: '1080p WEB-DL',
-      seasons: [
-        { seasonNumber: 1, episodeCount: 8, availableEpisodes: 8, monitored: true },
-        { seasonNumber: 2, episodeCount: 8, availableEpisodes: 8, monitored: true },
-        { seasonNumber: 3, episodeCount: 8, availableEpisodes: 0, monitored: true },
-      ],
-    },
-  ];
-
   const defaultRequests: MediaRequest[] = [
     {
-      id: 'req-401',
-      overseerrRequestId: 401,
-      mediaId: 'med-nordlys',
-      mediaTitle: 'Nordlys: Ekspedisjonen',
+      id: 'req-demo-1',
+      tmdbId: 882104,
       mediaType: 'movie',
+      mediaTitle: 'Solaris Orbit',
       year: 2026,
-      posterKey: 'poster_nordlys',
-      userId: 'usr-standard',
-      username: 'astrid_plex',
-      status: 'available',
-      createdAt: daysAgo(1),
-      updatedAt: hoursAgo(3),
-      approvedAt: hoursAgo(12),
-      availableAt: hoursAgo(3),
-    },
-    {
-      id: 'req-402',
-      overseerrRequestId: 402,
-      mediaId: 'med-obsidian-crown',
-      mediaTitle: 'Obsidiankronen',
-      mediaType: 'movie',
-      year: 2025,
-      posterKey: 'poster_obsidian_crown',
-      userId: 'usr-standard',
-      username: 'astrid_plex',
-      status: 'approved',
-      createdAt: hoursAgo(9),
-      updatedAt: hoursAgo(5),
-      approvedAt: hoursAgo(5),
-      availableAt: null,
-    },
-    {
-      id: 'req-403',
-      overseerrRequestId: 403,
-      mediaId: 'med-arctic-signal',
-      mediaTitle: 'Arktisk Signal',
-      mediaType: 'series',
-      year: 2026,
-      posterKey: 'poster_arctic_signal',
+      posterKey: 'poster_solaris_orbit',
       userId: 'usr-standard',
       username: 'astrid_plex',
       status: 'pending',
-      requestedSeasons: [1],
+      is4k: false,
       createdAt: hoursAgo(2),
       updatedAt: hoursAgo(2),
       approvedAt: null,
       availableAt: null,
     },
-  ];
-
-  const defaultNotifications: AppNotification[] = [
     {
-      id: 'notif-1',
-      userId: 'usr-standard',
-      type: 'media_available',
-      mediaId: 'med-nordlys',
-      mediaTitle: 'Nordlys: Ekspedisjonen',
-      mediaType: 'movie',
-      message: 'Nordlys: Ekspedisjonen er nå tilgjengelig i Plex.',
-      channels: ['in_app', 'ntfy'],
-      read: false,
-      createdAt: hoursAgo(3),
-    },
-    {
-      id: 'notif-2',
-      userId: 'usr-standard',
-      type: 'request_approved',
-      mediaId: 'med-obsidian-crown',
-      mediaTitle: 'Obsidiankronen',
-      mediaType: 'movie',
-      message: 'Forespørsel om Obsidiankronen ble godkjent i Overseerr.',
-      channels: ['in_app', 'ntfy'],
-      read: true,
-      createdAt: hoursAgo(5),
+      id: 'req-demo-2',
+      tmdbId: 259102,
+      mediaType: 'series',
+      mediaTitle: 'Arktisk Signal',
+      year: 2026,
+      posterKey: 'poster_arctic_signal',
+      userId: 'usr-admin',
+      username: 'henrik_admin',
+      status: 'approved',
+      is4k: true,
+      requestedSeasons: [1],
+      createdAt: hoursAgo(9),
+      updatedAt: hoursAgo(5),
+      approvedAt: hoursAgo(5),
+      availableAt: null,
     },
   ];
 
@@ -390,47 +174,18 @@ function createSeedStore(): StoredDatabase {
       },
       updatedAt: hoursAgo(24),
     },
+    settings: { ...DEFAULT_SETTINGS },
     integrations: {
-      plex: {
-        enabled: false,
-        url: '',
-        secretEncrypted: '',
-        lastTestedAt: null,
-        lastStatus: 'untested',
-        lastMessage: 'Ikke konfigurert',
-        extra: {
-          serverName: 'Plex',
-          machineIdentifier: '',
-          clientId: process.env.PLEX_CLIENT_ID || crypto.randomUUID(),
-        },
-      },
-      overseerr: {
-        enabled: false,
-        url: '',
-        secretEncrypted: '',
-        lastTestedAt: null,
-        lastStatus: 'untested',
-        lastMessage: 'Ikke konfigurert',
-        extra: { defaultMovieQuota: 5, defaultTvQuota: 3 },
-      },
-      sonarr: {
-        enabled: false,
-        url: '',
-        secretEncrypted: '',
-        lastTestedAt: null,
-        lastStatus: 'untested',
-        lastMessage: 'Ikke konfigurert',
-        extra: { rootFolder: '/tv', qualityProfile: 'HD-1080p' },
-      },
-      radarr: {
-        enabled: false,
-        url: '',
-        secretEncrypted: '',
-        lastTestedAt: null,
-        lastStatus: 'untested',
-        lastMessage: 'Ikke konfigurert',
-        extra: { rootFolder: '/movies', qualityProfile: '4K / HD-1080p' },
-      },
+      plex: emptyEndpoint({
+        serverName: 'Plex',
+        machineIdentifier: '',
+        clientId: process.env.PLEX_CLIENT_ID || crypto.randomUUID(),
+      }),
+      tmdb: emptyEndpoint(),
+      sonarr: emptyEndpoint(),
+      sonarr4k: emptyEndpoint(),
+      radarr: emptyEndpoint(),
+      radarr4k: emptyEndpoint(),
       notifications: {
         ntfyUrl: 'https://ntfy.sh',
         ntfyTopic: 'medianexus-alerts',
@@ -442,9 +197,8 @@ function createSeedStore(): StoredDatabase {
       },
       lastFullSyncAt: null,
     },
-    media: defaultMedia,
     requests: defaultRequests,
-    notifications: defaultNotifications,
+    notifications: [],
     logs: [
       {
         id: 'log-init',
@@ -460,13 +214,9 @@ function createSeedStore(): StoredDatabase {
 
 function createCleanProductionStore(): StoredDatabase {
   const base = createSeedStore();
-  base.ownerPlexId = null;
-  base.discoveredPlexServers = [];
   base.users = [];
-  base.media = [];
   base.requests = [];
   base.notifications = [];
-  base.sessions = {};
   base.logs = [
     {
       id: 'log-init',
@@ -479,6 +229,71 @@ function createCleanProductionStore(): StoredDatabase {
   return base;
 }
 
+/**
+ * Brings a store written by an older version up to the current shape.
+ * Safe to run on every load.
+ */
+function migrateStore(raw: Record<string, unknown>): StoredDatabase {
+  const db = raw as unknown as StoredDatabase & {
+    media?: Array<{ id: string; tmdbId?: number; tvdbId?: number }>;
+    integrations: StoredDatabase['integrations'] & { overseerr?: StoredIntegrationEndpoint };
+  };
+
+  if (db.ownerPlexId === undefined) db.ownerPlexId = null;
+  if (!Array.isArray(db.discoveredPlexServers)) db.discoveredPlexServers = [];
+  if (!Array.isArray(db.requests)) db.requests = [];
+  if (!Array.isArray(db.notifications)) db.notifications = [];
+  if (!Array.isArray(db.logs)) db.logs = [];
+  if (!db.sessions) db.sessions = {};
+
+  // Settings (quotas used to live on the Overseerr integration).
+  const legacyOverseerr = db.integrations.overseerr;
+  if (!db.settings) {
+    db.settings = {
+      ...DEFAULT_SETTINGS,
+      defaultMovieQuota: Number(legacyOverseerr?.extra?.defaultMovieQuota ?? DEFAULT_SETTINGS.defaultMovieQuota),
+      defaultTvQuota: Number(legacyOverseerr?.extra?.defaultTvQuota ?? DEFAULT_SETTINGS.defaultTvQuota),
+    };
+  }
+  db.settings = { ...DEFAULT_SETTINGS, ...db.settings };
+  if (!VALID_LANGS.includes(db.settings.defaultLanguage)) db.settings.defaultLanguage = 'no';
+
+  // Integrations: add new endpoints, drop Overseerr (requests now go straight to Sonarr/Radarr).
+  for (const key of ['tmdb', 'sonarr', 'sonarr4k', 'radarr', 'radarr4k'] as const) {
+    if (!db.integrations[key]) db.integrations[key] = emptyEndpoint();
+    if (!db.integrations[key].extra) db.integrations[key].extra = {};
+  }
+  delete db.integrations.overseerr;
+  if (!db.integrations.plex.extra.clientId) {
+    db.integrations.plex.extra.clientId = process.env.PLEX_CLIENT_ID || crypto.randomUUID();
+  }
+  if (!db.branding.serverName) {
+    db.branding.serverName = String(db.integrations.plex.extra.serverName || 'Plex');
+  }
+
+  // Users: languages that are no longer offered fall back to the system language.
+  for (const u of db.users) {
+    if (u.language && !VALID_LANGS.includes(u.language)) u.language = null;
+    if (u.language === undefined) u.language = null;
+  }
+
+  // Requests: older ones referenced the removed local media catalogue.
+  const legacyMedia = db.media || [];
+  for (const r of db.requests as Array<MediaRequest & { mediaId?: string; overseerrRequestId?: number }>) {
+    if (!r.tmdbId) {
+      const m = legacyMedia.find((x) => x.id === r.mediaId);
+      r.tmdbId = m?.tmdbId || 0;
+      if (m?.tvdbId) r.tvdbId = m.tvdbId;
+    }
+    if (typeof r.is4k !== 'boolean') r.is4k = false;
+    delete r.mediaId;
+    delete r.overseerrRequestId;
+  }
+  delete db.media;
+
+  return db;
+}
+
 let cachedDb: StoredDatabase | null = null;
 
 export function loadStore(): StoredDatabase {
@@ -487,41 +302,15 @@ export function loadStore(): StoredDatabase {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(STORE_PATH)) {
-    const useCleanProd =
-      process.env.NODE_ENV === 'production' && process.env.DEMO_SEED !== 'true';
+    const useCleanProd = process.env.NODE_ENV === 'production' && process.env.DEMO_SEED !== 'true';
     const initial = useCleanProd ? createCleanProductionStore() : createSeedStore();
     fs.writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf8');
     cachedDb = initial;
     return initial;
   }
   try {
-    const raw = fs.readFileSync(STORE_PATH, 'utf8');
-    const parsed = JSON.parse(raw) as StoredDatabase;
-    // Backfill premiere markings on existing seeded series if store.json pre-existed
-    const seed = createSeedStore();
-    for (const seedItem of seed.media) {
-      const existing = parsed.media.find((m) => m.id === seedItem.id);
-      if (existing && seedItem.premiereType && !existing.premiereType) {
-        existing.premiereType = seedItem.premiereType;
-        existing.premiereDate = seedItem.premiereDate;
-      } else if (!existing && seedItem.id === 'med-kystvakt-nord') {
-        parsed.media.push(seedItem);
-      }
-    }
-    if (parsed.ownerPlexId === undefined) {
-      parsed.ownerPlexId = null;
-    }
-    if (!Array.isArray(parsed.discoveredPlexServers)) {
-      parsed.discoveredPlexServers = [];
-    }
-    if (!parsed.integrations.plex.extra.clientId) {
-      parsed.integrations.plex.extra.clientId =
-        process.env.PLEX_CLIENT_ID || crypto.randomUUID();
-    }
-    if (!parsed.branding.serverName) {
-      parsed.branding.serverName = String(parsed.integrations?.plex?.extra?.serverName || 'Plex');
-    }
-    cachedDb = parsed;
+    const raw = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8')) as Record<string, unknown>;
+    cachedDb = migrateStore(raw);
     return cachedDb;
   } catch {
     const seed = createSeedStore();
@@ -569,8 +358,7 @@ export function toPublicDiscoveredServers(db: StoredDatabase): DiscoveredPlexSer
 }
 
 export function resetStoreToFreshSetup(): StoredDatabase {
-  const useCleanProd =
-    process.env.NODE_ENV === 'production' && process.env.DEMO_SEED !== 'true';
+  const useCleanProd = process.env.NODE_ENV === 'production' && process.env.DEMO_SEED !== 'true';
   const fresh = useCleanProd ? createCleanProductionStore() : createSeedStore();
   fresh.users = [];
   fresh.requests = [];
@@ -578,16 +366,13 @@ export function resetStoreToFreshSetup(): StoredDatabase {
   fresh.sessions = {};
   fresh.ownerPlexId = null;
   fresh.discoveredPlexServers = [];
-  fresh.branding.serverName = 'Plex';
-  fresh.integrations.plex.enabled = false;
-  fresh.integrations.plex.url = '';
-  fresh.integrations.plex.secretEncrypted = '';
-  fresh.integrations.plex.extra.serverName = 'Plex';
-  fresh.integrations.plex.extra.machineIdentifier = '';
-  fresh.integrations.plex.lastStatus = 'untested';
-  fresh.integrations.plex.lastMessage = 'Ikke konfigurert';
   saveStore(fresh);
   return fresh;
+}
+
+/** True when the endpoint is switched on and has both URL and API key. */
+export function isEndpointReady(ep: StoredIntegrationEndpoint, needsUrl = true): boolean {
+  return ep.enabled && (!needsUrl || ep.url.trim() !== '') && Boolean(decryptSecret(ep.secretEncrypted));
 }
 
 export function toPublicIntegrations(db: StoredDatabase): IntegrationsPublicView {
@@ -604,9 +389,11 @@ export function toPublicIntegrations(db: StoredDatabase): IntegrationsPublicView
 
   return {
     plex: mapEndpoint(db.integrations.plex),
-    overseerr: mapEndpoint(db.integrations.overseerr),
+    tmdb: mapEndpoint(db.integrations.tmdb),
     sonarr: mapEndpoint(db.integrations.sonarr),
+    sonarr4k: mapEndpoint(db.integrations.sonarr4k),
     radarr: mapEndpoint(db.integrations.radarr),
+    radarr4k: mapEndpoint(db.integrations.radarr4k),
     notifications: {
       ntfyUrl: db.integrations.notifications.ntfyUrl,
       ntfyTopic: db.integrations.notifications.ntfyTopic,

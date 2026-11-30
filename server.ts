@@ -3,26 +3,38 @@ import express, { type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
+  ArrServiceKey,
   BrandingConfig,
+  DiscoverResponse,
   LanguageCode,
-  MediaItem,
   MediaRequest,
-  PremiereType,
+  MediaType,
   RequestStatus,
+  SeasonalTheme,
+  ServiceKey,
+  TitleDetails,
   UserAccount,
 } from './src/types.ts';
+import { addMovie, addSeries, getArrOptions, getLibraryIndex, serviceFor, type LibraryIndex } from './server/arr.ts';
 import { decryptSecret, encryptSecret, generateToken, secretsMatch } from './server/crypto.ts';
+import { buildGuide } from './server/guide.ts';
+import { clearCache } from './server/http.ts';
 import {
   createNotificationForRequestEvent,
   createPlexAuthPin,
   dispatchNtfyNotification,
-  forwardRequestToOverseerr,
+  markRequestAvailable,
   pollPlexAuthPin,
+  refreshRequestStatuses,
+  requestMediaId,
   runFullIntegrationSync,
   testServiceConnection,
 } from './server/integrations.ts';
 import {
+  ARR_SERVICES,
+  VALID_LANGS,
   appendLog,
+  isEndpointReady,
   loadStore,
   resetStoreToFreshSetup,
   saveStore,
@@ -30,10 +42,12 @@ import {
   toPublicIntegrations,
   type StoredDatabase,
 } from './server/store.ts';
+import { discoverTitles, getDetails, isTmdbReady, searchTitles, seasonalThemeFor } from './server/tmdb.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
-const VALID_LANGS: LanguageCode[] = ['no', 'sv', 'da', 'de', 'fr', 'es', 'en'];
+const SERVICES: ServiceKey[] = ['plex', 'tmdb', ...ARR_SERVICES];
+const THEMES: SeasonalTheme[] = ['christmas', 'easter', 'halloween', 'valentine', 'summer'];
 
 function parseCookies(cookieHeader: string | undefined): Record<string, string> {
   if (!cookieHeader) return {};
@@ -59,6 +73,16 @@ function getSessionUser(req: Request, db: StoredDatabase): UserAccount | null {
   return db.users.find((u) => u.id === session.userId) || null;
 }
 
+/** Logged-in user, or the demo admin in local development before anyone has claimed the instance. */
+function getEffectiveUser(req: Request, db: StoredDatabase): UserAccount | null {
+  const user = getSessionUser(req, db);
+  if (user) return user;
+  if (!IS_PROD && !db.ownerPlexId && req.header('x-logged-out') !== '1') {
+    return db.users.find((u) => u.role === 'admin') || db.users[0] || null;
+  }
+  return null;
+}
+
 function setSessionCookie(res: Response, sid: string): void {
   res.cookie('medianexus_sid', sid, {
     httpOnly: true,
@@ -66,6 +90,36 @@ function setSessionCookie(res: Response, sid: string): void {
     secure: true,
     maxAge: 30 * 24 * 60 * 60 * 1000,
   });
+}
+
+function langParam(req: Request, db: StoredDatabase): LanguageCode {
+  const q = String(req.query.lang || '') as LanguageCode;
+  return VALID_LANGS.includes(q) ? q : db.settings.defaultLanguage;
+}
+
+function capabilities(db: StoredDatabase) {
+  return {
+    tmdb: isTmdbReady(db),
+    sonarr: isEndpointReady(db.integrations.sonarr),
+    radarr: isEndpointReady(db.integrations.radarr),
+    sonarr4k: isEndpointReady(db.integrations.sonarr4k),
+    radarr4k: isEndpointReady(db.integrations.radarr4k),
+  };
+}
+
+function onServer(index: LibraryIndex, type: MediaType, tmdbId: number, tvdbId?: number) {
+  if (type === 'movie') {
+    return { hd: index.movies.hd.has(tmdbId), '4k': index.movies['4k'].has(tmdbId) };
+  }
+  const has = (q: 'hd' | '4k') =>
+    index.seriesTmdb[q].has(tmdbId) || (tvdbId !== undefined && index.seriesTvdb[q].has(tvdbId));
+  return { hd: has('hd'), '4k': has('4k') };
+}
+
+function activeRequestFor(db: StoredDatabase, type: MediaType, tmdbId: number): MediaRequest | undefined {
+  return db.requests.find(
+    (r) => r.mediaType === type && r.tmdbId === tmdbId && r.status !== 'declined' && r.status !== 'failed'
+  );
 }
 
 async function startServer() {
@@ -83,17 +137,10 @@ async function startServer() {
 
   app.get('/api/bootstrap', (req, res) => {
     const db = loadStore();
-    let currentUser = getSessionUser(req, db);
-    // Only auto-select a demo profile in local non-production preview before an owner claims the instance
-    const explicitLogout = req.header('x-logged-out') === '1';
-    if (!IS_PROD && !db.ownerPlexId && !currentUser && !explicitLogout && req.query.auto !== '0') {
-      currentUser = db.users.find((u) => u.role === 'admin') || db.users[0] || null;
-    }
-
+    const currentUser = req.query.auto === '0' ? getSessionUser(req, db) : getEffectiveUser(req, db);
     const isAdmin = currentUser?.role === 'admin';
-    const hidePrivateCatalog = !currentUser && (IS_PROD || Boolean(db.ownerPlexId));
     const userNotifications = currentUser
-      ? db.notifications.filter((n) => n.userId === currentUser!.id || isAdmin)
+      ? db.notifications.filter((n) => n.userId === currentUser.id || isAdmin)
       : [];
 
     res.json({
@@ -101,12 +148,9 @@ async function startServer() {
       ownerClaimed: Boolean(db.ownerPlexId),
       discoveredPlexServers: isAdmin ? toPublicDiscoveredServers(db) : [],
       branding: db.branding,
-      media: hidePrivateCatalog ? [] : db.media,
-      requests: isAdmin
-        ? db.requests
-        : currentUser
-        ? db.requests.filter((r) => r.userId === currentUser!.id)
-        : [],
+      settings: db.settings,
+      capabilities: capabilities(db),
+      requests: isAdmin ? db.requests : currentUser ? db.requests.filter((r) => r.userId === currentUser.id) : [],
       notifications: userNotifications,
       users: isAdmin ? db.users : [],
       integrations: isAdmin ? toPublicIntegrations(db) : null,
@@ -190,8 +234,7 @@ async function startServer() {
         db.discoveredPlexServers = result.discoveredServers || [];
         // Auto-populate the admin's first owned Plex server if none is configured yet
         if (!db.integrations.plex.secretEncrypted && db.discoveredPlexServers.length > 0) {
-          const preferred =
-            db.discoveredPlexServers.find((s) => s.owned) || db.discoveredPlexServers[0];
+          const preferred = db.discoveredPlexServers.find((s) => s.owned) || db.discoveredPlexServers[0];
           const preferredConn =
             preferred.connections.find((c) => !c.relay && c.uri.startsWith('https://')) ||
             preferred.connections.find((c) => !c.relay) ||
@@ -217,11 +260,10 @@ async function startServer() {
       }
 
       let user = db.users.find(
-        (u) => u.plexId === result.user!.plexId || u.username.toLowerCase() === result.user!.username.toLowerCase()
+        (u) =>
+          u.plexId === result.user!.plexId || u.username.toLowerCase() === result.user!.username.toLowerCase()
       );
       if (!user) {
-        const defaultMovieQuota = Number(db.integrations.overseerr.extra?.defaultMovieQuota || 5);
-        const defaultTvQuota = Number(db.integrations.overseerr.extra?.defaultTvQuota || 3);
         user = {
           id: `usr-${Date.now()}`,
           plexId: result.user.plexId,
@@ -230,10 +272,10 @@ async function startServer() {
           avatarInitials: result.user.username.slice(0, 2).toUpperCase(),
           role: isFirstOwnerClaim || isOwner || db.users.length === 0 ? 'admin' : 'user',
           hasPlexServerAccess: true,
-          language: 'no',
-          movieQuotaLimit: defaultMovieQuota,
+          language: null,
+          movieQuotaLimit: db.settings.defaultMovieQuota,
           movieQuotaUsed: 0,
-          tvQuotaLimit: defaultTvQuota,
+          tvQuotaLimit: db.settings.defaultTvQuota,
           tvQuotaUsed: 0,
           lastLoginAt: new Date().toISOString(),
         };
@@ -305,11 +347,12 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  /** A user's personal language; null = follow the system language. */
   app.patch('/api/user/language', (req, res) => {
     const db = loadStore();
     const user = getSessionUser(req, db);
-    const { language } = req.body as { language?: LanguageCode };
-    if (!language || !VALID_LANGS.includes(language)) {
+    const { language } = req.body as { language?: LanguageCode | null };
+    if (language !== null && (!language || !VALID_LANGS.includes(language))) {
       res.status(400).json({ error: 'Ugyldig språkkode' });
       return;
     }
@@ -320,173 +363,211 @@ async function startServer() {
     res.json({ language });
   });
 
-  // --- Media & Overseerr Request Routes ---
-  app.get('/api/media', (req, res) => {
+  // --- Guide (front page) ---
+  app.get('/api/guide', async (req, res) => {
     const db = loadStore();
-    const q = String(req.query.q || '').trim().toLowerCase();
-    const type = String(req.query.type || 'all');
-    const premiere = String(req.query.premiere || 'all');
-    const availability = String(req.query.availability || 'all');
-
-    const items = db.media.filter((item) => {
-      if (type !== 'all' && item.type !== type) return false;
-      if (premiere !== 'all' && item.premiereType !== premiere) return false;
-      if (availability !== 'all' && item.availability !== availability) return false;
-      if (q) {
-        const hay = `${item.title} ${item.originalTitle || ''} ${item.genres.join(' ')} ${item.year}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-    res.json(items);
-  });
-
-  app.post('/api/media/discover', (req, res) => {
-    const db = loadStore();
-    const user = getSessionUser(req, db);
-    if (!user) {
-      res.status(401).json({ error: 'Krever innlogging' });
+    if (!getEffectiveUser(req, db)) {
+      res.status(401).json({ error: 'Krever innlogging med Plex' });
       return;
     }
-    const { title, type, year, overview, premiereType } = req.body as {
-      title?: string;
-      type?: 'movie' | 'series';
-      year?: number;
-      overview?: string;
-      premiereType?: PremiereType;
-    };
-    if (!title || !title.trim()) {
-      res.status(400).json({ error: 'Tittel må fylles ut' });
-      return;
+    try {
+      res.json(await buildGuide(db, langParam(req, db), !IS_PROD));
+    } catch (err) {
+      res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke bygge guiden' });
     }
-    const cleanType = type === 'series' ? 'series' : 'movie';
-    const validPremiere: PremiereType =
-      cleanType === 'series' && (premiereType === 'series_premiere' || premiereType === 'season_premiere')
-        ? premiereType
-        : null;
-    const newItem: MediaItem = {
-      id: `med-${Date.now()}`,
-      tmdbId: Math.floor(100000 + Math.random() * 899999),
-      type: cleanType,
-      ...(validPremiere ? { premiereType: validPremiere, premiereDate: new Date().toISOString() } : {}),
-      title: title.trim(),
-      year: Number(year) || new Date().getFullYear(),
-      genres: cleanType === 'series' ? ['Drama', 'Thriller'] : ['Drama', 'Sci-Fi'],
-      runtimeMinutes: cleanType === 'series' ? 50 : 124,
-      rating: 8.0,
-      overview: overview?.trim() || 'Lagt til via Overseerr-søk og klar for forespørsel.',
-      posterKey: cleanType === 'series' ? 'poster_arctic_signal' : 'poster_solaris_orbit',
-      availability: 'unavailable',
-      availableAt: null,
-      addedBySource: 'overseerr',
-      ...(cleanType === 'series'
-        ? { seasons: [{ seasonNumber: 1, episodeCount: 8, availableEpisodes: 0, monitored: true }] }
-        : {}),
-    };
-    db.media.unshift(newItem);
-    appendLog(db, 'info', 'overseerr', `Added discoverable title "${newItem.title}" (${newItem.type}).`);
-    saveStore(db);
-    res.status(201).json(newItem);
   });
 
-  app.post('/api/requests', async (req, res) => {
+  // --- Discover ("Legg til ønske") ---
+  app.get('/api/discover', async (req, res) => {
     const db = loadStore();
-    const user = getSessionUser(req, db) || (!IS_PROD && !db.ownerPlexId ? db.users[0] : null);
+    if (!getEffectiveUser(req, db)) {
+      res.status(401).json({ error: 'Krever innlogging med Plex' });
+      return;
+    }
+    const suggestedTheme = seasonalThemeFor(new Date());
+    const rawTheme = String(req.query.theme ?? 'auto');
+    const theme: SeasonalTheme | null =
+      rawTheme === 'auto' ? suggestedTheme : THEMES.includes(rawTheme as SeasonalTheme) ? (rawTheme as SeasonalTheme) : null;
+    const type: MediaType = req.query.type === 'series' ? 'series' : 'movie';
+    const page = Math.max(1, Math.min(500, Number(req.query.page) || 1));
+    const query = String(req.query.q || '').trim();
+
+    if (!isTmdbReady(db)) {
+      const empty: DiscoverResponse = { items: [], page: 1, totalPages: 0, theme, suggestedTheme, configured: false };
+      res.json(empty);
+      return;
+    }
+
+    try {
+      const lang = langParam(req, db);
+      const [result, index] = await Promise.all([
+        query ? searchTitles(db, query, page, lang) : discoverTitles(db, { type, theme, page, lang }),
+        getLibraryIndex(db),
+      ]);
+      // Hide everything that is already on the server (in Sonarr/Radarr, regular or 4K).
+      const items = result.items
+        .filter((item) => {
+          const has = onServer(index, item.type, item.tmdbId);
+          return !has.hd && !has['4k'];
+        })
+        .map((item) => ({ ...item, requested: Boolean(activeRequestFor(db, item.type, item.tmdbId)) }));
+      const response: DiscoverResponse = {
+        items,
+        page: result.page,
+        totalPages: result.totalPages,
+        theme: query ? null : theme,
+        suggestedTheme,
+        configured: true,
+      };
+      res.json(response);
+    } catch (err) {
+      res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke hente titler fra TMDB' });
+    }
+  });
+
+  app.get('/api/titles/:type/:tmdbId', async (req, res) => {
+    const db = loadStore();
+    const user = getEffectiveUser(req, db);
     if (!user) {
       res.status(401).json({ error: 'Krever innlogging med Plex' });
       return;
     }
+    const type: MediaType = req.params.type === 'series' ? 'series' : 'movie';
+    const tmdbId = Number(req.params.tmdbId);
+    if (!Number.isFinite(tmdbId) || !isTmdbReady(db)) {
+      res.status(404).json({ error: 'Fant ikke tittelen' });
+      return;
+    }
+    try {
+      const [details, index] = await Promise.all([getDetails(db, type, tmdbId, langParam(req, db)), getLibraryIndex(db)]);
+      const { numberOfSeasons: _n, ...rest } = details;
+      const existing = activeRequestFor(db, type, tmdbId);
+      const body: TitleDetails = {
+        ...rest,
+        onServer: onServer(index, type, tmdbId, details.tvdbId),
+        existingRequest: existing && (user.role === 'admin' || existing.userId === user.id) ? existing : existing ? { ...existing, username: '' } : undefined,
+      };
+      res.json(body);
+    } catch (err) {
+      res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke hente detaljer' });
+    }
+  });
 
-    const { mediaId, seasons, notes } = req.body as {
-      mediaId?: string;
+  // --- Requests ---
+  app.post('/api/requests', async (req, res) => {
+    const db = loadStore();
+    const user = getEffectiveUser(req, db);
+    if (!user) {
+      res.status(401).json({ error: 'Krever innlogging med Plex' });
+      return;
+    }
+    const { tmdbId, type, seasons, is4k } = req.body as {
+      tmdbId?: number;
+      type?: MediaType;
       seasons?: number[];
-      notes?: string;
+      is4k?: boolean;
     };
-
-    const media = db.media.find((m) => m.id === mediaId);
-    if (!media) {
-      res.status(404).json({ error: 'Medieelement ikke funnet' });
+    const mediaType: MediaType = type === 'series' ? 'series' : 'movie';
+    const wants4k = Boolean(is4k);
+    if (!tmdbId || !Number.isFinite(Number(tmdbId))) {
+      res.status(400).json({ error: 'Mangler TMDB-id' });
+      return;
+    }
+    if (!isTmdbReady(db)) {
+      res.status(503).json({ error: 'TMDB er ikke satt opp i Adminpanelet' });
+      return;
+    }
+    const target = serviceFor(mediaType === 'movie' ? 'radarr' : 'sonarr', wants4k);
+    if (!isEndpointReady(db.integrations[target])) {
+      res.status(400).json({
+        error: wants4k ? 'Ingen 4K-server er satt opp for denne typen' : 'Ingen server er satt opp for denne typen',
+      });
       return;
     }
 
-    if (media.availability === 'available') {
-      res.status(409).json({ error: 'Tittelen er allerede tilgjengelig i biblioteket' });
-      return;
-    }
-
-    // Check Overseerr-based quota
-    if (media.type === 'movie' && user.movieQuotaUsed >= user.movieQuotaLimit) {
+    if (mediaType === 'movie' && user.movieQuotaUsed >= user.movieQuotaLimit) {
       res.status(429).json({ error: 'Filmkvote oppbrukt for denne perioden' });
       return;
     }
-    if (media.type === 'series' && user.tvQuotaUsed >= user.tvQuotaLimit) {
+    if (mediaType === 'series' && user.tvQuotaUsed >= user.tvQuotaLimit) {
       res.status(429).json({ error: 'Seriekvote oppbrukt for denne perioden' });
       return;
     }
-
-    // Check duplicate active request
     const duplicate = db.requests.find(
-      (r) => r.mediaId === media.id && r.userId === user.id && r.status !== 'declined'
+      (r) =>
+        r.mediaType === mediaType &&
+        r.tmdbId === Number(tmdbId) &&
+        r.is4k === wants4k &&
+        r.status !== 'declined' &&
+        r.status !== 'failed'
     );
     if (duplicate) {
-      res.status(409).json({ error: 'Du har allerede en aktiv forespørsel for denne tittelen' });
+      res.status(409).json({ error: 'Det finnes allerede et ønske for denne tittelen' });
       return;
     }
 
-    const overseerrForward = await forwardRequestToOverseerr(db, media, seasons);
+    let details;
+    try {
+      details = await getDetails(db, mediaType, Number(tmdbId), db.settings.defaultLanguage);
+    } catch (err) {
+      res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke hente tittel fra TMDB' });
+      return;
+    }
+    if (mediaType === 'series' && !details.tvdbId) {
+      res.status(422).json({ error: 'Serien mangler TVDB-id i TMDB og kan ikke legges til i Sonarr' });
+      return;
+    }
+    const index = await getLibraryIndex(db);
+    if (onServer(index, mediaType, details.tmdbId, details.tvdbId)[wants4k ? '4k' : 'hd'] && mediaType === 'movie') {
+      res.status(409).json({ error: 'Tittelen finnes allerede på serveren' });
+      return;
+    }
+
     const nowIso = new Date().toISOString();
-    const requestRecord: MediaRequest = {
+    const validSeasons = (seasons || []).filter((n) => Number.isInteger(n) && n > 0);
+    const record: MediaRequest = {
       id: `req-${Date.now()}`,
-      overseerrRequestId: overseerrForward.externalId || Math.floor(500 + Math.random() * 499),
-      mediaId: media.id,
-      mediaTitle: media.title,
-      mediaType: media.type,
-      year: media.year,
-      posterKey: media.posterKey,
-      posterUrl: media.posterUrl,
+      tmdbId: details.tmdbId,
+      tvdbId: details.tvdbId,
+      mediaType,
+      mediaTitle: details.title,
+      year: details.year || new Date().getFullYear(),
+      posterUrl: details.posterUrl,
       userId: user.id,
       username: user.username,
       status: 'pending',
-      requestedSeasons: media.type === 'series' ? seasons || [1] : undefined,
-      notes: notes?.trim(),
+      is4k: wants4k,
+      requestedSeasons:
+        mediaType === 'series'
+          ? validSeasons.length
+            ? validSeasons
+            : (details.seasons || []).map((s) => s.seasonNumber)
+          : undefined,
       createdAt: nowIso,
       updatedAt: nowIso,
       approvedAt: null,
       availableAt: null,
     };
 
-    if (media.type === 'movie') {
-      user.movieQuotaUsed += 1;
-    } else {
-      user.tvQuotaUsed += 1;
-    }
+    if (mediaType === 'movie') user.movieQuotaUsed += 1;
+    else user.tvQuotaUsed += 1;
 
-    db.requests.unshift(requestRecord);
+    db.requests.unshift(record);
     db.notifications.unshift({
       id: `notif-${Date.now()}`,
       userId: user.id,
       type: 'request_submitted',
-      mediaId: media.id,
-      mediaTitle: media.title,
-      mediaType: media.type,
-      message: `Forespørsel for ${media.title} sendt til Overseerr (#${requestRecord.overseerrRequestId}).`,
+      mediaId: requestMediaId(record),
+      mediaTitle: record.mediaTitle,
+      mediaType,
+      message: `Ønsket om ${record.mediaTitle}${wants4k ? ' (4K)' : ''} er sendt og venter på godkjenning.`,
       channels: ['in_app'],
       read: false,
       createdAt: nowIso,
     });
-    appendLog(
-      db,
-      'info',
-      'overseerr',
-      `User ${user.username} requested "${media.title}" (#${requestRecord.overseerrRequestId}).`
-    );
+    appendLog(db, 'info', 'system', `${user.username} ønsket "${record.mediaTitle}"${wants4k ? ' (4K)' : ''}.`);
     saveStore(db);
-
-    res.status(201).json({
-      request: requestRecord,
-      user,
-      overseerrSynced: overseerrForward.synced,
-    });
+    res.status(201).json({ request: record, user });
   });
 
   app.post('/api/notifications/read', (req, res) => {
@@ -506,10 +587,7 @@ async function startServer() {
 
   // --- Admin Endpoints ---
   function requireAdmin(req: Request, res: Response, db: StoredDatabase): UserAccount | null {
-    const sessionUser = getSessionUser(req, db);
-    const user =
-      sessionUser ||
-      (!IS_PROD && !db.ownerPlexId ? db.users.find((u) => u.role === 'admin') || null : null);
+    const user = getEffectiveUser(req, db);
     if (!user || user.role !== 'admin') {
       res.status(403).json({ error: 'Kun administrator har tilgang' });
       return null;
@@ -521,18 +599,17 @@ async function startServer() {
     const db = loadStore();
     if (!requireAdmin(req, res, db)) return;
 
-    const body = req.body as {
-      plex?: {
-        enabled?: boolean;
-        url?: string;
-        apiKey?: string;
-        serverName?: string;
-        machineIdentifier?: string;
-        clientId?: string;
-      };
-      overseerr?: { enabled?: boolean; url?: string; apiKey?: string; defaultMovieQuota?: number; defaultTvQuota?: number };
-      sonarr?: { enabled?: boolean; url?: string; apiKey?: string; rootFolder?: string; qualityProfile?: string };
-      radarr?: { enabled?: boolean; url?: string; apiKey?: string; rootFolder?: string; qualityProfile?: string };
+    type ServicePatch = {
+      enabled?: boolean;
+      url?: string;
+      apiKey?: string;
+      serverName?: string;
+      machineIdentifier?: string;
+      clientId?: string;
+      qualityProfileId?: number | null;
+      rootFolder?: string;
+    };
+    const body = req.body as Partial<Record<ServiceKey, ServicePatch>> & {
       notifications?: {
         ntfyUrl?: string;
         ntfyTopic?: string;
@@ -544,7 +621,7 @@ async function startServer() {
       };
     };
 
-    for (const svc of ['plex', 'overseerr', 'sonarr', 'radarr'] as const) {
+    for (const svc of SERVICES) {
       const incoming = body[svc];
       if (!incoming) continue;
       const target = db.integrations[svc];
@@ -554,32 +631,21 @@ async function startServer() {
         target.secretEncrypted = encryptSecret(incoming.apiKey.trim());
       }
       if (svc === 'plex') {
-        const p = body.plex!;
-        if (typeof p.serverName === 'string') {
-          const cleanName = p.serverName.trim() || 'Plex';
+        if (typeof incoming.serverName === 'string') {
+          const cleanName = incoming.serverName.trim() || 'Plex';
           target.extra.serverName = cleanName;
           db.branding.serverName = cleanName;
           db.branding.updatedAt = new Date().toISOString();
         }
-        if (typeof p.machineIdentifier === 'string') target.extra.machineIdentifier = p.machineIdentifier;
-        if (typeof p.clientId === 'string' && p.clientId.trim() !== '') {
-          target.extra.clientId = p.clientId.trim();
+        if (typeof incoming.machineIdentifier === 'string') target.extra.machineIdentifier = incoming.machineIdentifier;
+        if (typeof incoming.clientId === 'string' && incoming.clientId.trim() !== '') {
+          target.extra.clientId = incoming.clientId.trim();
         }
       }
-      if (svc === 'overseerr') {
-        const o = body.overseerr!;
-        if (typeof o.defaultMovieQuota === 'number') target.extra.defaultMovieQuota = o.defaultMovieQuota;
-        if (typeof o.defaultTvQuota === 'number') target.extra.defaultTvQuota = o.defaultTvQuota;
-      }
-      if (svc === 'sonarr') {
-        const s = body.sonarr!;
-        if (typeof s.rootFolder === 'string') target.extra.rootFolder = s.rootFolder;
-        if (typeof s.qualityProfile === 'string') target.extra.qualityProfile = s.qualityProfile;
-      }
-      if (svc === 'radarr') {
-        const r = body.radarr!;
-        if (typeof r.rootFolder === 'string') target.extra.rootFolder = r.rootFolder;
-        if (typeof r.qualityProfile === 'string') target.extra.qualityProfile = r.qualityProfile;
+      if ((ARR_SERVICES as string[]).includes(svc)) {
+        if (incoming.qualityProfileId === null) delete target.extra.qualityProfileId;
+        else if (typeof incoming.qualityProfileId === 'number') target.extra.qualityProfileId = incoming.qualityProfileId;
+        if (typeof incoming.rootFolder === 'string') target.extra.rootFolder = incoming.rootFolder.trim();
       }
     }
 
@@ -598,9 +664,55 @@ async function startServer() {
       }
     }
 
+    clearCache();
     appendLog(db, 'info', 'system', 'Admin updated integration configuration and encrypted secrets.');
     saveStore(db);
     res.json(toPublicIntegrations(db));
+  });
+
+  app.patch('/api/admin/settings', (req, res) => {
+    const db = loadStore();
+    if (!requireAdmin(req, res, db)) return;
+    const body = req.body as Partial<typeof db.settings>;
+    if (body.defaultLanguage !== undefined) {
+      if (!VALID_LANGS.includes(body.defaultLanguage)) {
+        res.status(400).json({ error: 'Ugyldig språk' });
+        return;
+      }
+      db.settings.defaultLanguage = body.defaultLanguage;
+    }
+    if (body.guideDaysAhead !== undefined) {
+      const days = Math.round(Number(body.guideDaysAhead));
+      if (!Number.isFinite(days) || days < 1 || days > 90) {
+        res.status(400).json({ error: 'Antall dager må være mellom 1 og 90' });
+        return;
+      }
+      db.settings.guideDaysAhead = days;
+    }
+    if (body.defaultMovieQuota !== undefined) db.settings.defaultMovieQuota = Math.max(0, Math.round(Number(body.defaultMovieQuota) || 0));
+    if (body.defaultTvQuota !== undefined) db.settings.defaultTvQuota = Math.max(0, Math.round(Number(body.defaultTvQuota) || 0));
+    appendLog(db, 'info', 'system', `Systeminnstillinger oppdatert (språk ${db.settings.defaultLanguage}, guide ${db.settings.guideDaysAhead} dager).`);
+    saveStore(db);
+    res.json(db.settings);
+  });
+
+  app.get('/api/admin/arr/:service/options', async (req, res) => {
+    const db = loadStore();
+    if (!requireAdmin(req, res, db)) return;
+    const service = req.params.service as ArrServiceKey;
+    if (!ARR_SERVICES.includes(service)) {
+      res.status(400).json({ error: 'Ugyldig tjeneste' });
+      return;
+    }
+    if (!db.integrations[service].url || !decryptSecret(db.integrations[service].secretEncrypted)) {
+      res.status(400).json({ error: 'URL og API-nøkkel må lagres først' });
+      return;
+    }
+    try {
+      res.json(await getArrOptions(db, service));
+    } catch (err) {
+      res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke hente profiler' });
+    }
   });
 
   app.post('/api/admin/plex/select-server', (req, res) => {
@@ -611,9 +723,7 @@ async function startServer() {
       machineIdentifier?: string;
       connectionUri?: string;
     };
-    const server = (db.discoveredPlexServers || []).find(
-      (s) => s.machineIdentifier === machineIdentifier
-    );
+    const server = (db.discoveredPlexServers || []).find((s) => s.machineIdentifier === machineIdentifier);
     if (!server) {
       res.status(404).json({ error: 'Fant ikke valgt Plex-server i oppdaget liste.' });
       return;
@@ -649,6 +759,7 @@ async function startServer() {
     const db = loadStore();
     if (db.ownerPlexId && !requireAdmin(req, res, db)) return;
     resetStoreToFreshSetup();
+    clearCache();
     res.clearCookie('medianexus_sid');
     res.json({ ok: true });
   });
@@ -656,7 +767,7 @@ async function startServer() {
   app.post('/api/admin/integrations/:service/test', async (req, res) => {
     const db = loadStore();
     if (!requireAdmin(req, res, db)) return;
-    const service = req.params.service as 'plex' | 'overseerr' | 'sonarr' | 'radarr' | 'ntfy';
+    const service = req.params.service as ServiceKey | 'ntfy';
 
     if (service === 'ntfy') {
       const ok = await dispatchNtfyNotification(
@@ -670,7 +781,7 @@ async function startServer() {
       return;
     }
 
-    if (!['plex', 'overseerr', 'sonarr', 'radarr'].includes(service)) {
+    if (!SERVICES.includes(service)) {
       res.status(400).json({ error: 'Ugyldig tjeneste' });
       return;
     }
@@ -680,7 +791,8 @@ async function startServer() {
     ep.lastTestedAt = new Date().toISOString();
     ep.lastStatus = result.ok ? 'ok' : 'error';
     ep.lastMessage = result.message;
-    appendLog(db, result.ok ? 'info' : 'warn', service, `Connection test: ${result.message}`);
+    const logSource = service === 'plex' || service === 'tmdb' ? service : service.startsWith('sonarr') ? 'sonarr' : 'radarr';
+    appendLog(db, result.ok ? 'info' : 'warn', logSource, `Tilkoblingstest ${service}: ${result.message}`);
     saveStore(db);
     res.json({ ...result, integrations: toPublicIntegrations(db) });
   });
@@ -692,7 +804,6 @@ async function startServer() {
     saveStore(db);
     res.json({
       ...summary,
-      media: db.media,
       integrations: toPublicIntegrations(db),
       logs: db.logs.slice(0, 40),
     });
@@ -724,53 +835,66 @@ async function startServer() {
     res.json(db.branding);
   });
 
-  app.post('/api/admin/requests/:id/status', (req, res) => {
+  app.post('/api/admin/requests/:id/status', async (req, res) => {
     const db = loadStore();
     if (!requireAdmin(req, res, db)) return;
     const { status } = req.body as { status?: RequestStatus };
     const reqRecord = db.requests.find((r) => r.id === req.params.id);
     if (!reqRecord) {
-      res.status(404).json({ error: 'Forespørsel ikke funnet' });
+      res.status(404).json({ error: 'Ønsket ble ikke funnet' });
       return;
     }
-    if (!status || !['pending', 'approved', 'downloading', 'available', 'declined'].includes(status)) {
+    if (!status || !['approved', 'available', 'declined'].includes(status)) {
       res.status(400).json({ error: 'Ugyldig status' });
       return;
     }
 
     const nowIso = new Date().toISOString();
-    reqRecord.status = status;
-    reqRecord.updatedAt = nowIso;
     const targetUser = db.users.find((u) => u.id === reqRecord.userId);
+    const service = serviceFor(reqRecord.mediaType === 'movie' ? 'radarr' : 'sonarr', reqRecord.is4k);
 
     if (status === 'approved') {
-      reqRecord.approvedAt = nowIso;
-      createNotificationForRequestEvent(db, reqRecord, targetUser, 'request_approved');
+      if (!isEndpointReady(db.integrations[service])) {
+        res.status(400).json({ error: `${service} er ikke satt opp` });
+        return;
+      }
+      try {
+        reqRecord.arrId =
+          reqRecord.mediaType === 'movie'
+            ? await addMovie(db, service, reqRecord.tmdbId)
+            : await addSeries(db, service, reqRecord.tvdbId!, reqRecord.requestedSeasons || []);
+        reqRecord.status = 'approved';
+        reqRecord.approvedAt = nowIso;
+        reqRecord.statusMessage = undefined;
+        createNotificationForRequestEvent(db, reqRecord, targetUser, 'request_approved');
+        appendLog(db, 'info', reqRecord.mediaType === 'movie' ? 'radarr' : 'sonarr', `"${reqRecord.mediaTitle}" lagt til i ${service} og søk startet.`);
+        clearCache('arr:');
+        clearCache('guide:');
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'ukjent feil';
+        reqRecord.status = 'failed';
+        reqRecord.statusMessage = message;
+        reqRecord.updatedAt = nowIso;
+        appendLog(db, 'error', reqRecord.mediaType === 'movie' ? 'radarr' : 'sonarr', `Kunne ikke legge til "${reqRecord.mediaTitle}" i ${service}: ${message}`);
+        saveStore(db);
+        res.status(502).json({ error: `Kunne ikke legge til i ${service}: ${message}`, request: reqRecord });
+        return;
+      }
     } else if (status === 'available') {
-      reqRecord.availableAt = nowIso;
-      if (!reqRecord.approvedAt) reqRecord.approvedAt = nowIso;
-      const mediaItem = db.media.find((m) => m.id === reqRecord.mediaId);
-      if (mediaItem) {
-        mediaItem.availability = 'available';
-        mediaItem.availableAt = nowIso;
-        if (mediaItem.seasons) {
-          mediaItem.seasons = mediaItem.seasons.map((s) => ({
-            ...s,
-            availableEpisodes: s.episodeCount,
-            monitored: true,
-          }));
+      markRequestAvailable(db, reqRecord);
+    } else if (status === 'declined') {
+      if (reqRecord.status === 'pending' || reqRecord.status === 'failed') {
+        // Give the quota back for requests that never reached Sonarr/Radarr.
+        if (targetUser) {
+          if (reqRecord.mediaType === 'movie') targetUser.movieQuotaUsed = Math.max(0, targetUser.movieQuotaUsed - 1);
+          else targetUser.tvQuotaUsed = Math.max(0, targetUser.tvQuotaUsed - 1);
         }
       }
-      createNotificationForRequestEvent(db, reqRecord, targetUser, 'media_available');
+      reqRecord.status = 'declined';
     }
-
-    appendLog(db, 'info', 'overseerr', `Request #${reqRecord.overseerrRequestId} (${reqRecord.mediaTitle}) -> ${status}`);
+    reqRecord.updatedAt = nowIso;
     saveStore(db);
-    res.json({
-      request: reqRecord,
-      media: db.media,
-      notifications: db.notifications,
-    });
+    res.json({ request: reqRecord, notifications: db.notifications });
   });
 
   app.patch('/api/admin/users/:id', (req, res) => {
@@ -790,11 +914,11 @@ async function startServer() {
     res.json(target);
   });
 
-  // --- Webhook Receivers for Overseerr, Sonarr, Radarr, Plex ---
+  // --- Webhook receivers (Sonarr, Radarr, Plex) ---
   app.post('/api/webhooks/:source', (req, res) => {
     const db = loadStore();
-    const source = req.params.source as 'overseerr' | 'sonarr' | 'radarr' | 'plex';
-    if (!['overseerr', 'sonarr', 'radarr', 'plex'].includes(source)) {
+    const source = req.params.source as 'sonarr' | 'radarr' | 'plex';
+    if (!['sonarr', 'radarr', 'plex'].includes(source)) {
       res.status(400).json({ error: 'Ukjent webhook-kilde' });
       return;
     }
@@ -806,58 +930,48 @@ async function startServer() {
       return;
     }
 
-    const payload = req.body as {
-      notification_type?: string;
+    const payload = (req.body || {}) as {
       eventType?: string;
-      subject?: string;
-      media?: { tmdbId?: number; title?: string; media_type?: string };
       movie?: { tmdbId?: number; title?: string };
-      series?: { tvdbId?: number; title?: string };
+      series?: { tvdbId?: number; tmdbId?: number; title?: string };
     };
+    const event = String(payload.eventType || 'unknown');
 
-    const rawEvent = (payload.notification_type || payload.eventType || 'MEDIA_AVAILABLE').toUpperCase();
-    const tmdbId = payload.media?.tmdbId || payload.movie?.tmdbId;
-    const titleHint = payload.subject || payload.media?.title || payload.movie?.title || payload.series?.title || '';
+    // New downloads change what the guide and "already on server" checks should show.
+    clearCache('arr:');
+    clearCache('guide:');
 
-    const matchedMedia = db.media.find(
-      (m) => (tmdbId && m.tmdbId === Number(tmdbId)) || (titleHint && m.title.toLowerCase() === titleHint.toLowerCase())
-    );
+    const matches = db.requests.filter((r) => {
+      if (r.status === 'declined' || r.status === 'available') return false;
+      if (source === 'radarr') return r.mediaType === 'movie' && payload.movie?.tmdbId === r.tmdbId;
+      if (source === 'sonarr') {
+        return (
+          r.mediaType === 'series' &&
+          ((payload.series?.tvdbId && payload.series.tvdbId === r.tvdbId) ||
+            (payload.series?.tmdbId && payload.series.tmdbId === r.tmdbId))
+        );
+      }
+      return false;
+    });
 
     const nowIso = new Date().toISOString();
-    if (matchedMedia) {
-      const matchedRequests = db.requests.filter((r) => r.mediaId === matchedMedia.id);
-      if (rawEvent.includes('APPROVED')) {
-        for (const r of matchedRequests) {
-          r.status = 'approved';
-          r.approvedAt = nowIso;
-          r.updatedAt = nowIso;
-          createNotificationForRequestEvent(
-            db,
-            r,
-            db.users.find((u) => u.id === r.userId),
-            'request_approved'
-          );
-        }
-      } else if (rawEvent.includes('AVAILABLE') || rawEvent.includes('DOWNLOAD') || rawEvent.includes('IMPORT')) {
-        matchedMedia.availability = 'available';
-        matchedMedia.availableAt = nowIso;
-        for (const r of matchedRequests) {
-          r.status = 'available';
-          r.availableAt = nowIso;
-          r.updatedAt = nowIso;
-          createNotificationForRequestEvent(
-            db,
-            r,
-            db.users.find((u) => u.id === r.userId),
-            'media_available'
-          );
-        }
+    for (const r of matches) {
+      if (event === 'Grab' && r.status === 'approved') {
+        r.status = 'downloading';
+        r.updatedAt = nowIso;
+      } else if (event === 'Download' && r.mediaType === 'movie') {
+        markRequestAvailable(db, r);
       }
     }
-
-    appendLog(db, 'info', source, `Processed ${source} webhook (${rawEvent}) for "${titleHint || tmdbId || 'library'}".`);
+    const title = payload.movie?.title || payload.series?.title || '';
+    appendLog(db, 'info', source === 'plex' ? 'plex' : source, `Webhook ${source} (${event})${title ? ` for "${title}"` : ''}.`);
     saveStore(db);
-    res.json({ received: true, source, event: rawEvent, matchedMediaId: matchedMedia?.id || null });
+
+    // Series are complete only when all requested seasons are in, so check Sonarr after imports.
+    if (source === 'sonarr' && event === 'Download' && matches.length) {
+      void refreshRequestStatuses(db).then((n) => n && saveStore(db));
+    }
+    res.json({ received: true, source, event, matchedRequests: matches.map((r) => r.id) });
   });
 
   // --- Vite dev middleware or static production build ---
@@ -877,6 +991,14 @@ async function startServer() {
       });
     }
   }
+
+  // Keep request statuses in step with Sonarr/Radarr even without webhooks.
+  setInterval(() => {
+    const db = loadStore();
+    void refreshRequestStatuses(db)
+      .then((n) => n && saveStore(db))
+      .catch(() => undefined);
+  }, 10 * 60 * 1000).unref();
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`MediaNexus server listening on http://0.0.0.0:${PORT}`);

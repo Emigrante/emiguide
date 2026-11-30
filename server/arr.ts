@@ -1,0 +1,307 @@
+import type { ArrOptions, ArrServiceKey } from '../src/types.ts';
+import { decryptSecret } from './crypto.ts';
+import { HttpError, cached, cleanBaseUrl, fetchWithTimeout } from './http.ts';
+import { ARR_SERVICES, isEndpointReady, type StoredDatabase, type StoredIntegrationEndpoint } from './store.ts';
+
+const MINUTE = 60 * 1000;
+
+export type ArrKind = 'sonarr' | 'radarr';
+
+export function arrKind(service: ArrServiceKey): ArrKind {
+  return service.startsWith('sonarr') ? 'sonarr' : 'radarr';
+}
+
+export function is4kService(service: ArrServiceKey): boolean {
+  return service.endsWith('4k');
+}
+
+export function readyArrServices(db: StoredDatabase, kind?: ArrKind): ArrServiceKey[] {
+  return ARR_SERVICES.filter((s) => (!kind || arrKind(s) === kind) && isEndpointReady(db.integrations[s]));
+}
+
+export function serviceFor(kind: ArrKind, is4k: boolean): ArrServiceKey {
+  return `${kind}${is4k ? '4k' : ''}` as ArrServiceKey;
+}
+
+async function arrFetch<T>(ep: StoredIntegrationEndpoint, path: string, init: RequestInit = {}, timeoutMs = 15000): Promise<T> {
+  const res = await fetchWithTimeout(
+    `${cleanBaseUrl(ep.url)}${path}`,
+    {
+      ...init,
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-Api-Key': decryptSecret(ep.secretEncrypted),
+        ...(init.headers || {}),
+      },
+    },
+    timeoutMs
+  );
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const body = (await res.json()) as Array<{ errorMessage?: string }> | { message?: string };
+      detail = Array.isArray(body) ? body.map((e) => e.errorMessage).filter(Boolean).join('; ') : body.message || '';
+    } catch {
+      // no JSON body
+    }
+    throw new HttpError(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`, res.status);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export async function testArr(db: StoredDatabase, service: ArrServiceKey): Promise<{ ok: boolean; message: string }> {
+  try {
+    const status = await arrFetch<{ appName?: string; version?: string }>(db.integrations[service], '/api/v3/system/status');
+    const expected = arrKind(service);
+    if (status.appName && status.appName.toLowerCase() !== expected) {
+      return { ok: false, message: `Dette er ${status.appName}, ikke ${expected === 'sonarr' ? 'Sonarr' : 'Radarr'}` };
+    }
+    return { ok: true, message: `Tilkoblet ${status.appName || expected} ${status.version || ''}`.trim() };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : 'Tilkoblingsfeil' };
+  }
+}
+
+export async function getArrOptions(db: StoredDatabase, service: ArrServiceKey): Promise<ArrOptions> {
+  const ep = db.integrations[service];
+  const [profiles, folders] = await Promise.all([
+    arrFetch<Array<{ id: number; name: string }>>(ep, '/api/v3/qualityprofile'),
+    arrFetch<Array<{ path: string; freeSpace?: number }>>(ep, '/api/v3/rootfolder'),
+  ]);
+  return {
+    qualityProfiles: profiles.map((p) => ({ id: p.id, name: p.name })),
+    rootFolders: folders.map((f) => ({ path: f.path, freeSpace: f.freeSpace })),
+  };
+}
+
+/** Quality profile and root folder chosen in the admin panel, or the server's first ones. */
+async function resolveAddTarget(db: StoredDatabase, service: ArrServiceKey) {
+  const ep = db.integrations[service];
+  const options = await getArrOptions(db, service);
+  const profileId = Number(ep.extra.qualityProfileId) || options.qualityProfiles[0]?.id;
+  const rootFolder = String(ep.extra.rootFolder || '') || options.rootFolders[0]?.path;
+  if (!profileId) throw new Error('Fant ingen kvalitetsprofil på serveren');
+  if (!rootFolder) throw new Error('Fant ingen rotmappe på serveren');
+  return { profileId, rootFolder };
+}
+
+// --- Calendar ---------------------------------------------------------------
+
+export interface SonarrCalendarEpisode {
+  id: number;
+  seriesId: number;
+  seasonNumber: number;
+  episodeNumber: number;
+  title?: string;
+  airDateUtc?: string;
+  hasFile?: boolean;
+  monitored?: boolean;
+  /** Sonarr v4: "series" | "season" | "midseason". Absent on Sonarr v3. */
+  finaleType?: string | null;
+  series?: {
+    title: string;
+    year?: number;
+    tvdbId?: number;
+    tmdbId?: number;
+    network?: string;
+    overview?: string;
+    images?: Array<{ coverType: string; remoteUrl?: string }>;
+  };
+}
+
+export interface RadarrCalendarMovie {
+  id: number;
+  title: string;
+  year?: number;
+  tmdbId: number;
+  overview?: string;
+  hasFile?: boolean;
+  monitored?: boolean;
+  digitalRelease?: string;
+  physicalRelease?: string;
+  studio?: string;
+  images?: Array<{ coverType: string; remoteUrl?: string }>;
+}
+
+export function getCalendar<T>(db: StoredDatabase, service: ArrServiceKey, start: Date, end: Date): Promise<T[]> {
+  const params = new URLSearchParams({
+    start: start.toISOString(),
+    end: end.toISOString(),
+    unmonitored: 'false',
+    ...(arrKind(service) === 'sonarr' ? { includeSeries: 'true' } : {}),
+  });
+  return cached(`arr:calendar:${service}:${params.toString()}`, 5 * MINUTE, () =>
+    arrFetch<T[]>(db.integrations[service], `/api/v3/calendar?${params.toString()}`)
+  );
+}
+
+// --- Library index ----------------------------------------------------------
+
+export interface LibraryIndex {
+  movies: { hd: Set<number>; '4k': Set<number> };
+  seriesTvdb: { hd: Set<number>; '4k': Set<number> };
+  seriesTmdb: { hd: Set<number>; '4k': Set<number> };
+}
+
+/** Everything that already exists in Sonarr/Radarr, used to hide titles that are already on the server. */
+export function getLibraryIndex(db: StoredDatabase): Promise<LibraryIndex> {
+  const services = readyArrServices(db);
+  return cached(`arr:library:${services.join(',')}`, 5 * MINUTE, async () => {
+    const index: LibraryIndex = {
+      movies: { hd: new Set(), '4k': new Set() },
+      seriesTvdb: { hd: new Set(), '4k': new Set() },
+      seriesTmdb: { hd: new Set(), '4k': new Set() },
+    };
+    await Promise.all(
+      services.map(async (service) => {
+        const quality = is4kService(service) ? '4k' : 'hd';
+        try {
+          if (arrKind(service) === 'radarr') {
+            const movies = await arrFetch<Array<{ tmdbId: number }>>(db.integrations[service], '/api/v3/movie', {}, 30000);
+            for (const m of movies) index.movies[quality].add(m.tmdbId);
+          } else {
+            const series = await arrFetch<Array<{ tvdbId?: number; tmdbId?: number }>>(
+              db.integrations[service],
+              '/api/v3/series',
+              {},
+              30000
+            );
+            for (const s of series) {
+              if (s.tvdbId) index.seriesTvdb[quality].add(s.tvdbId);
+              if (s.tmdbId) index.seriesTmdb[quality].add(s.tmdbId);
+            }
+          }
+        } catch {
+          // An unreachable server should not break the whole page.
+        }
+      })
+    );
+    return index;
+  });
+}
+
+// --- Adding requested titles ------------------------------------------------
+
+type ArrMovie = Record<string, unknown> & { id?: number; monitored?: boolean };
+type ArrSeries = Record<string, unknown> & {
+  id?: number;
+  monitored?: boolean;
+  seasons?: Array<{ seasonNumber: number; monitored: boolean }>;
+};
+
+export async function addMovie(db: StoredDatabase, service: ArrServiceKey, tmdbId: number): Promise<number> {
+  const ep = db.integrations[service];
+  const existing = await arrFetch<ArrMovie[]>(ep, `/api/v3/movie?tmdbId=${tmdbId}`);
+  if (existing[0]?.id) {
+    const movie = existing[0];
+    if (!movie.monitored) {
+      await arrFetch(ep, `/api/v3/movie/${movie.id}`, { method: 'PUT', body: JSON.stringify({ ...movie, monitored: true }) });
+    }
+    await arrFetch(ep, '/api/v3/command', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'MoviesSearch', movieIds: [movie.id] }),
+    });
+    return movie.id!;
+  }
+
+  const lookup = await arrFetch<ArrMovie>(ep, `/api/v3/movie/lookup/tmdb?tmdbId=${tmdbId}`);
+  const { profileId, rootFolder } = await resolveAddTarget(db, service);
+  const created = await arrFetch<ArrMovie>(ep, '/api/v3/movie', {
+    method: 'POST',
+    body: JSON.stringify({
+      ...lookup,
+      qualityProfileId: profileId,
+      rootFolderPath: rootFolder,
+      monitored: true,
+      minimumAvailability: 'released',
+      addOptions: { searchForMovie: true },
+    }),
+  });
+  return created.id!;
+}
+
+export async function addSeries(
+  db: StoredDatabase,
+  service: ArrServiceKey,
+  tvdbId: number,
+  seasons: number[]
+): Promise<number> {
+  const ep = db.integrations[service];
+  const wanted = (n: number) => (seasons.length ? seasons.includes(n) : n > 0);
+
+  const existing = await arrFetch<ArrSeries[]>(ep, `/api/v3/series?tvdbId=${tvdbId}`);
+  if (existing[0]?.id) {
+    const series = existing[0];
+    const updated = {
+      ...series,
+      monitored: true,
+      seasons: (series.seasons || []).map((s) => ({ ...s, monitored: s.monitored || wanted(s.seasonNumber) })),
+    };
+    await arrFetch(ep, `/api/v3/series/${series.id}`, { method: 'PUT', body: JSON.stringify(updated) });
+    const toSearch = (series.seasons || []).map((s) => s.seasonNumber).filter(wanted);
+    for (const seasonNumber of toSearch) {
+      await arrFetch(ep, '/api/v3/command', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'SeasonSearch', seriesId: series.id, seasonNumber }),
+      });
+    }
+    return series.id!;
+  }
+
+  const results = await arrFetch<ArrSeries[]>(ep, `/api/v3/series/lookup?term=${encodeURIComponent(`tvdb:${tvdbId}`)}`);
+  const lookup = results[0];
+  if (!lookup) throw new Error(`Fant ikke serien (TVDB ${tvdbId}) i Sonarr`);
+  const { profileId, rootFolder } = await resolveAddTarget(db, service);
+
+  // Sonarr v3 requires a language profile; v4 removed them (the endpoint then fails and is skipped).
+  let languageProfileId: number | undefined;
+  try {
+    const profiles = await arrFetch<Array<{ id: number }>>(ep, '/api/v3/languageprofile');
+    languageProfileId = profiles[0]?.id;
+  } catch {
+    languageProfileId = undefined;
+  }
+
+  const created = await arrFetch<ArrSeries>(ep, '/api/v3/series', {
+    method: 'POST',
+    body: JSON.stringify({
+      ...lookup,
+      qualityProfileId: profileId,
+      ...(languageProfileId ? { languageProfileId } : {}),
+      rootFolderPath: rootFolder,
+      seasonFolder: true,
+      monitored: true,
+      seasons: (lookup.seasons || []).map((s) => ({ ...s, monitored: wanted(s.seasonNumber) })),
+      addOptions: { searchForMissingEpisodes: true },
+    }),
+  });
+  return created.id!;
+}
+
+// --- Request status ---------------------------------------------------------
+
+/** Whether a requested title has been downloaded (movie file, or all aired episodes of the requested seasons). */
+export async function isRequestComplete(
+  db: StoredDatabase,
+  service: ArrServiceKey,
+  arrId: number,
+  seasons: number[] | undefined
+): Promise<boolean> {
+  const ep = db.integrations[service];
+  if (arrKind(service) === 'radarr') {
+    const movie = await arrFetch<{ hasFile?: boolean }>(ep, `/api/v3/movie/${arrId}`);
+    return Boolean(movie.hasFile);
+  }
+  const series = await arrFetch<{
+    seasons?: Array<{ seasonNumber: number; statistics?: { episodeFileCount: number; episodeCount: number } }>;
+  }>(ep, `/api/v3/series/${arrId}`);
+  const relevant = (series.seasons || []).filter((s) =>
+    seasons && seasons.length ? seasons.includes(s.seasonNumber) : s.seasonNumber > 0
+  );
+  return (
+    relevant.length > 0 &&
+    relevant.every((s) => s.statistics && s.statistics.episodeCount > 0 && s.statistics.episodeFileCount >= s.statistics.episodeCount)
+  );
+}

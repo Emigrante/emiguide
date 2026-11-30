@@ -1,46 +1,15 @@
-export type LanguageCode = 'no' | 'sv' | 'da' | 'de' | 'fr' | 'es' | 'en';
+export type LanguageCode = 'no' | 'sv' | 'da' | 'fi' | 'en';
 
 export type UserRole = 'admin' | 'user';
 
 export type MediaType = 'movie' | 'series';
 
-export type PremiereType = 'series_premiere' | 'season_premiere' | null;
+export type RequestStatus = 'pending' | 'approved' | 'downloading' | 'available' | 'declined' | 'failed';
 
-export type MediaAvailability = 'available' | 'unavailable';
+/** Integrations that are Sonarr/Radarr instances (regular and 4K). */
+export type ArrServiceKey = 'sonarr' | 'sonarr4k' | 'radarr' | 'radarr4k';
 
-export type RequestStatus = 'pending' | 'approved' | 'downloading' | 'available' | 'declined';
-
-export interface SeasonInfo {
-  seasonNumber: number;
-  episodeCount: number;
-  availableEpisodes: number;
-  monitored: boolean;
-}
-
-export interface MediaItem {
-  id: string;
-  tmdbId: number;
-  tvdbId?: number;
-  plexRatingKey?: string;
-  type: MediaType;
-  premiereType?: PremiereType;
-  premiereDate?: string | null;
-  title: string;
-  originalTitle?: string;
-  year: number;
-  genres: string[];
-  runtimeMinutes: number;
-  rating: number;
-  overview: string;
-  posterKey: string;
-  posterUrl?: string;
-  backdropKey?: string;
-  availability: MediaAvailability;
-  availableAt: string | null;
-  addedBySource?: 'plex' | 'radarr' | 'sonarr' | 'overseerr';
-  qualityProfile?: string;
-  seasons?: SeasonInfo[];
-}
+export type ServiceKey = 'plex' | 'tmdb' | ArrServiceKey;
 
 export interface UserAccount {
   id: string;
@@ -50,7 +19,8 @@ export interface UserAccount {
   avatarInitials: string;
   role: UserRole;
   hasPlexServerAccess: boolean;
-  language: LanguageCode;
+  /** Personal language override. null = follow the system language chosen by the admin. */
+  language: LanguageCode | null;
   movieQuotaLimit: number;
   movieQuotaUsed: number;
   tvQuotaLimit: number;
@@ -60,18 +30,22 @@ export interface UserAccount {
 
 export interface MediaRequest {
   id: string;
-  overseerrRequestId: number;
-  mediaId: string;
-  mediaTitle: string;
+  tmdbId: number;
+  tvdbId?: number;
   mediaType: MediaType;
+  mediaTitle: string;
   year: number;
-  posterKey: string;
   posterUrl?: string;
+  /** Legacy local artwork key from older installations. */
+  posterKey?: string;
   userId: string;
   username: string;
   status: RequestStatus;
+  is4k: boolean;
   requestedSeasons?: number[];
-  notes?: string;
+  /** Id of the movie/series in Sonarr/Radarr once added. */
+  arrId?: number;
+  statusMessage?: string;
   createdAt: string;
   updatedAt: string;
   approvedAt?: string | null;
@@ -107,6 +81,13 @@ export interface BrandingConfig {
   updatedAt: string;
 }
 
+export interface SystemSettings {
+  defaultLanguage: LanguageCode;
+  guideDaysAhead: number;
+  defaultMovieQuota: number;
+  defaultTvQuota: number;
+}
+
 export interface ServiceEndpointView {
   enabled: boolean;
   url: string;
@@ -127,9 +108,11 @@ export interface DiscoveredPlexServer {
 
 export interface IntegrationsPublicView {
   plex: ServiceEndpointView;
-  overseerr: ServiceEndpointView;
+  tmdb: ServiceEndpointView;
   sonarr: ServiceEndpointView;
+  sonarr4k: ServiceEndpointView;
   radarr: ServiceEndpointView;
+  radarr4k: ServiceEndpointView;
   notifications: {
     ntfyUrl: string;
     ntfyTopic: string;
@@ -143,10 +126,15 @@ export interface IntegrationsPublicView {
   lastFullSyncAt: string | null;
 }
 
+export interface ArrOptions {
+  qualityProfiles: Array<{ id: number; name: string }>;
+  rootFolders: Array<{ path: string; freeSpace?: number }>;
+}
+
 export interface OperationalLog {
   id: string;
   level: 'info' | 'warn' | 'error';
-  source: 'plex' | 'overseerr' | 'sonarr' | 'radarr' | 'ntfy' | 'auth' | 'system';
+  source: 'plex' | 'tmdb' | 'sonarr' | 'radarr' | 'ntfy' | 'auth' | 'system';
   message: string;
   createdAt: string;
 }
@@ -156,10 +144,109 @@ export interface BootstrapPayload {
   ownerClaimed: boolean;
   discoveredPlexServers: DiscoveredPlexServer[];
   branding: BrandingConfig;
-  media: MediaItem[];
+  settings: SystemSettings;
+  capabilities: {
+    tmdb: boolean;
+    sonarr: boolean;
+    radarr: boolean;
+    sonarr4k: boolean;
+    radarr4k: boolean;
+  };
   requests: MediaRequest[];
   notifications: AppNotification[];
   users: UserAccount[];
   integrations: IntegrationsPublicView | null;
   logs: OperationalLog[];
+}
+
+// --- Guide (front page) ---
+
+export type EpisodeMarker =
+  | 'series_premiere'
+  | 'season_premiere'
+  | 'season_finale'
+  | 'series_finale'
+  | 'midseason_finale';
+
+export type MovieReleaseKind = 'digital' | 'physical';
+
+export interface GuideItem {
+  id: string;
+  type: MediaType;
+  /** ISO timestamp of the air / release moment. */
+  date: string;
+  title: string;
+  tmdbId?: number;
+  tvdbId?: number;
+  year?: number;
+  posterUrl?: string;
+  /** Local demo artwork (only in demo mode). */
+  posterKey?: string;
+  overview?: string;
+  network?: string;
+  // Series episodes
+  seasonNumber?: number;
+  episodeNumber?: number;
+  episodeTitle?: string;
+  markers: EpisodeMarker[];
+  // Movies
+  releaseKind?: MovieReleaseKind;
+  /** Which servers track it: HD (regular) and/or 4K. */
+  qualities: Array<'hd' | '4k'>;
+  downloaded: boolean;
+}
+
+export interface GuideResponse {
+  from: string;
+  to: string;
+  days: number;
+  items: GuideItem[];
+  configured: boolean;
+  demo: boolean;
+  warnings: string[];
+}
+
+// --- Discover ("Legg til ønske") ---
+
+export type SeasonalTheme = 'christmas' | 'easter' | 'halloween' | 'valentine' | 'summer';
+
+export interface DiscoverItem {
+  tmdbId: number;
+  type: MediaType;
+  title: string;
+  originalTitle?: string;
+  year?: number;
+  overview?: string;
+  posterUrl?: string;
+  backdropUrl?: string;
+  rating?: number;
+  requested?: boolean;
+}
+
+export interface DiscoverResponse {
+  items: DiscoverItem[];
+  page: number;
+  totalPages: number;
+  theme: SeasonalTheme | null;
+  suggestedTheme: SeasonalTheme | null;
+  configured: boolean;
+}
+
+export interface TitleDetails {
+  tmdbId: number;
+  tvdbId?: number;
+  type: MediaType;
+  title: string;
+  originalTitle?: string;
+  year?: number;
+  overview?: string;
+  posterUrl?: string;
+  backdropUrl?: string;
+  genres: string[];
+  runtimeMinutes?: number;
+  rating?: number;
+  status?: string;
+  seasons?: Array<{ seasonNumber: number; episodeCount: number; name?: string; airDate?: string }>;
+  onServer: { hd: boolean; '4k': boolean };
+  existingRequest?: MediaRequest;
 }
