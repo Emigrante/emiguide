@@ -83,6 +83,7 @@ export interface TranslationDict {
   themeHalloween: string;
   themeValentine: string;
   themeSummer: string;
+  themeNordic: string;
   themeAutoHint: string;
   discoverEmpty: string;
   discoverNotConfigured: string;
@@ -240,6 +241,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     themeHalloween: 'Halloween',
     themeValentine: 'Valentinsdag',
     themeSummer: 'Sommer',
+    themeNordic: 'Nordisk',
     themeAutoHint: 'Valgt automatisk etter årstiden',
     discoverEmpty: 'Fant ingen titler som ikke allerede er på serveren.',
     discoverNotConfigured: 'TMDB er ikke satt opp. Administrator må legge inn en TMDB API-nøkkel i Adminpanelet.',
@@ -392,6 +394,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     themeHalloween: 'Halloween',
     themeValentine: 'Alla hjärtans dag',
     themeSummer: 'Sommar',
+    themeNordic: 'Nordiskt',
     themeAutoHint: 'Valt automatiskt efter årstiden',
     discoverEmpty: 'Hittade inga titlar som inte redan finns på servern.',
     discoverNotConfigured: 'TMDB är inte konfigurerat. Administratören måste lägga in en TMDB API-nyckel i Adminpanelen.',
@@ -544,6 +547,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     themeHalloween: 'Halloween',
     themeValentine: 'Valentinsdag',
     themeSummer: 'Sommer',
+    themeNordic: 'Nordisk',
     themeAutoHint: 'Valgt automatisk efter årstiden',
     discoverEmpty: 'Fandt ingen titler, som ikke allerede er på serveren.',
     discoverNotConfigured: 'TMDB er ikke sat op. Administratoren skal tilføje en TMDB API-nøgle i Adminpanelet.',
@@ -696,6 +700,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     themeHalloween: 'Halloween',
     themeValentine: 'Ystävänpäivä',
     themeSummer: 'Kesä',
+    themeNordic: 'Pohjoismainen',
     themeAutoHint: 'Valittu automaattisesti vuodenajan mukaan',
     discoverEmpty: 'Ei löytynyt nimikkeitä, joita ei jo olisi palvelimella.',
     discoverNotConfigured: 'TMDB:tä ei ole määritetty. Ylläpitäjän on lisättävä TMDB API -avain hallintapaneelissa.',
@@ -848,6 +853,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     themeHalloween: 'Halloween',
     themeValentine: "Valentine's Day",
     themeSummer: 'Summer',
+    themeNordic: 'Nordic',
     themeAutoHint: 'Picked automatically for the season',
     discoverEmpty: 'No titles found that are not already on the server.',
     discoverNotConfigured: 'TMDB is not set up. The administrator needs to add a TMDB API key in the Admin panel.',

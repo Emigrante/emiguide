@@ -83,6 +83,23 @@ export function isOriginalLanguage(originalLanguage: string | undefined, lang: L
 }
 
 /**
+ * Languages a reader of `lang` understands well enough that the original title beats an English one.
+ * Norwegian, Swedish and Danish are mutually intelligible, so a Swedish film without a Norwegian title
+ * is shown with its Swedish title rather than the English one.
+ */
+const READABLE_LANGUAGES: Record<LanguageCode, string[]> = {
+  no: ['sv', 'da'],
+  sv: ['no', 'nb', 'nn', 'da'],
+  da: ['no', 'nb', 'nn', 'sv'],
+  fi: [],
+  en: [],
+};
+
+function isReadableOriginal(originalLanguage: string | undefined, lang: LanguageCode): boolean {
+  return isOriginalLanguage(originalLanguage, lang) || READABLE_LANGUAGES[lang].includes(originalLanguage || '');
+}
+
+/**
  * Picks the official title and overview for the language.
  * Order: a translation in that language → the original title when the title was made in that language
  * (TMDB has no separate translation then, e.g. «Norges dummeste») → English → whatever TMDB returned.
@@ -106,7 +123,8 @@ function pickLocalized(
   };
   const own = TRANSLATION_CODES[lang];
   const english = lang === 'en' ? [] : ['en'];
-  const madeInLanguage = isOriginalLanguage(original.language, lang);
+  // Made in this language, or in one the reader understands (Scandinavian): the original title wins over English.
+  const madeInLanguage = isReadableOriginal(original.language, lang);
   return {
     title:
       find(own, 'title') ||
@@ -274,14 +292,16 @@ async function improveTitles(db: StoredDatabase, items: DiscoverItem[], raw: Tmd
   const targets = items.filter((item, i) => {
     const r = raw[i];
     const untranslated = !item.originalTitle; // title equals original title
-    return untranslated && !TRANSLATION_CODES[lang].includes(r.original_language || '');
+    if (isOriginalLanguage(r.original_language, lang)) return false; // already the local title
+    // Lists may fall back to English; for Scandinavian originals look up the proper title.
+    return untranslated || READABLE_LANGUAGES[lang].includes(r.original_language || '');
   });
   await mapLimit(targets, 6, async (item) => {
     try {
       const d = await getDetails(db, item.type, item.tmdbId, lang);
       if (d.title && d.title !== item.title) {
-        item.originalTitle = item.title;
         item.title = d.title;
+        item.originalTitle = d.originalTitle;
       }
       if (!item.overview && d.overview) item.overview = d.overview;
     } catch {
@@ -299,27 +319,33 @@ function resolveKeywordId(db: StoredDatabase, theme: SeasonalTheme): Promise<num
   });
 }
 
+/** Original languages counted as Nordic: Norwegian, Swedish and Danish. */
+export const NORDIC_LANGUAGES = ['no', 'nb', 'nn', 'sv', 'da'];
+
 function fetchList(
   db: StoredDatabase,
   kind: 'movie' | 'tv',
   theme: SeasonalTheme | null,
   page: number,
-  lang: LanguageCode
+  lang: LanguageCode,
+  nordic: boolean
 ): Promise<TmdbList> {
   const language = TMDB_LANGUAGE[lang];
-  return cached(`tmdb:list:${kind}:${theme || 'general'}:${page}:${lang}`, 3 * HOUR, async () => {
-    if (theme) {
-      const keywordId = await resolveKeywordId(db, theme);
-      if (keywordId) {
-        return tmdbFetch<TmdbList>(db, `/discover/${kind}`, {
-          with_keywords: keywordId,
-          sort_by: 'popularity.desc',
-          include_adult: 'false',
-          'vote_count.gte': 10,
-          page,
-          language,
-        });
-      }
+  const key = `tmdb:list:${kind}:${theme || 'general'}:${nordic ? 'nordic' : 'all'}:${page}:${lang}`;
+  return cached(key, 3 * HOUR, async () => {
+    const keywordId = theme ? await resolveKeywordId(db, theme) : null;
+    if (keywordId || nordic) {
+      return tmdbFetch<TmdbList>(db, `/discover/${kind}`, {
+        ...(keywordId ? { with_keywords: keywordId } : {}),
+        // TMDB treats "|" as OR.
+        ...(nordic ? { with_original_language: 'no|sv|da' } : {}),
+        sort_by: 'popularity.desc',
+        include_adult: 'false',
+        // Nordic titles have far fewer votes; keep the bar low so they are not filtered away.
+        'vote_count.gte': nordic ? 2 : 10,
+        page,
+        language,
+      });
     }
     return tmdbFetch<TmdbList>(db, `/trending/${kind}/week`, { page, language });
   });
@@ -328,10 +354,10 @@ function fetchList(
 /** Popular titles; `type: 'all'` mixes movies and series (alternating, both sorted by popularity). */
 export async function discoverTitles(
   db: StoredDatabase,
-  opts: { type: MediaType | 'all'; theme: SeasonalTheme | null; page: number; lang: LanguageCode }
+  opts: { type: MediaType | 'all'; theme: SeasonalTheme | null; page: number; lang: LanguageCode; nordic?: boolean }
 ): Promise<{ items: DiscoverItem[]; page: number; totalPages: number }> {
   const kinds: Array<'movie' | 'tv'> = opts.type === 'all' ? ['movie', 'tv'] : [opts.type === 'movie' ? 'movie' : 'tv'];
-  const lists = await Promise.all(kinds.map((k) => fetchList(db, k, opts.theme, opts.page, opts.lang)));
+  const lists = await Promise.all(kinds.map((k) => fetchList(db, k, opts.theme, opts.page, opts.lang, Boolean(opts.nordic))));
   const perKind = lists.map((list, i) => {
     const type: MediaType = kinds[i] === 'movie' ? 'movie' : 'series';
     const raw = list.results.filter((r) => !r.adult);
@@ -358,7 +384,8 @@ export async function searchTitles(
   db: StoredDatabase,
   query: string,
   page: number,
-  lang: LanguageCode
+  lang: LanguageCode,
+  nordic = false
 ): Promise<{ items: DiscoverItem[]; page: number; totalPages: number }> {
   const list = await tmdbFetch<TmdbList>(db, '/search/multi', {
     query,
@@ -366,7 +393,12 @@ export async function searchTitles(
     include_adult: 'false',
     language: TMDB_LANGUAGE[lang],
   });
-  const raw = list.results.filter((r) => (r.media_type === 'movie' || r.media_type === 'tv') && !r.adult);
+  const raw = list.results.filter(
+    (r) =>
+      (r.media_type === 'movie' || r.media_type === 'tv') &&
+      !r.adult &&
+      (!nordic || NORDIC_LANGUAGES.includes(r.original_language || ''))
+  );
   const items = raw.map((r) => toDiscoverItem(r, r.media_type === 'movie' ? 'movie' : 'series', lang));
   await improveTitles(db, items, raw, lang);
   return { items, page: list.page, totalPages: Math.min(list.total_pages, 500) };

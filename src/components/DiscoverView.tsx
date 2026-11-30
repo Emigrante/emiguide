@@ -37,6 +37,8 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
   // Defaults: movies and series together, and no theme until the user picks one.
   const [type, setType] = useState<TypeFilter>('all');
   const [theme, setTheme] = useState<SeasonalTheme | null>(null);
+  // Only Norwegian, Swedish and Danish titles; can be combined with a theme.
+  const [nordic, setNordic] = useState(false);
   const [queryInput, setQueryInput] = useState('');
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<DiscoverItem[]>([]);
@@ -64,6 +66,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
         page: String(pageToLoad),
         type,
         theme: themeParam,
+        ...(nordic ? { nordic: '1' } : {}),
         ...(query ? { q: query } : {}),
       });
       const res = await fetch(`/api/discover?${params.toString()}`, { headers: requestHeaders() });
@@ -88,7 +91,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
   useEffect(() => {
     void fetchPage(1, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language, type, themeParam, query, refreshToken]);
+  }, [language, type, themeParam, nordic, query, refreshToken]);
 
   /** Clicking a theme turns it on; clicking it again turns it off (back to popular titles). */
   const selectTheme = (next: SeasonalTheme) => {
@@ -97,6 +100,21 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
 
   const activeTheme = theme;
   const searching = query !== '';
+
+  const nordicChip = (
+    <button
+      type="button"
+      aria-pressed={nordic}
+      onClick={() => setNordic((v) => !v)}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+        nordic ? 'border-[var(--brand-primary)] bg-white/[0.06] text-white' : 'border-white/[0.1] text-slate-400 hover:text-slate-200'
+      }`}
+    >
+      <NordicFlag />
+      {t.themeNordic}
+      {nordic && <X className="h-3 w-3 text-slate-400" />}
+    </button>
+  );
 
   const typeToggle = (
     <div className="flex items-center rounded-lg border border-white/[0.08] bg-[#131924] p-1 self-start">
@@ -152,12 +170,17 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
         <>
           {searching ? (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-slate-300">{fill(t.searchResultsFor, { q: query })}</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm text-slate-300">{fill(t.searchResultsFor, { q: query })}</p>
+                {nordicChip}
+              </div>
               {typeToggle}
             </div>
           ) : (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2">
+                {nordicChip}
+                <span className="mx-1 h-5 w-px bg-white/[0.1]" aria-hidden="true" />
                 {THEMES.map(({ id, Icon }) => (
                   <button
                     key={id}
@@ -259,3 +282,12 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
     </div>
   );
 };
+
+/** Small Nordic cross, so the chip is recognisable without picking one country's flag colours. */
+const NordicFlag: React.FC = () => (
+  <svg viewBox="0 0 16 12" className="h-3 w-4 rounded-[2px]" aria-hidden="true">
+    <rect width="16" height="12" fill="currentColor" opacity="0.35" />
+    <rect x="4" width="2.5" height="12" fill="currentColor" />
+    <rect y="4.75" width="16" height="2.5" fill="currentColor" />
+  </svg>
+);
