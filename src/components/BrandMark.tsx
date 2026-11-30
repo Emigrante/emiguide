@@ -8,7 +8,7 @@ const trimmedCache = new Map<string, Promise<string>>();
  * Many logo PNGs have a lot of empty padding, which otherwise makes the visible logo tiny.
  * Falls back to the original image if anything goes wrong.
  */
-function trimTransparentEdges(src: string): Promise<string> {
+export function trimTransparentEdges(src: string): Promise<string> {
   const cached = trimmedCache.get(src);
   if (cached) return cached;
   const result = new Promise<string>((resolve) => {

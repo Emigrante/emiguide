@@ -24,6 +24,7 @@ import { RequestsView } from './components/RequestsView';
 import { AdminView } from './components/AdminView';
 import { AuthModal } from './components/AuthModal';
 import { BrandMark } from './components/BrandMark';
+import { Watermark } from './components/Watermark';
 import { Notice, makeNotice, type NoticeMessage } from './components/Notice';
 
 const SESSION_STORAGE_KEY = 'medianexus_session_id';
@@ -493,6 +494,7 @@ export default function App() {
         />
       )}
 
+      <Watermark branding={branding} />
       <Notice notice={notice} onClose={closeNotice} closeLabel={t.closeModal} />
     </div>
   );

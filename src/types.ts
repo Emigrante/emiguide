@@ -100,6 +100,8 @@ export interface BrandingConfig {
   faviconDataUrl?: string | null;
   /** Logo used in e-mails via the <logo> macro. Falls back to the main logo (unless SVG). */
   emailLogoDataUrl?: string | null;
+  /** The logo as a faint, fixed watermark in the middle of every page. Defaults to on, 6 %. */
+  watermark?: { enabled: boolean; opacity: number };
   palette: BrandPalette;
   updatedAt: string;
 }

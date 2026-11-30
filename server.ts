@@ -954,6 +954,12 @@ async function startServer() {
       logoDataUrl,
       faviconDataUrl,
       emailLogoDataUrl,
+      watermark: incoming.watermark
+        ? {
+            enabled: Boolean(incoming.watermark.enabled),
+            opacity: Math.min(30, Math.max(1, Math.round(Number(incoming.watermark.opacity) || 6))),
+          }
+        : db.branding.watermark,
       palette: incoming.palette || db.branding.palette,
       updatedAt: new Date().toISOString(),
     };

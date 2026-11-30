@@ -36,6 +36,7 @@ import { SUPPORTED_LANGUAGES, formatServerText, type TranslationDict } from '../
 import { extractPaletteFromImageDataUrl } from '../utils/paletteExtractor';
 import { periodLabel } from '../utils/quota';
 import { EmailSettingsPanel } from './EmailSettingsPanel';
+import { DEFAULT_WATERMARK } from './Watermark';
 
 interface AdminViewProps {
   integrations: IntegrationsPublicView | null;
@@ -966,6 +967,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </div>
           </div>
 
+          <WatermarkCard branding={branding} onSave={onSaveBranding} notify={notify} />
+
           <ImageUploadCard
             title="Favicon"
             description="Ikonet i nettleserfanen. Last opp .ico, .png eller .svg, helst kvadratisk (32×32 eller større)."
@@ -1556,6 +1559,76 @@ const ImageUploadCard: React.FC<{
             </button>
           )}
         </div>
+      </div>
+    </div>
+  );
+};
+
+/** On/off and strength for the logo watermark. The slider saves shortly after you stop moving it. */
+const WatermarkCard: React.FC<{
+  branding: BrandingConfig;
+  onSave: (patch: Partial<BrandingConfig>) => Promise<void>;
+  notify: (text: string, ok?: boolean) => void;
+}> = ({ branding, onSave, notify }) => {
+  const saved = branding.watermark ?? DEFAULT_WATERMARK;
+  const [enabled, setEnabled] = useState(saved.enabled);
+  const [opacity, setOpacity] = useState(saved.opacity);
+  useEffect(() => {
+    setEnabled(saved.enabled);
+    setOpacity(saved.opacity);
+  }, [saved.enabled, saved.opacity]);
+
+  const save = async (next: { enabled: boolean; opacity: number }) => {
+    try {
+      await onSave({ watermark: next });
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Kunne ikke lagre', false);
+    }
+  };
+
+  // Save the slider value once it has been still for a moment.
+  useEffect(() => {
+    if (opacity === saved.opacity) return;
+    const timer = setTimeout(() => void save({ enabled, opacity }), 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opacity]);
+
+  return (
+    <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-4 lg:col-span-2">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-display text-base font-semibold text-white">Logo som vannmerke</h3>
+          <p className="mt-1 text-xs text-slate-400 leading-relaxed">
+            Viser logoen svakt midt på skjermen på alle sider, også innloggingen. Den står stille mens man blar.
+            {!branding.logoDataUrl && ' Last opp en logo først.'}
+          </p>
+        </div>
+        <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={enabled}
+            onChange={(e) => {
+              setEnabled(e.target.checked);
+              void save({ enabled: e.target.checked, opacity });
+            }}
+            className="h-4 w-4 accent-[var(--brand-primary)]"
+          />
+          Vis vannmerke
+        </label>
+      </div>
+      <div className="flex items-center gap-4">
+        <span className="text-xs text-slate-400 shrink-0">Styrke</span>
+        <input
+          type="range"
+          min={1}
+          max={30}
+          value={opacity}
+          disabled={!enabled}
+          onChange={(e) => setOpacity(Number(e.target.value))}
+          className="flex-1 accent-[var(--brand-primary)] disabled:opacity-40"
+        />
+        <span className="w-10 text-right font-mono text-xs text-white tabular-nums">{opacity} %</span>
       </div>
     </div>
   );
