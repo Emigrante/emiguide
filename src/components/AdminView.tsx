@@ -893,8 +893,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-4">
             <h3 className="font-display text-base font-semibold text-white">Webhook-endepunkter</h3>
             <p className="text-xs text-slate-400">
-              Legg disse URL-ene inn i Overseerr, Sonarr, Radarr og Plex med header{' '}
-              <code className="text-slate-200">x-webhook-secret</code>.
+              Legg disse URL-ene inn i Overseerr, Sonarr, Radarr og Plex. Webhook Secret er påkrevd: send den som header{' '}
+              <code className="text-slate-200">x-webhook-secret</code> eller legg til{' '}
+              <code className="text-slate-200">?secret=&lt;hemmelighet&gt;</code> på URL-en.
             </p>
             <div className="space-y-2.5">
               {(['overseerr', 'sonarr', 'radarr', 'plex'] as const).map((src) => {

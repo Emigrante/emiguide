@@ -11,7 +11,7 @@ import type {
   RequestStatus,
   UserAccount,
 } from './src/types.ts';
-import { decryptSecret, encryptSecret, generateToken } from './server/crypto.ts';
+import { decryptSecret, encryptSecret, generateToken, secretsMatch } from './server/crypto.ts';
 import {
   createNotificationForRequestEvent,
   createPlexAuthPin,
@@ -801,7 +801,7 @@ async function startServer() {
 
     const configuredSecret = decryptSecret(db.integrations.notifications.webhookSecretEncrypted);
     const providedSecret = req.header('x-webhook-secret') || String(req.query.secret || '');
-    if (configuredSecret && providedSecret && providedSecret !== configuredSecret) {
+    if (configuredSecret && !secretsMatch(providedSecret, configuredSecret)) {
       res.status(401).json({ error: 'Ugyldig webhook-hemmelighet' });
       return;
     }

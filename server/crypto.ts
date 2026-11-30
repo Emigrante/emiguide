@@ -2,6 +2,88 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Key used by older installations that created store.json before .instance-secret existed.
+// It is only used to migrate those stores to a per-installation key, never to encrypt new data.
+const LEGACY_SECRET = 'medianexus-local-encryption-key-change-in-prod-2026';
+
+function deriveKey(secret: string): Buffer {
+  return crypto.createHash('sha256').update(secret).digest();
+}
+
+function encryptWithKey(plainText: string, key: Buffer): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+}
+
+function decryptWithKey(cipherText: string, key: Buffer): string | null {
+  if (!cipherText || !cipherText.includes(':')) return null;
+  try {
+    const [ivHex, tagHex, dataHex] = cipherText.split(':');
+    if (!ivHex || !tagHex || !dataHex) return null;
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    const decrypted = Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]);
+    return decrypted.toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Re-encrypts every `*Encrypted` string field in the store from one key to another.
+ * Values that cannot be decrypted with the old key are left untouched.
+ */
+function reencryptFields(node: unknown, from: Buffer, to: Buffer): number {
+  let count = 0;
+  if (Array.isArray(node)) {
+    for (const item of node) count += reencryptFields(item, from, to);
+  } else if (node && typeof node === 'object') {
+    const obj = node as Record<string, unknown>;
+    for (const [field, value] of Object.entries(obj)) {
+      if (field.endsWith('Encrypted') && typeof value === 'string' && value) {
+        const plain = decryptWithKey(value, from);
+        if (plain !== null) {
+          obj[field] = encryptWithKey(plain, to);
+          count++;
+        }
+      } else {
+        count += reencryptFields(value, from, to);
+      }
+    }
+  }
+  return count;
+}
+
+function migrateLegacyStore(storeFile: string, secretFile: string): string {
+  const newSecret = crypto.randomBytes(32).toString('hex');
+  const raw = fs.readFileSync(storeFile, 'utf8');
+  let store: unknown;
+  try {
+    store = JSON.parse(raw);
+  } catch {
+    // Unreadable store: nothing can be migrated, just start with a fresh key.
+    fs.writeFileSync(secretFile, newSecret, { encoding: 'utf8', mode: 0o600 });
+    return newSecret;
+  }
+  const migrated = reencryptFields(store, deriveKey(LEGACY_SECRET), deriveKey(newSecret));
+
+  // Keep the original so nothing is lost if the process dies mid-migration.
+  fs.writeFileSync(`${storeFile}.pre-key-migration`, raw, { encoding: 'utf8', mode: 0o600 });
+  const tmpStore = `${storeFile}.tmp`;
+  fs.writeFileSync(tmpStore, JSON.stringify(store, null, 2), 'utf8');
+  fs.writeFileSync(secretFile, newSecret, { encoding: 'utf8', mode: 0o600 });
+  fs.renameSync(tmpStore, storeFile);
+
+  console.log(
+    `[crypto] Migrerte ${migrated} krypterte verdier fra innebygd nøkkel til ny installasjonsnøkkel i ${secretFile}. ` +
+      `Original lagret som ${path.basename(storeFile)}.pre-key-migration.`,
+  );
+  return newSecret;
+}
+
 function resolveInstanceSecret(): string {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim() !== '') {
     return process.env.SESSION_SECRET.trim();
@@ -14,48 +96,41 @@ function resolveInstanceSecret(): string {
       const existing = fs.readFileSync(secretFile, 'utf8').trim();
       if (existing) return existing;
     }
-    // Preserve backward compatibility if store.json already existed prior to .instance-secret
-    if (fs.existsSync(storeFile)) {
-      return 'medianexus-local-encryption-key-change-in-prod-2026';
-    }
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
+    }
+    if (fs.existsSync(storeFile)) {
+      return migrateLegacyStore(storeFile, secretFile);
     }
     const generated = crypto.randomBytes(32).toString('hex');
     fs.writeFileSync(secretFile, generated, { encoding: 'utf8', mode: 0o600 });
     return generated;
-  } catch {
-    return 'medianexus-local-encryption-key-change-in-prod-2026';
+  } catch (error) {
+    // Never fall back to a key that is public in the source code.
+    throw new Error(
+      `Kunne ikke lese eller opprette krypteringsnøkkelen i ${secretFile}. ` +
+        `Sjekk at datamappen er skrivbar for brukeren serveren kjører som, eller sett SESSION_SECRET. ` +
+        `Årsak: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
 
-const RAW_SECRET = resolveInstanceSecret();
-const KEY = crypto.createHash('sha256').update(RAW_SECRET).digest();
+const KEY = deriveKey(resolveInstanceSecret());
 
 export function encryptSecret(plainText: string): string {
   if (!plainText) return '';
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', KEY, iv);
-  const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return `${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+  return encryptWithKey(plainText, KEY);
 }
 
 export function decryptSecret(cipherText: string): string {
-  if (!cipherText || !cipherText.includes(':')) return '';
-  try {
-    const [ivHex, tagHex, dataHex] = cipherText.split(':');
-    if (!ivHex || !tagHex || !dataHex) return '';
-    const decipher = crypto.createDecipheriv('aes-256-gcm', KEY, Buffer.from(ivHex, 'hex'));
-    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-    const decrypted = Buffer.concat([
-      decipher.update(Buffer.from(dataHex, 'hex')),
-      decipher.final(),
-    ]);
-    return decrypted.toString('utf8');
-  } catch {
-    return '';
-  }
+  return decryptWithKey(cipherText, KEY) ?? '';
+}
+
+/** Constant-time string comparison for secrets. */
+export function secretsMatch(a: string, b: string): boolean {
+  const ha = crypto.createHash('sha256').update(a).digest();
+  const hb = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
 }
 
 export function maskSecret(plainOrEncrypted: string, isEncrypted = true): string {

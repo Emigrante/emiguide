@@ -403,7 +403,15 @@ http(s)://<din-adresse>/api/webhooks/<kilde>
 | Radarr | `/api/webhooks/radarr` | *Settings → Connect → + → Webhook* |
 | Plex | `/api/webhooks/plex` | *Plex → Settings → Webhooks* (krever Plex Pass) |
 
-Har du satt en Webhook Secret, send den med som header `x-webhook-secret: <hemmelighet>`. Tjenester som ikke støtter egne headere kan bruke `?secret=<hemmelighet>` på slutten av URL-en.
+**Webhook Secret er påkrevd.** Kall uten riktig hemmelighet avvises med `401`. En ny installasjon får en tilfeldig hemmelighet som ikke vises i klartekst, så:
+
+1. Skriv inn din egen hemmelighet i feltet **Webhook Secret** og lagre. Lag gjerne en tilfeldig en med `openssl rand -hex 16`.
+2. Send den med hvert kall, enten som header `x-webhook-secret: <hemmelighet>` eller ved å legge `?secret=<hemmelighet>` på slutten av URL-en.
+
+Plex og Overseerr kan ikke sende egne headere, så bruk `?secret=` der, for eksempel:
+```
+https://media.dittdomene.no/api/webhooks/plex?secret=<hemmelighet>
+```
 
 Webhook-tjenesten må kunne nå PlexGuide. Kjører alt i samme Docker-nettverk, bruk `http://PlexGuide:3000/api/webhooks/...` eller tjenestenavnet `http://plexguide:3000/...`.
 
@@ -509,6 +517,8 @@ docker compose up -d
 | Plex-innloggingen åpner ikke noe vindu | Nettleseren blokkerer popup-vinduer. Tillat popups for adressen og prøv igjen. |
 | Portalen viser demotitler og brukeren `henrik_admin` | Installasjonen ble startet uten `NODE_ENV=production`, eller med `DEMO_SEED=true`. Stopp, tøm `data/` og start på nytt med riktig innstilling. |
 | Lagrede API-nøkler virker ikke etter flytting eller gjenoppretting | `.instance-secret` mangler, eller `SESSION_SECRET` er endret. Gjenopprett filen fra backup, eller legg inn nøklene på nytt. |
+| Webhooks gir `401 Ugyldig webhook-hemmelighet` | Hemmeligheten mangler eller er feil. Sett din egen under **Adminpanel → Webhooks & Push** og send den med som beskrevet i [Webhooks og pushvarsler](#webhooks-og-pushvarsler). |
+| Serveren stopper med `Kunne ikke lese eller opprette krypteringsnøkkelen` | Datamappen er ikke skrivbar. Kjør `sudo chown -R 1000:1000 data` (Docker) eller gi tjenestebrukeren eierskap til mappen. |
 | `npm start` feiler med `Unknown file extension ".ts"` | Node er eldre enn 22.18. Oppgrader Node. |
 
 Nyttige kommandoer:
