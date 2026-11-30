@@ -21,6 +21,7 @@ Forsiden viser hva som kommer til serveren de neste dagene: nye episoder, premie
 - [Miljøvariabler](#miljøvariabler)
 - [Lagring og data](#lagring-og-data)
 - [Førstegangsoppsett](#førstegangsoppsett)
+- [E-postvarsler](#e-postvarsler)
 - [Webhooks og pushvarsler](#webhooks-og-pushvarsler)
 - [Reverse proxy og HTTPS](#reverse-proxy-og-https)
 - [Oppdatering, backup og gjenoppretting](#oppdatering-backup-og-gjenoppretting)
@@ -37,7 +38,9 @@ Forsiden viser hva som kommer til serveren de neste dagene: nye episoder, premie
   - **4K** når tittelen også ligger på en 4K-server, og **Lastet ned** når filen er på plass
 - **Legg til ønske:** Viser populære filmer og serier som *ikke* finnes på serveren. Listen velger automatisk tema etter årstiden (jul, påske, halloween, valentinsdag, sommer). Temaet kan byttes eller fjernes for å se generelt populære titler, og det finnes søk etter bestemte titler.
 - **Ønsker rett til Sonarr/Radarr:** Brukeren velger sesonger og eventuelt 4K. Administrator godkjenner under **Mine ønsker**, og tittelen legges da rett inn i Sonarr eller Radarr (vanlig eller 4K) med valgt kvalitetsprofil og rotmappe, og søk startes. Status oppdateres automatisk til *Tilgjengelig* når filen er lastet ned.
-- **Kvoter:** Hver bruker har egen film- og seriekvote. Avslåtte ønsker gir kvoten tilbake.
+- **Kvoter og tilgang:** Hver bruker har egen film- og seriekvote med antall per dag, uke, måned eller år, eller ubegrenset. Avslåtte ønsker teller ikke. Administrator velger hva hver bruker kan ønske (TV-serier, TV-serier 4K, filmer, filmer 4K) og hva nye brukere får som standard.
+- **Valg av sesonger:** Ved ønske om en serie velges sesongene. Sesonger som allerede er på serveren eller allerede er ønsket vises, men kan ikke velges på nytt.
+- **E-postvarsler:** Via Gmail eller egen SMTP-server. Administrator får e-post om nye ønsker. Den som ønsket får e-post når ønsket blir godkjent, avslått eller tilgjengelig, med når neste episode kommer. Malene kan skrives om med makroer.
 - **Egne 4K-servere:** Sonarr 4K og Radarr 4K kan legges inn i tillegg til de vanlige.
 - **5 språk med lokale titler:** Norsk, svensk, dansk, finsk og engelsk. Administrator velger systemspråket, og hver bruker kan velge sitt eget. Film- og serietitler vises med offisiell tittel på valgt språk når TMDB har en oversettelse (for eksempel *Full House* → *«Under samme tak»* på norsk). Ellers brukes engelsk tittel.
 - **Plex-innlogging (PIN OAuth):** Brukerne logger inn med sin egen Plex-konto via `app.plex.tv`. De som har tilgang til administratorens Plex-server slipper inn uten eget passord.
@@ -381,11 +384,53 @@ All tilstand ligger i datamappen: `/app/data` i containeren, som er montert til 
 3. **Velg Plex-server.** Gå til **Adminpanel → Integrasjoner**. Under *Plex Media Server* vises serverne på kontoen din. Velg en adresse (`[Lokal LAN]`, `[Ekstern]` eller `[Relay]`) og klikk **Velg denne**, eller skriv inn URL (for eksempel `http://plex:32400`) og `X-Plex-Token` manuelt. Klikk **Test tilkobling**.
 4. **Legg inn TMDB-nøkkel.** Lag en gratis konto på [themoviedb.org](https://www.themoviedb.org/signup) og hent nøkkelen under *Innstillinger → API*. Både den korte *API Key* og den lange *API Read Access Token* virker. Lim den inn under **TMDB**, kryss av for **Aktiv** og klikk **Test tilkobling**.
 5. **Koble til Sonarr og Radarr.** Fyll inn URL og API-nøkkel (*Settings → General → Security → API Key*), kryss av for **Aktiv** og klikk **Lagre konfigurasjon**. Etter lagring hentes kvalitetsprofiler og rotmapper automatisk. Velg hvilke ønsker som skal brukes, eller la stå på *Automatisk*. Har du egne 4K-servere, legger du dem inn under **Sonarr 4K** og **Radarr 4K** på samme måte.
-6. **Velg språk og guide.** Under **Adminpanel → Innstillinger** velger du systemspråk (norsk, svensk, dansk, finsk eller engelsk), hvor mange dager frem guiden skal vise, og standardkvoter for nye brukere.
-7. **Tilpass utseendet.** Sett **Servernavn** og last opp logo under **Logo & Fargepalett**.
-8. **Inviter brukere.** Alle med tilgang til Plex-serveren din kan nå åpne samme adresse og logge inn med sin egen Plex-konto.
+6. **Velg språk, guide og standarder.** Under **Adminpanel → Innstillinger** velger du systemspråk (norsk, svensk, dansk, finsk eller engelsk), hvor mange dager frem guiden skal vise, og standardkvote og standardtilgang for nye brukere. Kvoter og tilgang per bruker endres under **Plex-brukere**. Du som eier får ubegrenset kvote og full tilgang.
+7. *(Valgfritt)* **Sett opp e-post.** Se [E-postvarsler](#e-postvarsler).
+8. **Tilpass utseendet.** Sett **Servernavn** og last opp logo under **Logo & Fargepalett**.
+9. **Inviter brukere.** Alle med tilgang til Plex-serveren din kan nå åpne samme adresse og logge inn med sin egen Plex-konto.
 
 **Slik fungerer et ønske:** Brukeren åpner **Legg til ønske**, velger en tittel, eventuelt sesonger og 4K, og klikker **Send ønske**. Administrator ser ønsket under **Mine ønsker** og klikker **Godkjenn**. Tittelen legges da inn i Sonarr/Radarr og søk startes. Hvis Sonarr/Radarr avviser den, vises feilmeldingen, og ønsket kan prøves igjen eller avslås. Når filen er lastet ned, endres status til **Tilgjengelig**, enten via webhook eller ved automatisk sjekk hvert 10. minutt.
+
+---
+
+## E-postvarsler
+
+Under **Adminpanel → E-post** settes e-post opp. Det sendes fire typer e-post, og hver av dem kan slås av og på:
+
+| Hendelse | Mottaker |
+| --- | --- |
+| Nytt ønske | Administrator. Bruker adressene i *Administrator-mottakere*, eller e-postadressen til alle administratorer hvis feltet står tomt. |
+| Ønske godkjent | Den som ønsket |
+| Ønske avslått | Den som ønsket |
+| Ønske tilgjengelig | Den som ønsket |
+
+Brukernes adresse er e-postadressen på Plex-kontoen deres.
+
+### Gmail
+1. Slå på **totrinnsbekreftelse** på Google-kontoen.
+2. Lag et **app-passord** på [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords).
+3. Velg **Gmail**, og fyll inn Gmail-adressen og app-passordet. Det vanlige passordet virker ikke. Serveren `smtp.gmail.com:465` brukes automatisk.
+
+### Egen SMTP-server
+Velg **Egen SMTP-server**, og fyll inn server, port, sikkerhet, brukernavn, passord og avsenderadresse. Vanlige kombinasjoner er *STARTTLS* på port 587 og *SSL/TLS* på port 465.
+
+Bruk **Send testepost** for å sjekke innstillingene før du lagrer.
+
+### Maler og makroer
+Emne og innhold for hver e-post kan skrives om. Makroer skrives som `<navn>` og byttes ut med verdier for ønsket, for eksempel `<brukernavn>`, `<tittel>`, `<sesonger>`, `<utgivelsesdato>`, `<tilgjengelige_episoder>`, `<neste_episode>` og `<tid_for_neste_episode>`. Hele listen står ved siden av malen, og et klikk setter makroen inn der markøren står.
+
+Tekst kan vises bare når en makro har en verdi:
+
+```
+<hvis:neste_episode>Neste episode, <neste_episode>, kommer <tid_for_neste_episode>.</hvis>
+<hvisikke:neste_episode>Alle episodene er ute.</hvisikke>
+```
+
+For serier er `<neste_episode>` tom når alle episodene er sluppet, eller når resten av sesongen slippes samme dag. Da forsvinner `<hvis:…>`-blokken automatisk.
+
+**Send test av denne malen** sender malen fylt ut med eksempeldata.
+
+> Dato og klokkeslett i e-post følger tidssonen til serveren. Sett `TZ` (for eksempel `Europe/Oslo`) i `.env` eller `docker-compose.yml`.
 
 ---
 

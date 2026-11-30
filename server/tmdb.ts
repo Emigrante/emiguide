@@ -125,7 +125,7 @@ interface TmdbDetails {
   translations?: { translations: TmdbTranslation[] };
 }
 
-export type LocalizedDetails = Omit<TitleDetails, 'onServer' | 'existingRequest'> & { numberOfSeasons?: number };
+export type LocalizedDetails = Omit<TitleDetails, 'onServer' | 'existingRequest' | 'serverSeasons' | 'requestedSeasons'> & { numberOfSeasons?: number };
 
 export function getDetails(db: StoredDatabase, type: MediaType, tmdbId: number, lang: LanguageCode): Promise<LocalizedDetails> {
   const kind = type === 'movie' ? 'movie' : 'tv';
@@ -148,6 +148,7 @@ export function getDetails(db: StoredDatabase, type: MediaType, tmdbId: number, 
       title: localized.title,
       originalTitle: original && original !== localized.title ? original : undefined,
       year: date ? Number(date.slice(0, 4)) : undefined,
+      releaseDate: date || undefined,
       overview: localized.overview,
       posterUrl: posterUrl(d.poster_path),
       backdropUrl: posterUrl(d.backdrop_path, 'w1280'),

@@ -3,6 +3,9 @@ import { CheckCircle2, Clock, Film, Loader2, Send, Star, Tv, X } from 'lucide-re
 import type { BootstrapPayload, LanguageCode, MediaRequest, MediaType, TitleDetails, UserAccount } from '../types';
 import { formatServerText, type TranslationDict } from '../i18n/translations';
 import { POSTER_PLACEHOLDER } from '../utils/mediaArtwork';
+import { hasPermission, quotaDisplay, remainingQuota } from '../utils/quota';
+
+type Quality = 'hd' | '4k';
 
 interface TitleDetailModalProps {
   type: MediaType;
@@ -47,13 +50,31 @@ export const TitleDetailModal: React.FC<TitleDetailModalProps> = ({
   const [details, setDetails] = useState<TitleDetails | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedSeasons, setSelectedSeasons] = useState<number[]>([]);
-  const [quality, setQuality] = useState<'hd' | '4k'>('hd');
+  const [quality, setQuality] = useState<Quality>('hd');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const serverFor = (q: Quality) =>
+    type === 'movie' ? (q === 'hd' ? capabilities.radarr : capabilities.radarr4k) : q === 'hd' ? capabilities.sonarr : capabilities.sonarr4k;
+  /** The quality exists on this instance and the user may wish for it. */
+  const qualityAllowed = (q: Quality) => serverFor(q) && Boolean(currentUser && hasPermission(currentUser, type, q === '4k'));
+  /** Series seasons that cannot be wished for in this quality (already there or already wished). */
+  const blockedSeasons = (d: TitleDetails, q: Quality) => new Set([...(d.serverSeasons?.[q] || []), ...(d.requestedSeasons?.[q] || [])]);
+  /** Is there anything left to wish for in this quality? */
+  const openFor = (d: TitleDetails, q: Quality) => {
+    if (!qualityAllowed(q)) return false;
+    if (type === 'movie') return !d.onServer[q] && !(d.existingRequest && d.existingRequest.is4k === (q === '4k'));
+    const blocked = blockedSeasons(d, q);
+    return (d.seasons || []).some((s) => !blocked.has(s.seasonNumber));
+  };
+  const selectableSeasons = (d: TitleDetails, q: Quality) => {
+    const blocked = blockedSeasons(d, q);
+    return (d.seasons || []).map((s) => s.seasonNumber).filter((n) => !blocked.has(n));
+  };
 
   useEffect(() => {
     let cancelled = false;
-    setDetails(null);
     setLoadError(null);
     fetch(`/api/titles/${type}/${tmdbId}?lang=${language}`, { headers: requestHeaders() })
       .then(async (res) => {
@@ -61,17 +82,17 @@ export const TitleDetailModal: React.FC<TitleDetailModalProps> = ({
         if (!res.ok) throw new Error(body.error || t.errorGeneric);
         if (cancelled) return;
         setDetails(body);
-        setSelectedSeasons((body.seasons || []).map((s) => s.seasonNumber));
-        // Default to standard quality unless there is no standard server or the movie is already there.
-        const hdServer = type === 'movie' ? capabilities.radarr : capabilities.sonarr;
-        setQuality(!hdServer || (type === 'movie' && body.onServer.hd) ? '4k' : 'hd');
+        // Start with standard quality when there is something to wish for there, else 4K.
+        const q: Quality = openFor(body, 'hd') || !openFor(body, '4k') ? 'hd' : '4k';
+        setQuality(q);
+        setSelectedSeasons(selectableSeasons(body, q));
       })
       .catch((err) => !cancelled && setLoadError(err instanceof Error ? err.message : t.errorGeneric));
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, tmdbId, language, requestHeaders, t.errorGeneric]);
+  }, [type, tmdbId, language, requestHeaders, t.errorGeneric, reloadKey]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -79,21 +100,17 @@ export const TitleDetailModal: React.FC<TitleDetailModalProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const has4kServer = type === 'movie' ? capabilities.radarr4k : capabilities.sonarr4k;
-  const hasHdServer = type === 'movie' ? capabilities.radarr : capabilities.sonarr;
-  const remainingQuota = currentUser
-    ? type === 'movie'
-      ? Math.max(0, currentUser.movieQuotaLimit - currentUser.movieQuotaUsed)
-      : Math.max(0, currentUser.tvQuotaLimit - currentUser.tvQuotaUsed)
-    : 0;
-  const totalQuota = currentUser ? (type === 'movie' ? currentUser.movieQuotaLimit : currentUser.tvQuotaLimit) : 0;
-  const onServerInChosen = details ? details.onServer[quality] && type === 'movie' : false;
-  // On the server in every quality this instance offers -> nothing left to wish for.
-  const fullyOnServer = details
-    ? (details.onServer.hd || details.onServer['4k']) &&
-      (!hasHdServer || details.onServer.hd) &&
-      (!has4kServer || details.onServer['4k'])
-    : false;
+  const has4kServer = serverFor('4k');
+  const remaining = currentUser ? remainingQuota(currentUser, type) : 0;
+  const quota = currentUser ? quotaDisplay(currentUser, type, t) : null;
+  const mayWishAtAll = qualityAllowed('hd') || qualityAllowed('4k');
+  const somethingOpen = details ? openFor(details, 'hd') || openFor(details, '4k') : false;
+  const fullyOnServer = details ? (details.onServer.hd || details.onServer['4k']) && !somethingOpen : false;
+
+  const chooseQuality = (q: Quality) => {
+    setQuality(q);
+    if (details) setSelectedSeasons(selectableSeasons(details, q));
+  };
 
   const toggleSeason = (n: number) =>
     setSelectedSeasons((prev) => (prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n].sort((a, b) => a - b)));
@@ -109,8 +126,9 @@ export const TitleDetailModal: React.FC<TitleDetailModalProps> = ({
       });
       const body = (await res.json()) as { request?: MediaRequest; user?: UserAccount; error?: string };
       if (!res.ok || !body.request) throw new Error(body.error || t.errorGeneric);
-      setDetails((prev) => (prev ? { ...prev, existingRequest: body.request } : prev));
       onRequested(body.request, body.user);
+      // Reload so wished seasons are marked and only the remaining ones can be picked.
+      setReloadKey((k) => k + 1);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : t.errorGeneric);
     } finally {
@@ -217,52 +235,26 @@ export const TitleDetailModal: React.FC<TitleDetailModalProps> = ({
               </div>
             )}
 
-            {!details.existingRequest && !fullyOnServer && currentUser && (
-              <>
-                {type === 'series' && details.seasons && details.seasons.length > 0 && (
-                  <div className="mt-6 space-y-3">
-                    <h3 className="font-display text-sm font-semibold text-slate-200">{t.selectSeasons}</h3>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {details.seasons.map((s) => {
-                        const checked = selectedSeasons.includes(s.seasonNumber);
-                        return (
-                          <label
-                            key={s.seasonNumber}
-                            className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs cursor-pointer transition-colors ${
-                              checked ? 'border-[var(--brand-primary)] bg-white/[0.04]' : 'border-white/[0.08] bg-[#0B0F17]'
-                            }`}
-                          >
-                            <span className="flex items-center gap-2">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => toggleSeason(s.seasonNumber)}
-                                className="h-4 w-4 accent-[var(--brand-primary)]"
-                              />
-                              <span className="font-medium text-white">
-                                {t.seasonLabel} {s.seasonNumber}
-                              </span>
-                            </span>
-                            <span className="font-mono text-slate-400 tabular-nums">{s.episodeCount}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
+            {currentUser && !mayWishAtAll && (
+              <p className="mt-6 rounded-lg border border-white/[0.08] bg-[#0B0F17] px-4 py-3 text-xs text-slate-300">
+                {t.noRequestAccess}
+              </p>
+            )}
 
+            {somethingOpen && currentUser && (
+              <>
                 {has4kServer && (
                   <div className="mt-6 space-y-2">
                     <h3 className="font-display text-sm font-semibold text-slate-200">{t.qualityLabel}</h3>
                     <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#0B0F17] p-1">
                       {(['hd', '4k'] as const).map((q) => {
-                        const disabled = (q === 'hd' && !hasHdServer) || (type === 'movie' && details.onServer[q]);
+                        const disabled = !openFor(details, q);
                         return (
                           <button
                             key={q}
                             type="button"
                             disabled={disabled}
-                            onClick={() => setQuality(q)}
+                            onClick={() => chooseQuality(q)}
                             className={`rounded-md px-4 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
                               quality === q ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
                             }`}
@@ -274,16 +266,78 @@ export const TitleDetailModal: React.FC<TitleDetailModalProps> = ({
                     </div>
                   </div>
                 )}
+
+                {type === 'series' && details.seasons && details.seasons.length > 0 && (
+                  <div className="mt-6 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-display text-sm font-semibold text-slate-200">{t.selectSeasons}</h3>
+                      <div className="flex gap-3 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSeasons(selectableSeasons(details, quality))}
+                          className="font-medium hover:underline cursor-pointer"
+                          style={{ color: 'var(--brand-primary)' }}
+                        >
+                          {t.selectAllSeasons}
+                        </button>
+                        <button type="button" onClick={() => setSelectedSeasons([])} className="text-slate-400 hover:text-slate-200 cursor-pointer">
+                          {t.selectNoSeasons}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {details.seasons.map((s) => {
+                        const onServerNow = details.serverSeasons?.[quality]?.includes(s.seasonNumber);
+                        const wished = details.requestedSeasons?.[quality]?.includes(s.seasonNumber);
+                        const blocked = onServerNow || wished;
+                        const checked = !blocked && selectedSeasons.includes(s.seasonNumber);
+                        return (
+                          <label
+                            key={s.seasonNumber}
+                            className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                              blocked
+                                ? 'border-white/[0.06] bg-[#0B0F17] opacity-60 cursor-not-allowed'
+                                : checked
+                                  ? 'border-[var(--brand-primary)] bg-white/[0.04] cursor-pointer'
+                                  : 'border-white/[0.08] bg-[#0B0F17] cursor-pointer'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <input
+                                type="checkbox"
+                                disabled={blocked}
+                                checked={checked || Boolean(blocked)}
+                                onChange={() => toggleSeason(s.seasonNumber)}
+                                className="h-4 w-4 shrink-0 accent-[var(--brand-primary)]"
+                              />
+                              <span className="min-w-0">
+                                <span className="block font-medium text-white">
+                                  {t.seasonLabel} {s.seasonNumber}
+                                </span>
+                                <span className="block text-[10px] text-slate-400">
+                                  {onServerNow
+                                    ? t.seasonOnServer
+                                    : wished
+                                      ? t.seasonRequested
+                                      : `${s.episodeCount} ${t.episodesLabel}${s.airDate ? ` · ${s.airDate.slice(0, 4)}` : ''}`}
+                                </span>
+                              </span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </>
             )}
 
             <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-white/[0.08] pt-5">
-              {currentUser ? (
+              {currentUser && quota ? (
                 <div className="text-xs text-slate-300">
                   <span>{type === 'movie' ? t.quotaMoviesRemaining : t.quotaSeriesRemaining}: </span>
-                  <span className="font-mono font-semibold text-white tabular-nums">
-                    {remainingQuota} {t.quotaOf} {totalQuota}
-                  </span>
+                  <span className="font-mono font-semibold text-white tabular-nums">{quota.main}</span>
+                  {quota.tail && <span className="text-slate-400"> {quota.tail}</span>}
                 </div>
               ) : (
                 <div className="text-xs text-slate-400">{t.plexAuthDescription}</div>
@@ -300,6 +354,25 @@ export const TitleDetailModal: React.FC<TitleDetailModalProps> = ({
                   >
                     {t.signInPlex}
                   </button>
+                ) : somethingOpen ? (
+                  <button
+                    type="button"
+                    disabled={
+                      submitting ||
+                      remaining <= 0 ||
+                      !openFor(details, quality) ||
+                      (type === 'series' && selectedSeasons.length === 0)
+                    }
+                    onClick={() => void submit()}
+                    className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                    style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
+                  >
+                    {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                    <span>
+                      {remaining <= 0 ? t.requestQuotaExhausted : t.requestAction}
+                      {quality === '4k' ? ' · 4K' : ''}
+                    </span>
+                  </button>
                 ) : details.existingRequest ? (
                   <span
                     className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-4 py-2 text-xs font-semibold"
@@ -314,27 +387,7 @@ export const TitleDetailModal: React.FC<TitleDetailModalProps> = ({
                     <CheckCircle2 className="h-4 w-4" />
                     {formatServerText(t.alreadyOnServer, serverName)}
                   </span>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={
-                      submitting ||
-                      remainingQuota <= 0 ||
-                      onServerInChosen ||
-                      (type === 'series' && selectedSeasons.length === 0) ||
-                      (quality === 'hd' ? !hasHdServer : !has4kServer)
-                    }
-                    onClick={() => void submit()}
-                    className="inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-45 cursor-pointer whitespace-nowrap"
-                    style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
-                  >
-                    {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                    <span>
-                      {remainingQuota <= 0 ? t.requestQuotaExhausted : t.requestAction}
-                      {quality === '4k' ? ' · 4K' : ''}
-                    </span>
-                  </button>
-                )}
+                ) : null}
               </div>
             </div>
           </div>

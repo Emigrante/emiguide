@@ -88,6 +88,17 @@ export interface TranslationDict {
   discoverNotConfigured: string;
   requestedBadge: string;
   searchResultsFor: string;
+  quotaUnlimited: string;
+  quotaPerDay: string;
+  quotaPerWeek: string;
+  quotaPerMonth: string;
+  quotaPerYear: string;
+  noRequestAccess: string;
+  selectAllSeasons: string;
+  selectNoSeasons: string;
+  seasonOnServer: string;
+  seasonRequested: string;
+  tabEmail: string;
   // Title details & requesting
   synopsisHeading: string;
   selectSeasons: string;
@@ -224,6 +235,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     discoverNotConfigured: 'TMDB er ikke satt opp. Administrator må legge inn en TMDB API-nøkkel i Adminpanelet.',
     requestedBadge: 'Ønsket',
     searchResultsFor: 'Søkeresultater for «{q}»',
+    quotaUnlimited: 'Ubegrenset',
+    quotaPerDay: 'per dag',
+    quotaPerWeek: 'per uke',
+    quotaPerMonth: 'per måned',
+    quotaPerYear: 'per år',
+    noRequestAccess: 'Du har ikke tilgang til å ønske dette. Kontakt administrator.',
+    selectAllSeasons: 'Velg alle',
+    selectNoSeasons: 'Fjern alle',
+    seasonOnServer: 'På serveren',
+    seasonRequested: 'Ønsket',
+    tabEmail: 'E-post',
     synopsisHeading: 'Handling',
     selectSeasons: 'Velg sesonger',
     requestAction: 'Send ønske',
@@ -355,6 +377,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     discoverNotConfigured: 'TMDB är inte konfigurerat. Administratören måste lägga in en TMDB API-nyckel i Adminpanelen.',
     requestedBadge: 'Önskad',
     searchResultsFor: 'Sökresultat för ”{q}”',
+    quotaUnlimited: 'Obegränsad',
+    quotaPerDay: 'per dag',
+    quotaPerWeek: 'per vecka',
+    quotaPerMonth: 'per månad',
+    quotaPerYear: 'per år',
+    noRequestAccess: 'Du har inte behörighet att önska detta. Kontakta administratören.',
+    selectAllSeasons: 'Välj alla',
+    selectNoSeasons: 'Avmarkera alla',
+    seasonOnServer: 'På servern',
+    seasonRequested: 'Önskad',
+    tabEmail: 'E-post',
     synopsisHeading: 'Handling',
     selectSeasons: 'Välj säsonger',
     requestAction: 'Skicka önskemål',
@@ -486,6 +519,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     discoverNotConfigured: 'TMDB er ikke sat op. Administratoren skal tilføje en TMDB API-nøgle i Adminpanelet.',
     requestedBadge: 'Ønsket',
     searchResultsFor: 'Søgeresultater for »{q}«',
+    quotaUnlimited: 'Ubegrænset',
+    quotaPerDay: 'pr. dag',
+    quotaPerWeek: 'pr. uge',
+    quotaPerMonth: 'pr. måned',
+    quotaPerYear: 'pr. år',
+    noRequestAccess: 'Du har ikke adgang til at ønske dette. Kontakt administratoren.',
+    selectAllSeasons: 'Vælg alle',
+    selectNoSeasons: 'Fravælg alle',
+    seasonOnServer: 'På serveren',
+    seasonRequested: 'Ønsket',
+    tabEmail: 'E-mail',
     synopsisHeading: 'Handling',
     selectSeasons: 'Vælg sæsoner',
     requestAction: 'Send ønske',
@@ -617,6 +661,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     discoverNotConfigured: 'TMDB:tä ei ole määritetty. Ylläpitäjän on lisättävä TMDB API -avain hallintapaneelissa.',
     requestedBadge: 'Toivottu',
     searchResultsFor: 'Hakutulokset: ”{q}”',
+    quotaUnlimited: 'Rajoittamaton',
+    quotaPerDay: 'päivässä',
+    quotaPerWeek: 'viikossa',
+    quotaPerMonth: 'kuukaudessa',
+    quotaPerYear: 'vuodessa',
+    noRequestAccess: 'Sinulla ei ole oikeutta toivoa tätä. Ota yhteyttä ylläpitäjään.',
+    selectAllSeasons: 'Valitse kaikki',
+    selectNoSeasons: 'Poista valinnat',
+    seasonOnServer: 'Palvelimella',
+    seasonRequested: 'Toivottu',
+    tabEmail: 'Sähköposti',
     synopsisHeading: 'Juoni',
     selectSeasons: 'Valitse kaudet',
     requestAction: 'Lähetä toive',
@@ -748,6 +803,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     discoverNotConfigured: 'TMDB is not set up. The administrator needs to add a TMDB API key in the Admin panel.',
     requestedBadge: 'Wished',
     searchResultsFor: 'Search results for “{q}”',
+    quotaUnlimited: 'Unlimited',
+    quotaPerDay: 'per day',
+    quotaPerWeek: 'per week',
+    quotaPerMonth: 'per month',
+    quotaPerYear: 'per year',
+    noRequestAccess: 'You do not have access to wish for this. Contact the administrator.',
+    selectAllSeasons: 'Select all',
+    selectNoSeasons: 'Clear all',
+    seasonOnServer: 'On server',
+    seasonRequested: 'Wished',
+    tabEmail: 'E-mail',
     synopsisHeading: 'Overview',
     selectSeasons: 'Select seasons',
     requestAction: 'Send wish',

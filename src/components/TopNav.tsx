@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Bell, Globe, LogIn, LogOut, Shield, User as UserIcon } from 'lucide-react';
 import type { AppNotification, BrandingConfig, LanguageCode, UserAccount } from '../types';
 import { SUPPORTED_LANGUAGES, type TranslationDict } from '../i18n/translations';
+import { quotaDisplay } from '../utils/quota';
 
 export type ActiveView = 'guide' | 'discover' | 'requests' | 'admin';
 
@@ -269,20 +270,18 @@ export const TopNav: React.FC<TopNavProps> = ({
                     </p>
                   </div>
                   <div className="space-y-1.5 text-xs text-slate-300 pb-2.5 mb-2 border-b border-white/[0.08] tabular-nums">
-                    <div className="flex justify-between">
-                      <span>{t.quotaMoviesRemaining}</span>
-                      <span className="font-mono font-semibold text-white">
-                        {Math.max(0, currentUser.movieQuotaLimit - currentUser.movieQuotaUsed)} {t.quotaOf}{' '}
-                        {currentUser.movieQuotaLimit}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>{t.quotaSeriesRemaining}</span>
-                      <span className="font-mono font-semibold text-white">
-                        {Math.max(0, currentUser.tvQuotaLimit - currentUser.tvQuotaUsed)} {t.quotaOf}{' '}
-                        {currentUser.tvQuotaLimit}
-                      </span>
-                    </div>
+                    {(['movie', 'series'] as const).map((type) => {
+                      const q = quotaDisplay(currentUser, type, t);
+                      return (
+                        <div key={type} className="flex justify-between gap-3">
+                          <span>{type === 'movie' ? t.quotaMoviesRemaining : t.quotaSeriesRemaining}</span>
+                          <span className="text-right">
+                            <span className="font-mono font-semibold text-white">{q.main}</span>
+                            {q.tail && <span className="block text-[10px] text-slate-400">{q.tail}</span>}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                   <button
                     type="button"

@@ -6,6 +6,7 @@ import type {
   ArrServiceKey,
   BrandingConfig,
   DiscoverResponse,
+  EmailEvent,
   LanguageCode,
   MediaRequest,
   MediaType,
@@ -15,8 +16,19 @@ import type {
   TitleDetails,
   UserAccount,
 } from './src/types.ts';
-import { addMovie, addSeries, getArrOptions, getLibraryIndex, serviceFor, type LibraryIndex } from './server/arr.ts';
+import { SAMPLE_MACRO_VALUES, renderTemplate } from './src/utils/emailTemplate.ts';
+import {
+  addMovie,
+  addSeries,
+  getArrOptions,
+  getLibraryIndex,
+  serviceFor,
+  seriesSeasonsOnServer,
+  type LibraryIndex,
+} from './server/arr.ts';
 import { decryptSecret, encryptSecret, generateToken, secretsMatch } from './server/crypto.ts';
+import { applyEmailPatch, requestMacroValues, sendEmail, sendRequestEmail, toPublicEmail } from './server/email.ts';
+import { canRequest, mergePermissions, mergeQuota, publicUser, quotaRemaining } from './server/quota.ts';
 import { buildGuide } from './server/guide.ts';
 import { clearCache } from './server/http.ts';
 import {
@@ -31,7 +43,9 @@ import {
   testServiceConnection,
 } from './server/integrations.ts';
 import {
+  ALL_PERMISSIONS,
   ARR_SERVICES,
+  UNLIMITED_QUOTA,
   VALID_LANGS,
   appendLog,
   isEndpointReady,
@@ -144,7 +158,7 @@ async function startServer() {
       : [];
 
     res.json({
-      currentUser,
+      currentUser: currentUser ? publicUser(db, currentUser) : null,
       ownerClaimed: Boolean(db.ownerPlexId),
       discoveredPlexServers: isAdmin ? toPublicDiscoveredServers(db) : [],
       branding: db.branding,
@@ -152,8 +166,9 @@ async function startServer() {
       capabilities: capabilities(db),
       requests: isAdmin ? db.requests : currentUser ? db.requests.filter((r) => r.userId === currentUser.id) : [],
       notifications: userNotifications,
-      users: isAdmin ? db.users : [],
+      users: isAdmin ? db.users.map((u) => publicUser(db, u)) : [],
       integrations: isAdmin ? toPublicIntegrations(db) : null,
+      email: isAdmin ? toPublicEmail(db) : null,
       logs: isAdmin ? db.logs.slice(0, 40) : [],
     });
   });
@@ -264,18 +279,21 @@ async function startServer() {
           u.plexId === result.user!.plexId || u.username.toLowerCase() === result.user!.username.toLowerCase()
       );
       if (!user) {
+        const isAdminUser = isFirstOwnerClaim || isOwner || db.users.length === 0;
         user = {
           id: `usr-${Date.now()}`,
           plexId: result.user.plexId,
           username: result.user.username,
           email: result.user.email,
           avatarInitials: result.user.username.slice(0, 2).toUpperCase(),
-          role: isFirstOwnerClaim || isOwner || db.users.length === 0 ? 'admin' : 'user',
+          role: isAdminUser ? 'admin' : 'user',
           hasPlexServerAccess: true,
           language: null,
-          movieQuotaLimit: db.settings.defaultMovieQuota,
+          // The owner may wish for anything; everyone else starts with the defaults from the admin panel.
+          movieQuota: { ...(isAdminUser ? UNLIMITED_QUOTA : db.settings.defaultMovieQuota) },
+          tvQuota: { ...(isAdminUser ? UNLIMITED_QUOTA : db.settings.defaultTvQuota) },
+          permissions: { ...(isAdminUser ? ALL_PERMISSIONS : db.settings.defaultPermissions) },
           movieQuotaUsed: 0,
-          tvQuotaLimit: db.settings.defaultTvQuota,
           tvQuotaUsed: 0,
           lastLoginAt: new Date().toISOString(),
         };
@@ -295,7 +313,7 @@ async function startServer() {
       saveStore(db);
 
       setSessionCookie(res, sid);
-      res.json({ authenticated: true, sessionId: sid, user, ownerClaimed: true });
+      res.json({ authenticated: true, sessionId: sid, user: publicUser(db, user), ownerClaimed: true });
     } catch (err) {
       res.status(502).json({ error: err instanceof Error ? err.message : 'Plex auth poll error' });
     }
@@ -331,7 +349,7 @@ async function startServer() {
     appendLog(db, 'info', 'auth', `Active session switched to ${user.username} (${user.role}).`);
     saveStore(db);
     setSessionCookie(res, sid);
-    res.json({ sessionId: sid, user });
+    res.json({ sessionId: sid, user: publicUser(db, user) });
   });
 
   app.post('/api/auth/logout', (req, res) => {
@@ -447,6 +465,16 @@ async function startServer() {
         onServer: onServer(index, type, tmdbId, details.tvdbId),
         existingRequest: existing && (user.role === 'admin' || existing.userId === user.id) ? existing : existing ? { ...existing, username: '' } : undefined,
       };
+      if (type === 'series') {
+        body.serverSeasons = await seriesSeasonsOnServer(db, details.tvdbId);
+        const active = db.requests.filter(
+          (r) => r.mediaType === 'series' && r.tmdbId === tmdbId && r.status !== 'declined' && r.status !== 'failed'
+        );
+        body.requestedSeasons = {
+          hd: [...new Set(active.filter((r) => !r.is4k).flatMap((r) => r.requestedSeasons || []))],
+          '4k': [...new Set(active.filter((r) => r.is4k).flatMap((r) => r.requestedSeasons || []))],
+        };
+      }
       res.json(body);
     } catch (err) {
       res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke hente detaljer' });
@@ -485,15 +513,18 @@ async function startServer() {
       return;
     }
 
-    if (mediaType === 'movie' && user.movieQuotaUsed >= user.movieQuotaLimit) {
-      res.status(429).json({ error: 'Filmkvote oppbrukt for denne perioden' });
+    if (!canRequest(user, mediaType, wants4k)) {
+      const what = `${mediaType === 'movie' ? 'filmer' : 'serier'}${wants4k ? ' i 4K' : ''}`;
+      res.status(403).json({ error: `Du har ikke tilgang til å ønske ${what}` });
       return;
     }
-    if (mediaType === 'series' && user.tvQuotaUsed >= user.tvQuotaLimit) {
-      res.status(429).json({ error: 'Seriekvote oppbrukt for denne perioden' });
+    if (quotaRemaining(db, user, mediaType) <= 0) {
+      res.status(429).json({
+        error: `${mediaType === 'movie' ? 'Filmkvoten' : 'Seriekvoten'} er brukt opp for denne perioden`,
+      });
       return;
     }
-    const duplicate = db.requests.find(
+    const activeSameTitle = db.requests.filter(
       (r) =>
         r.mediaType === mediaType &&
         r.tmdbId === Number(tmdbId) &&
@@ -501,8 +532,22 @@ async function startServer() {
         r.status !== 'declined' &&
         r.status !== 'failed'
     );
+    // Movies: one active wish. Series: a new wish is fine as long as it asks for other seasons.
+    const requestedNow = (seasons || []).filter((n) => Number.isInteger(n) && n > 0);
+    const duplicate = activeSameTitle.find(
+      (r) =>
+        mediaType === 'movie' ||
+        !requestedNow.length ||
+        !r.requestedSeasons?.length ||
+        requestedNow.some((n) => r.requestedSeasons!.includes(n))
+    );
     if (duplicate) {
-      res.status(409).json({ error: 'Det finnes allerede et ønske for denne tittelen' });
+      res.status(409).json({
+        error:
+          mediaType === 'series'
+            ? 'Det finnes allerede et ønske for en eller flere av disse sesongene'
+            : 'Det finnes allerede et ønske for denne tittelen',
+      });
       return;
     }
 
@@ -524,7 +569,17 @@ async function startServer() {
     }
 
     const nowIso = new Date().toISOString();
-    const validSeasons = (seasons || []).filter((n) => Number.isInteger(n) && n > 0);
+    let validSeasons = requestedNow;
+    if (mediaType === 'series') {
+      // Leave out seasons that are already on the chosen server.
+      const onServerSeasons = (await seriesSeasonsOnServer(db, details.tvdbId))[wants4k ? '4k' : 'hd'];
+      const wanted = validSeasons.length ? validSeasons : (details.seasons || []).map((s) => s.seasonNumber);
+      validSeasons = wanted.filter((n) => !onServerSeasons.includes(n));
+      if (!validSeasons.length) {
+        res.status(409).json({ error: 'De valgte sesongene finnes allerede på serveren' });
+        return;
+      }
+    }
     const record: MediaRequest = {
       id: `req-${Date.now()}`,
       tmdbId: details.tmdbId,
@@ -537,20 +592,12 @@ async function startServer() {
       username: user.username,
       status: 'pending',
       is4k: wants4k,
-      requestedSeasons:
-        mediaType === 'series'
-          ? validSeasons.length
-            ? validSeasons
-            : (details.seasons || []).map((s) => s.seasonNumber)
-          : undefined,
+      requestedSeasons: mediaType === 'series' ? validSeasons : undefined,
       createdAt: nowIso,
       updatedAt: nowIso,
       approvedAt: null,
       availableAt: null,
     };
-
-    if (mediaType === 'movie') user.movieQuotaUsed += 1;
-    else user.tvQuotaUsed += 1;
 
     db.requests.unshift(record);
     db.notifications.unshift({
@@ -567,7 +614,8 @@ async function startServer() {
     });
     appendLog(db, 'info', 'system', `${user.username} ønsket "${record.mediaTitle}"${wants4k ? ' (4K)' : ''}.`);
     saveStore(db);
-    res.status(201).json({ request: record, user });
+    void sendRequestEmail(db, 'request_created', record);
+    res.status(201).json({ request: record, user: publicUser(db, user) });
   });
 
   app.post('/api/notifications/read', (req, res) => {
@@ -689,8 +737,11 @@ async function startServer() {
       }
       db.settings.guideDaysAhead = days;
     }
-    if (body.defaultMovieQuota !== undefined) db.settings.defaultMovieQuota = Math.max(0, Math.round(Number(body.defaultMovieQuota) || 0));
-    if (body.defaultTvQuota !== undefined) db.settings.defaultTvQuota = Math.max(0, Math.round(Number(body.defaultTvQuota) || 0));
+    if (body.defaultMovieQuota) db.settings.defaultMovieQuota = mergeQuota(db.settings.defaultMovieQuota, body.defaultMovieQuota);
+    if (body.defaultTvQuota) db.settings.defaultTvQuota = mergeQuota(db.settings.defaultTvQuota, body.defaultTvQuota);
+    if (body.defaultPermissions) {
+      db.settings.defaultPermissions = mergePermissions(db.settings.defaultPermissions, body.defaultPermissions);
+    }
     appendLog(db, 'info', 'system', `Systeminnstillinger oppdatert (språk ${db.settings.defaultLanguage}, guide ${db.settings.guideDaysAhead} dager).`);
     saveStore(db);
     res.json(db.settings);
@@ -893,6 +944,7 @@ async function startServer() {
         reqRecord.approvedAt = nowIso;
         reqRecord.statusMessage = undefined;
         createNotificationForRequestEvent(db, reqRecord, targetUser, 'request_approved');
+        void sendRequestEmail(db, 'request_approved', reqRecord);
         appendLog(db, 'info', reqRecord.mediaType === 'movie' ? 'radarr' : 'sonarr', `"${reqRecord.mediaTitle}" lagt til i ${service} og søk startet.`);
         clearCache('arr:');
         clearCache('guide:');
@@ -909,14 +961,10 @@ async function startServer() {
     } else if (status === 'available') {
       markRequestAvailable(db, reqRecord);
     } else if (status === 'declined') {
-      if (reqRecord.status === 'pending' || reqRecord.status === 'failed') {
-        // Give the quota back for requests that never reached Sonarr/Radarr.
-        if (targetUser) {
-          if (reqRecord.mediaType === 'movie') targetUser.movieQuotaUsed = Math.max(0, targetUser.movieQuotaUsed - 1);
-          else targetUser.tvQuotaUsed = Math.max(0, targetUser.tvQuotaUsed - 1);
-        }
-      }
+      // Declined wishes no longer count towards the quota (usage is computed from the wishes).
       reqRecord.status = 'declined';
+      reqRecord.updatedAt = nowIso;
+      void sendRequestEmail(db, 'request_declined', reqRecord);
     }
     reqRecord.updatedAt = nowIso;
     saveStore(db);
@@ -934,10 +982,64 @@ async function startServer() {
     const body = req.body as Partial<UserAccount>;
     if (body.role === 'admin' || body.role === 'user') target.role = body.role;
     if (typeof body.hasPlexServerAccess === 'boolean') target.hasPlexServerAccess = body.hasPlexServerAccess;
-    if (typeof body.movieQuotaLimit === 'number') target.movieQuotaLimit = Math.max(0, body.movieQuotaLimit);
-    if (typeof body.tvQuotaLimit === 'number') target.tvQuotaLimit = Math.max(0, body.tvQuotaLimit);
+    if (body.movieQuota) target.movieQuota = mergeQuota(target.movieQuota, body.movieQuota);
+    if (body.tvQuota) target.tvQuota = mergeQuota(target.tvQuota, body.tvQuota);
+    if (body.permissions) target.permissions = mergePermissions(target.permissions, body.permissions);
     saveStore(db);
-    res.json(target);
+    res.json(publicUser(db, target));
+  });
+
+  // --- E-mail settings ---
+  app.patch('/api/admin/email', (req, res) => {
+    const db = loadStore();
+    if (!requireAdmin(req, res, db)) return;
+    db.email = applyEmailPatch(db.email, req.body);
+    appendLog(db, 'info', 'email', `E-postinnstillinger lagret (${db.email.enabled ? 'på' : 'av'}, ${db.email.provider}).`);
+    saveStore(db);
+    res.json(toPublicEmail(db));
+  });
+
+  /**
+   * Sends a test e-mail with the settings typed in the form (not saved). With `event`, the template
+   * for that event is rendered with example values (or a real wish when `requestId` is given).
+   */
+  app.post('/api/admin/email/test', async (req, res) => {
+    const db = loadStore();
+    const admin = requireAdmin(req, res, db);
+    if (!admin) return;
+    const { settings, to, event, requestId } = req.body as {
+      settings?: unknown;
+      to?: string;
+      event?: EmailEvent;
+      requestId?: string;
+    };
+    const effective = applyEmailPatch(db.email, settings);
+    const recipient = (to || admin.email || '').trim();
+    if (!recipient.includes('@')) {
+      res.status(400).json({ ok: false, message: 'Skriv inn en gyldig mottakeradresse' });
+      return;
+    }
+    try {
+      let subject = `Testepost fra ${db.branding.appName}`;
+      let text = `Dette er en test av e-postinnstillingene i ${db.branding.appName}.\n\nFungerer dette, er alt klart.`;
+      if (event && effective.templates[event]) {
+        const sample = db.requests.find((r) => r.id === requestId);
+        const values = sample
+          ? await requestMacroValues(db, sample)
+          : { ...SAMPLE_MACRO_VALUES, servernavn: db.branding.serverName || 'Plex', appnavn: db.branding.appName, lenke: effective.publicUrl || SAMPLE_MACRO_VALUES.lenke };
+        subject = `[Test] ${renderTemplate(effective.templates[event].subject, values).replace(/\s+/g, ' ')}`;
+        text = renderTemplate(effective.templates[event].body, values);
+      }
+      await sendEmail(effective, [recipient], subject, text);
+      appendLog(db, 'info', 'email', `Testepost sendt til ${recipient}.`);
+      saveStore(db);
+      res.json({ ok: true, message: `Testepost sendt til ${recipient}` });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Ukjent feil';
+      appendLog(db, 'warn', 'email', `Testepost feilet: ${message}`);
+      saveStore(db);
+      res.json({ ok: false, message });
+    }
   });
 
   // --- Webhook receivers (Sonarr, Radarr, Plex) ---

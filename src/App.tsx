@@ -4,6 +4,7 @@ import type {
   BootstrapPayload,
   BrandingConfig,
   DiscoveredPlexServer,
+  EmailSettingsView,
   IntegrationsPublicView,
   LanguageCode,
   MediaRequest,
@@ -32,8 +33,9 @@ const LOGGED_OUT_KEY = 'medianexus_logged_out';
 const DEFAULT_SETTINGS: SystemSettings = {
   defaultLanguage: 'no',
   guideDaysAhead: 14,
-  defaultMovieQuota: 5,
-  defaultTvQuota: 3,
+  defaultMovieQuota: { limit: 5, period: 'month', unlimited: false },
+  defaultTvQuota: { limit: 3, period: 'month', unlimited: false },
+  defaultPermissions: { movie: true, movie4k: false, series: true, series4k: false },
 };
 
 function storedLanguage(): LanguageCode | null {
@@ -73,6 +75,7 @@ export default function App() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationsPublicView | null>(null);
+  const [email, setEmail] = useState<EmailSettingsView | null>(null);
   const [logs, setLogs] = useState<OperationalLog[]>([]);
 
   const [selectedTitle, setSelectedTitle] = useState<{ type: MediaType; tmdbId: number } | null>(null);
@@ -122,6 +125,7 @@ export default function App() {
       setNotifications(data.notifications);
       setUsers(data.users);
       setIntegrations(data.integrations);
+      setEmail(data.email);
       setLogs(data.logs);
     } finally {
       setLoading(false);
@@ -248,6 +252,29 @@ export default function App() {
       };
       if (data.integrations) setIntegrations(data.integrations);
       return { ok: Boolean(data.ok), message: data.message || data.error || t.errorGeneric, unsaved: data.unsaved };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error ? err.message : t.errorGeneric };
+    }
+  };
+
+  /** Saves e-mail settings; returns false (and shows the error) when the server refuses. */
+  const handleSaveEmail = async (patch: Record<string, unknown>) => {
+    const res = await fetch('/api/admin/email', { method: 'PATCH', headers: jsonHeaders(), body: JSON.stringify(patch) });
+    const data = (await res.json().catch(() => ({}))) as EmailSettingsView & { error?: string };
+    if (!res.ok) {
+      showToast(data.error || t.errorGeneric, false);
+      return false;
+    }
+    setEmail(data);
+    return true;
+  };
+
+  /** Sends a test e-mail with the (unsaved) form values. */
+  const handleTestEmail = async (body: Record<string, unknown>) => {
+    try {
+      const res = await fetch('/api/admin/email/test', { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body) });
+      const data = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+      return { ok: Boolean(data.ok), message: data.message || data.error || t.errorGeneric };
     } catch (err) {
       return { ok: false, message: err instanceof Error ? err.message : t.errorGeneric };
     }
@@ -400,6 +427,9 @@ export default function App() {
             requestHeaders={requestHeaders}
             onSaveIntegrations={handleSaveIntegrations}
             onSaveSettings={handleSaveSettings}
+            email={email}
+            onSaveEmail={handleSaveEmail}
+            onTestEmail={handleTestEmail}
             onSelectPlexServer={handleSelectPlexServer}
             onResetFreshSetup={handleResetFreshSetup}
             onOpenAuthModal={() => setAuthModalOpen(true)}

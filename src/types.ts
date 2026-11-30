@@ -11,6 +11,23 @@ export type ArrServiceKey = 'sonarr' | 'sonarr4k' | 'radarr' | 'radarr4k';
 
 export type ServiceKey = 'plex' | 'tmdb' | ArrServiceKey;
 
+export type QuotaPeriod = 'day' | 'week' | 'month' | 'year';
+
+/** How many wishes a user may send per calendar period (or unlimited). */
+export interface QuotaSetting {
+  limit: number;
+  period: QuotaPeriod;
+  unlimited: boolean;
+}
+
+/** What a user is allowed to wish for. */
+export interface RequestPermissions {
+  movie: boolean;
+  movie4k: boolean;
+  series: boolean;
+  series4k: boolean;
+}
+
 export interface UserAccount {
   id: string;
   plexId: string;
@@ -21,9 +38,11 @@ export interface UserAccount {
   hasPlexServerAccess: boolean;
   /** Personal language override. null = follow the system language chosen by the admin. */
   language: LanguageCode | null;
-  movieQuotaLimit: number;
+  movieQuota: QuotaSetting;
+  tvQuota: QuotaSetting;
+  permissions: RequestPermissions;
+  /** Computed by the server: wishes counted in the current quota period. */
   movieQuotaUsed: number;
-  tvQuotaLimit: number;
   tvQuotaUsed: number;
   lastLoginAt: string;
 }
@@ -84,8 +103,38 @@ export interface BrandingConfig {
 export interface SystemSettings {
   defaultLanguage: LanguageCode;
   guideDaysAhead: number;
-  defaultMovieQuota: number;
-  defaultTvQuota: number;
+  defaultMovieQuota: QuotaSetting;
+  defaultTvQuota: QuotaSetting;
+  /** Access given to users the first time they sign in. */
+  defaultPermissions: RequestPermissions;
+}
+
+// --- E-mail ---
+
+export type EmailEvent = 'request_created' | 'request_approved' | 'request_declined' | 'request_available';
+
+export interface EmailTemplate {
+  enabled: boolean;
+  subject: string;
+  body: string;
+}
+
+export interface EmailSettingsView {
+  enabled: boolean;
+  provider: 'gmail' | 'smtp';
+  host: string;
+  port: number;
+  security: 'ssl' | 'starttls' | 'none';
+  username: string;
+  hasPassword: boolean;
+  maskedPassword: string;
+  fromName: string;
+  fromAddress: string;
+  /** Comma separated. Empty = the e-mail addresses of all administrators. */
+  adminRecipients: string;
+  /** Address of this portal, used for links in e-mails. */
+  publicUrl: string;
+  templates: Record<EmailEvent, EmailTemplate>;
 }
 
 export interface ServiceEndpointView {
@@ -134,7 +183,7 @@ export interface ArrOptions {
 export interface OperationalLog {
   id: string;
   level: 'info' | 'warn' | 'error';
-  source: 'plex' | 'tmdb' | 'sonarr' | 'radarr' | 'ntfy' | 'auth' | 'system';
+  source: 'plex' | 'tmdb' | 'sonarr' | 'radarr' | 'ntfy' | 'email' | 'auth' | 'system';
   message: string;
   createdAt: string;
 }
@@ -156,6 +205,7 @@ export interface BootstrapPayload {
   notifications: AppNotification[];
   users: UserAccount[];
   integrations: IntegrationsPublicView | null;
+  email: EmailSettingsView | null;
   logs: OperationalLog[];
 }
 
@@ -250,5 +300,10 @@ export interface TitleDetails {
   status?: string;
   seasons?: Array<{ seasonNumber: number; episodeCount: number; name?: string; airDate?: string }>;
   onServer: { hd: boolean; '4k': boolean };
+  /** Series: seasons already monitored in Sonarr (regular / 4K). */
+  serverSeasons?: { hd: number[]; '4k': number[] };
+  releaseDate?: string;
+  /** Series: seasons that already have an active wish (regular / 4K). */
+  requestedSeasons?: { hd: number[]; '4k': number[] };
   existingRequest?: MediaRequest;
 }

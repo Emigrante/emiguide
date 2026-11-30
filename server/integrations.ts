@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { ArrServiceKey, MediaRequest, ServiceKey, UserAccount } from '../src/types.ts';
 import { arrKind, isRequestComplete, serviceFor, testArr } from './arr.ts';
 import { decryptSecret, encryptSecret } from './crypto.ts';
+import { sendRequestEmail } from './email.ts';
 import { cleanBaseUrl, clearCache, fetchWithTimeout } from './http.ts';
 import { ARR_SERVICES, appendLog, isEndpointReady, type StoredDatabase, type StoredPlexServer } from './store.ts';
 import { testTmdb } from './tmdb.ts';
@@ -275,6 +276,7 @@ export function markRequestAvailable(db: StoredDatabase, req: MediaRequest): voi
     db.users.find((u) => u.id === req.userId),
     'media_available'
   );
+  void sendRequestEmail(db, 'request_available', req);
 }
 
 /** Checks approved/downloading requests against Sonarr/Radarr and marks finished ones as available. */

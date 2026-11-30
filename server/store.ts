@@ -10,9 +10,14 @@ import type {
   LanguageCode,
   MediaRequest,
   OperationalLog,
+  EmailEvent,
+  EmailTemplate,
+  QuotaSetting,
+  RequestPermissions,
   SystemSettings,
   UserAccount,
 } from '../src/types.ts';
+import { DEFAULT_EMAIL_TEMPLATES } from '../src/utils/emailTemplate.ts';
 import { decryptSecret, encryptSecret, generateToken, maskSecret } from './crypto.ts';
 
 export const VALID_LANGS: LanguageCode[] = ['no', 'sv', 'da', 'fi', 'en'];
@@ -32,8 +37,24 @@ export interface StoredPlexServer extends DiscoveredPlexServer {
   accessTokenEncrypted?: string;
 }
 
+export interface StoredEmailSettings {
+  enabled: boolean;
+  provider: 'gmail' | 'smtp';
+  host: string;
+  port: number;
+  security: 'ssl' | 'starttls' | 'none';
+  username: string;
+  passwordEncrypted: string;
+  fromName: string;
+  fromAddress: string;
+  adminRecipients: string;
+  publicUrl: string;
+  templates: Record<EmailEvent, EmailTemplate>;
+}
+
 export interface StoredDatabase {
   ownerPlexId: string | null;
+  email: StoredEmailSettings;
   discoveredPlexServers: StoredPlexServer[];
   users: UserAccount[];
   branding: BrandingConfig;
@@ -68,9 +89,37 @@ const STORE_PATH = path.join(DATA_DIR, 'store.json');
 export const DEFAULT_SETTINGS: SystemSettings = {
   defaultLanguage: 'no',
   guideDaysAhead: 14,
-  defaultMovieQuota: 5,
-  defaultTvQuota: 3,
+  defaultMovieQuota: { limit: 5, period: 'month', unlimited: false },
+  defaultTvQuota: { limit: 3, period: 'month', unlimited: false },
+  defaultPermissions: { movie: true, movie4k: false, series: true, series4k: false },
 };
+
+export const UNLIMITED_QUOTA: QuotaSetting = { limit: 0, period: 'month', unlimited: true };
+export const ALL_PERMISSIONS: RequestPermissions = { movie: true, movie4k: true, series: true, series4k: true };
+
+export function defaultEmailSettings(): StoredEmailSettings {
+  return {
+    enabled: false,
+    provider: 'gmail',
+    host: '',
+    port: 587,
+    security: 'starttls',
+    username: '',
+    passwordEncrypted: '',
+    fromName: 'MediaNexus',
+    fromAddress: '',
+    adminRecipients: '',
+    publicUrl: '',
+    templates: structuredClone(DEFAULT_EMAIL_TEMPLATES),
+  };
+}
+
+/** A quota from an older version stored only the number. */
+function toQuota(value: unknown, fallback: QuotaSetting): QuotaSetting {
+  if (typeof value === 'number') return { limit: Math.max(0, value), period: 'month', unlimited: false };
+  if (value && typeof value === 'object') return { ...fallback, ...(value as Partial<QuotaSetting>) };
+  return { ...fallback };
+}
 
 function emptyEndpoint(extra: Record<string, string | number | boolean> = {}): StoredIntegrationEndpoint {
   return {
@@ -98,10 +147,11 @@ function createSeedStore(): StoredDatabase {
       role: 'admin',
       hasPlexServerAccess: true,
       language: null,
-      movieQuotaLimit: 10,
-      movieQuotaUsed: 1,
-      tvQuotaLimit: 5,
-      tvQuotaUsed: 1,
+      movieQuota: { ...UNLIMITED_QUOTA },
+      tvQuota: { ...UNLIMITED_QUOTA },
+      permissions: { ...ALL_PERMISSIONS },
+      movieQuotaUsed: 0,
+      tvQuotaUsed: 0,
       lastLoginAt: hoursAgo(1),
     },
     {
@@ -113,10 +163,11 @@ function createSeedStore(): StoredDatabase {
       role: 'user',
       hasPlexServerAccess: true,
       language: null,
-      movieQuotaLimit: 5,
-      movieQuotaUsed: 1,
-      tvQuotaLimit: 3,
-      tvQuotaUsed: 1,
+      movieQuota: { ...DEFAULT_SETTINGS.defaultMovieQuota },
+      tvQuota: { ...DEFAULT_SETTINGS.defaultTvQuota },
+      permissions: { ...DEFAULT_SETTINGS.defaultPermissions },
+      movieQuotaUsed: 0,
+      tvQuotaUsed: 0,
       lastLoginAt: hoursAgo(4),
     },
   ];
@@ -159,6 +210,7 @@ function createSeedStore(): StoredDatabase {
 
   return {
     ownerPlexId: null,
+    email: defaultEmailSettings(),
     discoveredPlexServers: [],
     users: defaultUsers,
     branding: {
@@ -248,15 +300,29 @@ function migrateStore(raw: Record<string, unknown>): StoredDatabase {
 
   // Settings (quotas used to live on the Overseerr integration).
   const legacyOverseerr = db.integrations.overseerr;
-  if (!db.settings) {
-    db.settings = {
-      ...DEFAULT_SETTINGS,
-      defaultMovieQuota: Number(legacyOverseerr?.extra?.defaultMovieQuota ?? DEFAULT_SETTINGS.defaultMovieQuota),
-      defaultTvQuota: Number(legacyOverseerr?.extra?.defaultTvQuota ?? DEFAULT_SETTINGS.defaultTvQuota),
-    };
-  }
-  db.settings = { ...DEFAULT_SETTINGS, ...db.settings };
+  const legacySettings = (db.settings || {}) as Partial<SystemSettings>;
+  db.settings = {
+    ...DEFAULT_SETTINGS,
+    ...legacySettings,
+    defaultMovieQuota: toQuota(
+      legacySettings.defaultMovieQuota ?? legacyOverseerr?.extra?.defaultMovieQuota,
+      DEFAULT_SETTINGS.defaultMovieQuota
+    ),
+    defaultTvQuota: toQuota(
+      legacySettings.defaultTvQuota ?? legacyOverseerr?.extra?.defaultTvQuota,
+      DEFAULT_SETTINGS.defaultTvQuota
+    ),
+    defaultPermissions: { ...DEFAULT_SETTINGS.defaultPermissions, ...(legacySettings.defaultPermissions || {}) },
+  };
   if (!VALID_LANGS.includes(db.settings.defaultLanguage)) db.settings.defaultLanguage = 'no';
+
+  // E-mail settings; templates added in later versions get their defaults.
+  const emailDefaults = defaultEmailSettings();
+  db.email = {
+    ...emailDefaults,
+    ...(db.email || {}),
+    templates: { ...emailDefaults.templates, ...(db.email?.templates || {}) },
+  };
 
   // Integrations: add new endpoints, drop Overseerr (requests now go straight to Sonarr/Radarr).
   for (const key of ['tmdb', 'sonarr', 'sonarr4k', 'radarr', 'radarr4k'] as const) {
@@ -275,6 +341,15 @@ function migrateStore(raw: Record<string, unknown>): StoredDatabase {
   for (const u of db.users) {
     if (u.language && !VALID_LANGS.includes(u.language)) u.language = null;
     if (u.language === undefined) u.language = null;
+    // Quotas used to be plain numbers with no period.
+    const legacy = u as UserAccount & { movieQuotaLimit?: number; tvQuotaLimit?: number };
+    // The owner of the instance gets unlimited wishes, as new owners do.
+    const isOwner = Boolean(db.ownerPlexId) && u.plexId === db.ownerPlexId;
+    if (!u.movieQuota) u.movieQuota = isOwner ? { ...UNLIMITED_QUOTA } : toQuota(legacy.movieQuotaLimit, db.settings.defaultMovieQuota);
+    if (!u.tvQuota) u.tvQuota = isOwner ? { ...UNLIMITED_QUOTA } : toQuota(legacy.tvQuotaLimit, db.settings.defaultTvQuota);
+    if (!u.permissions) u.permissions = { ...(u.role === 'admin' ? ALL_PERMISSIONS : db.settings.defaultPermissions) };
+    delete legacy.movieQuotaLimit;
+    delete legacy.tvQuotaLimit;
   }
 
   // Requests: older ones referenced the removed local media catalogue.

@@ -3,6 +3,7 @@ import {
   Check,
   Copy,
   Loader2,
+  Mail,
   Palette,
   RefreshCw,
   RotateCcw,
@@ -19,9 +20,13 @@ import type {
   ArrServiceKey,
   BrandingConfig,
   DiscoveredPlexServer,
+  EmailSettingsView,
   IntegrationsPublicView,
   LanguageCode,
   OperationalLog,
+  QuotaPeriod,
+  QuotaSetting,
+  RequestPermissions,
   ServiceEndpointView,
   ServiceKey,
   SystemSettings,
@@ -29,6 +34,8 @@ import type {
 } from '../types';
 import { SUPPORTED_LANGUAGES, formatServerText, type TranslationDict } from '../i18n/translations';
 import { extractPaletteFromImageDataUrl } from '../utils/paletteExtractor';
+import { periodLabel } from '../utils/quota';
+import { EmailSettingsPanel } from './EmailSettingsPanel';
 
 interface AdminViewProps {
   integrations: IntegrationsPublicView | null;
@@ -36,6 +43,9 @@ interface AdminViewProps {
   ownerClaimed: boolean;
   branding: BrandingConfig;
   settings: SystemSettings;
+  email: EmailSettingsView | null;
+  onSaveEmail: (patch: Record<string, unknown>) => Promise<boolean>;
+  onTestEmail: (body: Record<string, unknown>) => Promise<{ ok: boolean; message: string }>;
   users: UserAccount[];
   logs: OperationalLog[];
   t: TranslationDict;
@@ -56,7 +66,7 @@ interface AdminViewProps {
   onUpdateUser: (userId: string, patch: Partial<UserAccount>) => Promise<void>;
 }
 
-type AdminTab = 'integrations' | 'settings' | 'branding' | 'webhooks' | 'users' | 'logs';
+type AdminTab = 'integrations' | 'settings' | 'email' | 'branding' | 'webhooks' | 'users' | 'logs';
 
 interface ArrFormState {
   enabled: boolean;
@@ -92,6 +102,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
   ownerClaimed,
   branding,
   settings,
+  email,
+  onSaveEmail,
+  onTestEmail,
   users,
   logs,
   t,
@@ -326,6 +339,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const tabs: Array<{ id: AdminTab; label: string; Icon: React.FC<{ className?: string }> }> = [
     { id: 'integrations', label: t.tabIntegrations, Icon: Server },
     { id: 'settings', label: t.tabSettings, Icon: Settings2 },
+    { id: 'email', label: t.tabEmail, Icon: Mail },
     { id: 'branding', label: t.tabBranding, Icon: Palette },
     { id: 'webhooks', label: t.tabWebhooks, Icon: Webhook },
     { id: 'users', label: t.tabUsers, Icon: Users },
@@ -768,29 +782,35 @@ export const AdminView: React.FC<AdminViewProps> = ({
           </div>
 
           <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-5">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-2">{t.settingsQuotaMovies}</label>
-                <input
-                  type="number"
-                  min={0}
+                <QuotaEditor
                   value={settingsForm.defaultMovieQuota}
-                  onChange={(e) => setSettingsForm((s) => ({ ...s, defaultMovieQuota: Number(e.target.value) }))}
-                  className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono tabular-nums focus:outline-none"
+                  t={t}
+                  onChange={(q) => setSettingsForm((s) => ({ ...s, defaultMovieQuota: q }))}
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-2">{t.settingsQuotaSeries}</label>
-                <input
-                  type="number"
-                  min={0}
+                <QuotaEditor
                   value={settingsForm.defaultTvQuota}
-                  onChange={(e) => setSettingsForm((s) => ({ ...s, defaultTvQuota: Number(e.target.value) }))}
-                  className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono tabular-nums focus:outline-none"
+                  t={t}
+                  onChange={(q) => setSettingsForm((s) => ({ ...s, defaultTvQuota: q }))}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-2">Standard tilgang for nye brukere</label>
+                <PermissionEditor
+                  value={settingsForm.defaultPermissions}
+                  onChange={(p) => setSettingsForm((s) => ({ ...s, defaultPermissions: p }))}
                 />
               </div>
             </div>
-            <p className="text-xs text-slate-400">{t.settingsQuotaHelp}</p>
+            <p className="text-xs text-slate-400">
+              {t.settingsQuotaHelp} Kvoten gjelder per kalenderperiode (dag, uke fra mandag, måned eller år), og avslåtte
+              ønsker teller ikke.
+            </p>
             <button
               type="submit"
               disabled={savingSettings}
@@ -803,6 +823,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
         </form>
       )}
 
+
+      {/* Tab: E-mail */}
+      {activeTab === 'email' && (
+        <EmailSettingsPanel
+          email={email}
+          serverName={branding.serverName}
+          appName={branding.appName}
+          onSave={onSaveEmail}
+          onTest={onTestEmail}
+          notify={notify}
+        />
+      )}
 
       {/* Tab 2: Logo & Automatic Color Palette Extraction */}
       {activeTab === 'branding' && (
@@ -1072,72 +1104,74 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
       {/* Tab 4: Plex Users & Quotas */}
       {activeTab === 'users' && (
-        <div className="rounded-xl border border-white/[0.08] bg-[#131924] overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-white/[0.08] text-slate-400">
-              <tr>
-                <th className="px-4 py-3 font-medium">Plex-bruker</th>
-                <th className="px-4 py-3 font-medium">Rolle</th>
-                <th className="px-4 py-3 font-medium">Servertilgang</th>
-                <th className="px-4 py-3 font-medium text-right">Filmkvote</th>
-                <th className="px-4 py-3 font-medium text-right">Seriekvote</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.06]">
-              {users.map((u) => (
-                <tr key={u.id} className="hover:bg-white/[0.02]">
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-white">{u.username}</p>
-                    <p className="text-slate-400">{u.email}</p>
-                  </td>
-                  <td className="px-4 py-3">
+        <div className="space-y-4">
+          <p className="text-xs text-slate-400">
+            Endringer lagres med en gang. Nye brukere får standardverdiene fra fanen {t.tabSettings}.
+          </p>
+          {users.length === 0 && (
+            <div className="rounded-xl border border-white/[0.08] bg-[#131924] px-5 py-8 text-center text-sm text-slate-400">
+              Ingen brukere ennå.
+            </div>
+          )}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            {users.map((u) => (
+              <div key={u.id} className="rounded-xl border border-white/[0.08] bg-[#131924] p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-display text-sm font-semibold text-white truncate">{u.username}</p>
+                    <p className="text-xs text-slate-400 truncate">{u.email || 'Ingen e-postadresse'}</p>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs">
                     <button
                       type="button"
-                      onClick={() =>
-                        void onUpdateUser(u.id, { role: u.role === 'admin' ? 'user' : 'admin' })
-                      }
+                      onClick={() => void onUpdateUser(u.id, { role: u.role === 'admin' ? 'user' : 'admin' })}
                       className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#0B0F17] px-2.5 py-1 text-slate-200 hover:border-white/25 cursor-pointer"
                     >
                       <Shield className="h-3 w-3" style={{ color: u.role === 'admin' ? 'var(--brand-primary)' : undefined }} />
                       {u.role === 'admin' ? t.roleAdmin : t.roleUser}
                     </button>
-                  </td>
-                  <td className="px-4 py-3">
-                    <input
-                      type="checkbox"
-                      checked={u.hasPlexServerAccess}
-                      onChange={(e) =>
-                        void onUpdateUser(u.id, { hasPlexServerAccess: e.target.checked })
-                      }
-                      className="h-4 w-4 accent-[var(--brand-primary)]"
-                    />
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-200">
-                    {u.movieQuotaUsed} /{' '}
-                    <input
-                      type="number"
-                      value={u.movieQuotaLimit}
-                      onChange={(e) =>
-                        void onUpdateUser(u.id, { movieQuotaLimit: Number(e.target.value) })
-                      }
-                      className="w-14 rounded border border-white/10 bg-[#0B0F17] px-2 py-1 text-right text-white"
-                    />
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-200">
-                    {u.tvQuotaUsed} /{' '}
-                    <input
-                      type="number"
-                      value={u.tvQuotaLimit}
-                      onChange={(e) =>
-                        void onUpdateUser(u.id, { tvQuotaLimit: Number(e.target.value) })
-                      }
-                      className="w-14 rounded border border-white/10 bg-[#0B0F17] px-2 py-1 text-right text-white"
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={u.hasPlexServerAccess}
+                        onChange={(e) => void onUpdateUser(u.id, { hasPlexServerAccess: e.target.checked })}
+                        className="h-4 w-4 accent-[var(--brand-primary)]"
+                      />
+                      Servertilgang
+                    </label>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {(['movie', 'series'] as const).map((type) => {
+                    const quota = type === 'movie' ? u.movieQuota : u.tvQuota;
+                    const used = type === 'movie' ? u.movieQuotaUsed : u.tvQuotaUsed;
+                    return (
+                      <div key={type}>
+                        <div className="mb-1.5 flex items-baseline justify-between text-xs">
+                          <span className="font-medium text-slate-300">{type === 'movie' ? 'Filmkvote' : 'Seriekvote'}</span>
+                          <span className="font-mono text-slate-400 tabular-nums">
+                            brukt {used}
+                            {quota.unlimited ? '' : ` / ${quota.limit}`}
+                          </span>
+                        </div>
+                        <QuotaEditor
+                          value={quota}
+                          t={t}
+                          onChange={(q) => void onUpdateUser(u.id, type === 'movie' ? { movieQuota: q } : { tvQuota: q })}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <p className="mb-1.5 text-xs font-medium text-slate-300">Kan ønske</p>
+                  <PermissionEditor value={u.permissions} onChange={(p) => void onUpdateUser(u.id, { permissions: p })} />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -1311,3 +1345,87 @@ const ArrCard: React.FC<{
     </div>
   );
 };
+
+/** Number per period, or unlimited. The number is committed when the field loses focus. */
+const QuotaEditor: React.FC<{ value: QuotaSetting; t: TranslationDict; onChange: (q: QuotaSetting) => void }> = ({
+  value,
+  t,
+  onChange,
+}) => {
+  const [limitText, setLimitText] = useState(String(value.limit));
+  useEffect(() => setLimitText(String(value.limit)), [value.limit]);
+
+  const commitLimit = () => {
+    const n = Math.max(0, Math.min(1000, Math.round(Number(limitText) || 0)));
+    setLimitText(String(n));
+    if (n !== value.limit) onChange({ ...value, limit: n });
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        type="number"
+        min={0}
+        max={1000}
+        value={limitText}
+        disabled={value.unlimited}
+        onChange={(e) => setLimitText(e.target.value)}
+        onBlur={commitLimit}
+        onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), commitLimit())}
+        className="h-9 w-20 rounded-lg border border-white/[0.1] bg-[#0B0F17] px-2.5 text-sm text-white font-mono tabular-nums focus:border-[var(--brand-primary)] focus:outline-none disabled:opacity-40"
+      />
+      <select
+        value={value.period}
+        disabled={value.unlimited}
+        onChange={(e) => onChange({ ...value, period: e.target.value as QuotaPeriod })}
+        className="h-9 rounded-lg border border-white/[0.1] bg-[#0B0F17] px-2 text-xs text-white focus:outline-none disabled:opacity-40"
+      >
+        {(['day', 'week', 'month', 'year'] as const).map((p) => (
+          <option key={p} value={p}>
+            {periodLabel(p, t)}
+          </option>
+        ))}
+      </select>
+      <label className="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={value.unlimited}
+          onChange={(e) => onChange({ ...value, unlimited: e.target.checked })}
+          className="h-4 w-4 accent-[var(--brand-primary)]"
+        />
+        {t.quotaUnlimited}
+      </label>
+    </div>
+  );
+};
+
+const PERMISSION_LABELS: Array<{ key: keyof RequestPermissions; label: string }> = [
+  { key: 'series', label: 'TV-serier' },
+  { key: 'series4k', label: 'TV-serier 4K' },
+  { key: 'movie', label: 'Filmer' },
+  { key: 'movie4k', label: 'Filmer 4K' },
+];
+
+const PermissionEditor: React.FC<{ value: RequestPermissions; onChange: (p: RequestPermissions) => void }> = ({
+  value,
+  onChange,
+}) => (
+  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+    {PERMISSION_LABELS.map(({ key, label }) => (
+      <label
+        key={key}
+        className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs cursor-pointer transition-colors ${
+          value[key] ? 'border-[var(--brand-primary)] bg-white/[0.04] text-white' : 'border-white/[0.08] bg-[#0B0F17] text-slate-400'
+        }`}
+      >
+        <input
+          type="checkbox"
+          checked={value[key]}
+          onChange={(e) => onChange({ ...value, [key]: e.target.checked })}
+          className="h-4 w-4 accent-[var(--brand-primary)]"
+        />
+        {label}
+      </label>
+    ))}
+  </div>
+);

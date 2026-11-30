@@ -3,6 +3,7 @@ import { AlertTriangle, Bell, Check, CheckCircle2, Clock, Download, Loader2, XCi
 import type { AppNotification, LanguageCode, MediaRequest, RequestStatus, UserAccount } from '../types';
 import { formatLocalizedDateTime, type TranslationDict } from '../i18n/translations';
 import { resolvePosterSrc } from '../utils/mediaArtwork';
+import { quotaDisplay } from '../utils/quota';
 
 interface RequestsViewProps {
   requests: MediaRequest[];
@@ -24,8 +25,6 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
   onMarkAllRead,
 }) => {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const movieLeft = currentUser ? Math.max(0, currentUser.movieQuotaLimit - currentUser.movieQuotaUsed) : 0;
-  const tvLeft = currentUser ? Math.max(0, currentUser.tvQuotaLimit - currentUser.tvQuotaUsed) : 0;
   const isAdmin = currentUser?.role === 'admin';
 
   const getStatusLabel = (status: RequestStatus) => {
@@ -76,18 +75,17 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
 
         {currentUser && (
           <div className="grid grid-cols-2 gap-4 rounded-xl border border-white/[0.08] bg-[#131924] px-5 py-3.5 shrink-0">
-            <div>
-              <p className="text-xs text-slate-400">{t.quotaMoviesRemaining}</p>
-              <p className="mt-0.5 font-mono text-lg font-semibold text-white tabular-nums">
-                {movieLeft} <span className="text-xs font-normal text-slate-400">{t.quotaOf} {currentUser.movieQuotaLimit}</span>
-              </p>
-            </div>
-            <div className="border-l border-white/[0.08] pl-4">
-              <p className="text-xs text-slate-400">{t.quotaSeriesRemaining}</p>
-              <p className="mt-0.5 font-mono text-lg font-semibold text-white tabular-nums">
-                {tvLeft} <span className="text-xs font-normal text-slate-400">{t.quotaOf} {currentUser.tvQuotaLimit}</span>
-              </p>
-            </div>
+            {(['movie', 'series'] as const).map((type) => {
+              const q = quotaDisplay(currentUser, type, t);
+              return (
+                <div key={type} className={type === 'series' ? 'border-l border-white/[0.08] pl-4' : ''}>
+                  <p className="text-xs text-slate-400">{type === 'movie' ? t.quotaMoviesRemaining : t.quotaSeriesRemaining}</p>
+                  <p className="mt-0.5 font-mono text-lg font-semibold text-white tabular-nums">
+                    {q.main} {q.tail && <span className="text-xs font-normal text-slate-400">{q.tail}</span>}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

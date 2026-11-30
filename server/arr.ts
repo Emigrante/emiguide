@@ -283,6 +283,44 @@ export async function addSeries(
   return created.id!;
 }
 
+// --- Series details ---------------------------------------------------------
+
+export interface ArrEpisode {
+  seasonNumber: number;
+  episodeNumber: number;
+  title?: string;
+  airDateUtc?: string;
+  hasFile?: boolean;
+}
+
+export function arrEpisodes(db: StoredDatabase, service: ArrServiceKey, seriesId: number): Promise<ArrEpisode[]> {
+  return arrFetch<ArrEpisode[]>(db.integrations[service], `/api/v3/episode?seriesId=${seriesId}`, {}, 20000);
+}
+
+/** Seasons of a series that Sonarr (regular / 4K) already monitors or has files for. */
+export async function seriesSeasonsOnServer(
+  db: StoredDatabase,
+  tvdbId: number | undefined
+): Promise<{ hd: number[]; '4k': number[] }> {
+  const result = { hd: [] as number[], '4k': [] as number[] };
+  if (!tvdbId) return result;
+  await Promise.all(
+    readyArrServices(db, 'sonarr').map(async (service) => {
+      try {
+        const [series] = await arrFetch<
+          Array<{ seasons?: Array<{ seasonNumber: number; monitored: boolean; statistics?: { episodeFileCount: number } }> }>
+        >(db.integrations[service], `/api/v3/series?tvdbId=${tvdbId}`);
+        result[is4kService(service) ? '4k' : 'hd'] = (series?.seasons || [])
+          .filter((s) => s.seasonNumber > 0 && (s.monitored || (s.statistics?.episodeFileCount || 0) > 0))
+          .map((s) => s.seasonNumber);
+      } catch {
+        // unreachable server: treat as not on server
+      }
+    })
+  );
+  return result;
+}
+
 // --- Request status ---------------------------------------------------------
 
 /** Whether a requested title has been downloaded (movie file, or all aired episodes of the requested seasons). */
