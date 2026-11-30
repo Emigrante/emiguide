@@ -16,7 +16,7 @@ import type {
   TitleDetails,
   UserAccount,
 } from './src/types.ts';
-import { SAMPLE_MACRO_VALUES, renderTemplate } from './src/utils/emailTemplate.ts';
+import { LOGO_TOKEN, SAMPLE_MACRO_VALUES, renderTemplate } from './src/utils/emailTemplate.ts';
 import {
   addMovie,
   addSeries,
@@ -27,7 +27,7 @@ import {
   type LibraryIndex,
 } from './server/arr.ts';
 import { decryptSecret, encryptSecret, generateToken, secretsMatch } from './server/crypto.ts';
-import { applyEmailPatch, requestMacroValues, sendEmail, sendRequestEmail, toPublicEmail } from './server/email.ts';
+import { applyEmailPatch, emailLogo, requestMacroValues, sendEmail, sendRequestEmail, toPublicEmail } from './server/email.ts';
 import { canRequest, mergePermissions, mergeQuota, publicUser, quotaRemaining } from './server/quota.ts';
 import { buildGuide } from './server/guide.ts';
 import { clearCache } from './server/http.ts';
@@ -147,6 +147,21 @@ async function startServer() {
   app.get('/api/branding', (_req, res) => {
     const db = loadStore();
     res.json(db.branding);
+  });
+
+  /** The favicon uploaded in the admin panel, or 404 so the browser uses its default. */
+  app.get('/favicon.ico', (_req, res) => {
+    const match = /^data:(image\/[\w.+-]+);base64,(.*)$/s.exec(loadStore().branding.faviconDataUrl || '');
+    if (!match) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', match[1]);
+    res.setHeader('Cache-Control', 'no-cache');
+    // An uploaded SVG must never run as a page on this site.
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(Buffer.from(match[2], 'base64'));
   });
 
   app.get('/api/bootstrap', (req, res) => {
@@ -894,11 +909,51 @@ async function startServer() {
       typeof incoming.serverName === 'string'
         ? incoming.serverName.trim() || 'Plex'
         : db.branding.serverName || String(db.integrations.plex.extra.serverName || 'Plex');
+
+    // Images: undefined = keep, null = remove, otherwise a data URL of an allowed image type.
+    const image = (
+      value: string | null | undefined,
+      current: string | null | undefined,
+      allowed: RegExp,
+      label: string
+    ): string | null => {
+      if (value === undefined) return current ?? null;
+      if (value === null || value === '') return null;
+      if (typeof value !== 'string' || !allowed.test(value)) {
+        throw new Error(`${label} må være en bildefil av riktig type`);
+      }
+      return value;
+    };
+    let logoDataUrl: string | null;
+    let faviconDataUrl: string | null;
+    let emailLogoDataUrl: string | null;
+    try {
+      logoDataUrl = image(incoming.logoDataUrl, db.branding.logoDataUrl, /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,/, 'Logoen');
+      faviconDataUrl = image(
+        incoming.faviconDataUrl,
+        db.branding.faviconDataUrl,
+        /^data:image\/(x-icon|vnd\.microsoft\.icon|png|svg\+xml);base64,/,
+        'Favicon'
+      );
+      // E-mail clients do not show SVG, so the e-mail logo must be a bitmap.
+      emailLogoDataUrl = image(
+        incoming.emailLogoDataUrl,
+        db.branding.emailLogoDataUrl,
+        /^data:image\/(png|jpe?g|gif);base64,/,
+        'E-postlogoen'
+      );
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Ugyldig bilde' });
+      return;
+    }
+
     db.integrations.plex.extra.serverName = cleanServerName;
     db.branding = {
       appName: incoming.appName?.trim() || db.branding.appName,
       serverName: cleanServerName,
-      logoDataUrl: incoming.logoDataUrl !== undefined ? incoming.logoDataUrl : db.branding.logoDataUrl,
+      logoDataUrl,
+      faviconDataUrl,
+      emailLogoDataUrl,
       palette: incoming.palette || db.branding.palette,
       updatedAt: new Date().toISOString(),
     };
@@ -1020,17 +1075,24 @@ async function startServer() {
       return;
     }
     try {
+      const logo = emailLogo(db);
       let subject = `Testepost fra ${db.branding.appName}`;
-      let text = `Dette er en test av e-postinnstillingene i ${db.branding.appName}.\n\nFungerer dette, er alt klart.`;
+      let text = `${logo ? `${LOGO_TOKEN}\n` : ''}Dette er en test av e-postinnstillingene i ${db.branding.appName}.\n\nFungerer dette, er alt klart.`;
       if (event && effective.templates[event]) {
         const sample = db.requests.find((r) => r.id === requestId);
         const values = sample
           ? await requestMacroValues(db, sample)
-          : { ...SAMPLE_MACRO_VALUES, servernavn: db.branding.serverName || 'Plex', appnavn: db.branding.appName, lenke: effective.publicUrl || SAMPLE_MACRO_VALUES.lenke };
+          : {
+              ...SAMPLE_MACRO_VALUES,
+              logo: logo ? LOGO_TOKEN : '',
+              servernavn: db.branding.serverName || 'Plex',
+              appnavn: db.branding.appName,
+              lenke: effective.publicUrl || SAMPLE_MACRO_VALUES.lenke,
+            };
         subject = `[Test] ${renderTemplate(effective.templates[event].subject, values).replace(/\s+/g, ' ')}`;
         text = renderTemplate(effective.templates[event].body, values);
       }
-      await sendEmail(effective, [recipient], subject, text);
+      await sendEmail(effective, [recipient], subject, text, emailLogo(db));
       appendLog(db, 'info', 'email', `Testepost sendt til ${recipient}.`);
       saveStore(db);
       res.json({ ok: true, message: `Testepost sendt til ${recipient}` });

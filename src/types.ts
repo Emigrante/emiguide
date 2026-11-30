@@ -96,6 +96,10 @@ export interface BrandingConfig {
   appName: string;
   serverName?: string;
   logoDataUrl: string | null;
+  /** Custom browser tab icon (served at /favicon.ico). */
+  faviconDataUrl?: string | null;
+  /** Logo used in e-mails via the <logo> macro. Falls back to the main logo (unless SVG). */
+  emailLogoDataUrl?: string | null;
   palette: BrandPalette;
   updatedAt: string;
 }

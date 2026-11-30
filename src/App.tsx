@@ -23,6 +23,7 @@ import { TitleDetailModal } from './components/TitleDetailModal';
 import { RequestsView } from './components/RequestsView';
 import { AdminView } from './components/AdminView';
 import { AuthModal } from './components/AuthModal';
+import { BrandMark } from './components/BrandMark';
 import { Notice, makeNotice, type NoticeMessage } from './components/Notice';
 
 const SESSION_STORAGE_KEY = 'medianexus_session_id';
@@ -90,6 +91,21 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
+
+  // Browser tab icon: the uploaded favicon (served by the server at /favicon.ico), refreshed when it changes.
+  useEffect(() => {
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!branding.faviconDataUrl) {
+      link?.remove();
+      return;
+    }
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.href = `/favicon.ico?v=${encodeURIComponent(branding.updatedAt)}`;
+  }, [branding.faviconDataUrl, branding.updatedAt]);
 
   /** Message pinned to the top of the screen (green on success, red on failure). */
   const showToast = useCallback((msg: string, ok = true) => setNotice(makeNotice(msg, ok)), []);
@@ -291,11 +307,10 @@ export default function App() {
       headers: jsonHeaders(),
       body: JSON.stringify(patch),
     });
-    if (res.ok) {
-      const updated = (await res.json()) as BrandingConfig;
-      setBranding(updated);
-      applyBrandPaletteToDocument(updated.palette);
-    }
+    const data = (await res.json().catch(() => ({}))) as BrandingConfig & { error?: string };
+    if (!res.ok) throw new Error(data.error || t.errorGeneric);
+    setBranding(data);
+    applyBrandPaletteToDocument(data.palette);
   };
 
   const handleUpdateUser = async (userId: string, patch: Partial<UserAccount>) => {
@@ -377,7 +392,11 @@ export default function App() {
             ))}
           </div>
         ) : needsLogin ? (
-          <div className="mx-auto max-w-md rounded-xl border border-white/[0.08] bg-[#131924] p-8 text-center space-y-4">
+          <div className="mx-auto max-w-md rounded-2xl border border-white/[0.08] bg-[#131924] p-8 text-center space-y-5">
+            <div className="flex flex-col items-center gap-3">
+              <BrandMark branding={branding} size="lg" />
+              <p className="font-display text-2xl font-bold text-white">{branding.appName}</p>
+            </div>
             <p className="text-sm text-slate-300">{t.plexAuthDescription}</p>
             <button
               type="button"
@@ -464,6 +483,7 @@ export default function App() {
       {authModalOpen && (
         <AuthModal
           t={t}
+          branding={branding}
           currentUser={currentUser}
           ownerClaimed={ownerClaimed}
           hasDemoUsers={!import.meta.env.PROD && !ownerClaimed}

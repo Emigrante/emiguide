@@ -7,6 +7,8 @@ import {
   EMAIL_MACROS,
   SAMPLE_MACRO_VALUES,
   renderTemplate,
+  textToHtml,
+  textWithoutLogo,
 } from '../utils/emailTemplate';
 
 type EmailForm = Omit<EmailSettingsView, 'hasPassword' | 'maskedPassword'> & { password: string };
@@ -15,6 +17,8 @@ interface EmailSettingsPanelProps {
   email: EmailSettingsView | null;
   serverName?: string;
   appName: string;
+  /** Logo used for <logo> (e-mail logo or main logo), for the preview. */
+  logoDataUrl: string | null;
   onSave: (patch: Partial<EmailForm>) => Promise<boolean>;
   onTest: (body: { settings: Partial<EmailForm>; to: string; event?: EmailEvent }) => Promise<{ ok: boolean; message: string }>;
   notify: (text: string, ok?: boolean) => void;
@@ -30,7 +34,15 @@ function formFrom(email: EmailSettingsView | null): EmailForm | null {
   return { ...rest, templates: structuredClone(rest.templates), password: '' };
 }
 
-export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({ email, serverName, appName, onSave, onTest, notify }) => {
+export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
+  email,
+  serverName,
+  appName,
+  logoDataUrl,
+  onSave,
+  onTest,
+  notify,
+}) => {
   const [form, setForm] = useState<EmailForm | null>(() => formFrom(email));
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState<string | null>(null);
@@ -96,8 +108,9 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({ email, s
     }
   };
 
-  const previewSubject = renderTemplate(template.subject, previewValues).replace(/\s+/g, ' ');
-  const previewBody = renderTemplate(template.body, previewValues);
+  const previewSubject = textWithoutLogo(renderTemplate(template.subject, previewValues)).replace(/\s+/g, ' ');
+  // Same HTML as the real e-mail; textToHtml escapes the text, so this is safe to insert.
+  const previewHtml = textToHtml(renderTemplate(template.body, previewValues), logoDataUrl || undefined);
   const eventInfo = EMAIL_EVENTS.find((e) => e.id === activeEvent)!;
 
   return (
@@ -330,7 +343,7 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({ email, s
             <p className={label}>Forhåndsvisning med eksempeldata</p>
             <div className="rounded-lg border border-white/[0.08] bg-white p-4 text-[#1a1a1a]">
               <p className="border-b border-slate-200 pb-2 text-sm font-semibold">{previewSubject}</p>
-              <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{previewBody}</p>
+              <div className="mt-3" dangerouslySetInnerHTML={{ __html: previewHtml }} />
             </div>
           </div>
 

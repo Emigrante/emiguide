@@ -45,7 +45,7 @@ Forsiden viser hva som kommer til serveren de neste dagene: nye episoder, premie
 - **5 språk med lokale titler:** Norsk, svensk, dansk, finsk og engelsk. Administrator velger systemspråket, og hver bruker kan velge sitt eget. Film- og serietitler vises med offisiell tittel på valgt språk når TMDB har en oversettelse (for eksempel *Full House* → *«Under samme tak»* på norsk). Ellers brukes engelsk tittel.
 - **Plex-innlogging (PIN OAuth):** Brukerne logger inn med sin egen Plex-konto via `app.plex.tv`. De som har tilgang til administratorens Plex-server slipper inn uten eget passord.
 - **Første innlogging blir administrator:** En ny installasjon er ikke knyttet til noen. Den første Plex-kontoen som logger inn blir administrator og kobler portalen til sin egen Plex-server.
-- **Fargepalett fra egen logo:** Last opp en logo (`PNG`, `SVG`, `JPG` eller `WebP`), så hentes farger ut automatisk og brukes i hele grensesnittet og i `/api/branding`.
+- **Egen logo, favicon og fargepalett:** Last opp en logo (`PNG`, `SVG`, `JPG` eller `WebP`), så hentes farger ut automatisk og brukes i hele grensesnittet, i `/api/branding` og på innloggingssiden. Under **Logo & Fargepalett** kan du også laste opp et eget favicon (`.ico`, `.png` eller `.svg`) og en egen logo for e-post (`PNG`, `JPG` eller `GIF`), som settes inn med makroen `<logo>`.
 - **Webhooks og pushvarsler:** Tar imot hendelser fra Sonarr, Radarr og Plex, og varsler i appen og via **ntfy / UnifiedPush** når et ønske blir godkjent og når tittelen er klar.
 - **Sikker lagring:** API-nøkler og `X-Plex-Token` krypteres med **AES-256-GCM**. Plex-postere hentes gjennom en intern proxy (`/api/plex/thumb`), så tokenet aldri sendes til nettleseren.
 
@@ -417,7 +417,7 @@ Velg **Egen SMTP-server**, og fyll inn server, port, sikkerhet, brukernavn, pass
 Bruk **Send testepost** for å sjekke innstillingene før du lagrer.
 
 ### Maler og makroer
-Emne og innhold for hver e-post kan skrives om. Makroer skrives som `<navn>` og byttes ut med verdier for ønsket, for eksempel `<brukernavn>`, `<tittel>`, `<sesonger>`, `<utgivelsesdato>`, `<tilgjengelige_episoder>`, `<neste_episode>` og `<tid_for_neste_episode>`. Hele listen står ved siden av malen, og et klikk setter makroen inn der markøren står.
+Emne og innhold for hver e-post kan skrives om. `<logo>` setter inn e-postlogoen som et bilde i e-posten. Uten egen e-postlogo brukes hovedlogoen, så sant den ikke er SVG. Makroer skrives som `<navn>` og byttes ut med verdier for ønsket, for eksempel `<brukernavn>`, `<tittel>`, `<sesonger>`, `<utgivelsesdato>`, `<tilgjengelige_episoder>`, `<neste_episode>` og `<tid_for_neste_episode>`. Hele listen står ved siden av malen, og et klikk setter makroen inn der markøren står.
 
 Tekst kan vises bare når en makro har en verdi:
 

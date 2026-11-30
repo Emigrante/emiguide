@@ -13,7 +13,11 @@ export interface MacroInfo {
   description: string;
 }
 
+/** What <logo> renders to before the HTML step turns it into an image (and the text part drops it). */
+export const LOGO_TOKEN = '[[logo]]';
+
 export const EMAIL_MACROS: MacroInfo[] = [
+  { name: 'logo', description: 'E-postlogoen som bilde (fra Logo & Fargepalett). Vises bare i HTML-delen' },
   { name: 'brukernavn', description: 'Plex-brukernavnet til den som ønsket' },
   { name: 'epost', description: 'E-postadressen til den som ønsket' },
   { name: 'tittel', description: 'Tittel på valgt systemspråk' },
@@ -54,6 +58,7 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailEvent, EmailTemplate> = {
     enabled: true,
     subject: 'Nytt ønske: <tittel> (<type>)',
     body: [
+      '<logo>',
       'Hei!',
       '',
       '<brukernavn> har ønsket <type> «<tittel>» (<år>) i <kvalitet>.',
@@ -69,6 +74,7 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailEvent, EmailTemplate> = {
     enabled: true,
     subject: 'Ønsket ditt er godkjent: <tittel>',
     body: [
+      '<logo>',
       'Hei <brukernavn>!',
       '',
       'Ønsket ditt om <type> «<tittel>» (<år>) er godkjent og lastes ned til <servernavn>.',
@@ -83,6 +89,7 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailEvent, EmailTemplate> = {
     enabled: true,
     subject: 'Ønsket ditt ble avslått: <tittel>',
     body: [
+      '<logo>',
       'Hei <brukernavn>!',
       '',
       'Ønsket ditt om <type> «<tittel>» (<år>) ble dessverre avslått.',
@@ -95,6 +102,7 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailEvent, EmailTemplate> = {
     enabled: true,
     subject: '<tittel> er klar på <servernavn>',
     body: [
+      '<logo>',
       'Hei <brukernavn>!',
       '',
       '«<tittel>» er nå tilgjengelig på <servernavn>.',
@@ -110,6 +118,7 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailEvent, EmailTemplate> = {
 
 /** Example values for the preview in the admin panel. */
 export const SAMPLE_MACRO_VALUES: Record<string, string> = {
+  logo: LOGO_TOKEN,
   brukernavn: 'astrid_plex',
   epost: 'astrid@example.com',
   tittel: 'Under samme tak',
@@ -158,9 +167,27 @@ export function renderTemplate(template: string, values: Record<string, string |
   return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-/** Plain text → simple HTML e-mail (escaped, line breaks kept, links clickable). */
-export function textToHtml(text: string): string {
+/**
+ * Plain text → simple HTML e-mail (escaped, line breaks kept, links clickable).
+ * `logoSrc` replaces <logo>: "cid:…" for an attached image when sending, a data URL in the preview.
+ */
+export function textToHtml(text: string, logoSrc?: string): string {
   const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const linked = escaped.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
-  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1a1a1a">${linked.replace(/\n/g, '<br>')}</div>`;
+  const logoImg = logoSrc
+    ? `<img src="${logoSrc.replace(/"/g, '&quot;')}" alt="" style="display:block;max-width:240px;max-height:90px;border:0;margin:0 0 16px">`
+    : '';
+  // A logo on its own line should not leave an extra line break after it.
+  const withLogo = linked.split(`${LOGO_TOKEN}\n`).join(LOGO_TOKEN).split(LOGO_TOKEN).join(logoImg);
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1a1a1a">${withLogo.replace(/\n/g, '<br>')}</div>`;
+}
+
+/** The plain-text part of an e-mail: <logo> has no text form. */
+export function textWithoutLogo(text: string): string {
+  return text
+    .split(LOGO_TOKEN)
+    .join('')
+    .replace(/^\s*\n/, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }

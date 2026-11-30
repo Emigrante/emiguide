@@ -830,6 +830,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           email={email}
           serverName={branding.serverName}
           appName={branding.appName}
+          logoDataUrl={branding.emailLogoDataUrl || (branding.logoDataUrl?.startsWith('data:image/svg') ? null : branding.logoDataUrl)}
           onSave={onSaveEmail}
           onTest={onTestEmail}
           notify={notify}
@@ -964,6 +965,46 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
             </div>
           </div>
+
+          <ImageUploadCard
+            title="Favicon"
+            description="Ikonet i nettleserfanen. Last opp .ico, .png eller .svg, helst kvadratisk (32×32 eller større)."
+            accept=".ico,image/x-icon,image/vnd.microsoft.icon,image/png,image/svg+xml"
+            maxBytes={512 * 1024}
+            value={branding.faviconDataUrl || null}
+            previewClass="h-12 w-12"
+            onUpload={async (dataUrl) => {
+              await onSaveBranding({ faviconDataUrl: dataUrl });
+              notify('Favicon lagret.');
+            }}
+            onRemove={async () => {
+              await onSaveBranding({ faviconDataUrl: null });
+              notify('Favicon fjernet.');
+            }}
+            notify={notify}
+          />
+
+          <ImageUploadCard
+            title="Logo i e-post"
+            description={
+              'Brukes av makroen <logo> i e-postmalene. PNG, JPG eller GIF (e-postprogrammer viser ikke SVG). ' +
+              'Uten egen e-postlogo brukes hovedlogoen, så sant den ikke er SVG.'
+            }
+            accept="image/png,image/jpeg,image/gif"
+            maxBytes={1024 * 1024}
+            value={branding.emailLogoDataUrl || null}
+            previewClass="h-16 max-w-[240px]"
+            lightBackground
+            onUpload={async (dataUrl) => {
+              await onSaveBranding({ emailLogoDataUrl: dataUrl });
+              notify('E-postlogo lagret.');
+            }}
+            onRemove={async () => {
+              await onSaveBranding({ emailLogoDataUrl: null });
+              notify('E-postlogo fjernet.');
+            }}
+            notify={notify}
+          />
         </div>
       )}
 
@@ -1429,3 +1470,93 @@ const PermissionEditor: React.FC<{ value: RequestPermissions; onChange: (p: Requ
     ))}
   </div>
 );
+
+/** Reads a file as a data URL. Some browsers report .ico files without a type; give them the icon type. */
+function readImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      let dataUrl = String(reader.result || '');
+      if (/\.ico$/i.test(file.name)) dataUrl = dataUrl.replace(/^data:[^;]*;/, 'data:image/x-icon;');
+      resolve(dataUrl);
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Upload box with preview and a remove button, used for the favicon and the e-mail logo. */
+const ImageUploadCard: React.FC<{
+  title: string;
+  description: string;
+  accept: string;
+  maxBytes: number;
+  value: string | null;
+  previewClass: string;
+  lightBackground?: boolean;
+  onUpload: (dataUrl: string) => Promise<void>;
+  onRemove: () => Promise<void>;
+  notify: (text: string, ok?: boolean) => void;
+}> = ({ title, description, accept, maxBytes, value, previewClass, lightBackground, onUpload, onRemove, notify }) => {
+  const [busy, setBusy] = useState(false);
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > maxBytes) {
+      notify(`Filen er for stor (maks ${Math.round(maxBytes / 1024)} KB).`, false);
+      return;
+    }
+    setBusy(true);
+    try {
+      await onUpload(await readImageFile(file));
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Kunne ikke laste opp filen', false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-4">
+      <div>
+        <h3 className="font-display text-base font-semibold text-white">{title}</h3>
+        <p className="mt-1 text-xs text-slate-400 leading-relaxed">{description}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-4">
+        <div
+          className={`flex h-24 min-w-24 items-center justify-center rounded-xl border border-white/[0.1] px-4 ${
+            lightBackground ? 'bg-white' : 'bg-[#0B0F17]'
+          }`}
+        >
+          {value ? (
+            <img src={value} alt={title} className={`${previewClass} object-contain`} />
+          ) : (
+            <span className={`text-xs ${lightBackground ? 'text-slate-500' : 'text-slate-500'}`}>Ingen</span>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <label
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer ${busy ? 'opacity-50' : ''}`}
+            style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
+          >
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+            {value ? 'Bytt bilde' : 'Last opp'}
+            <input type="file" accept={accept} onChange={handleFile} disabled={busy} className="hidden" />
+          </label>
+          {value && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void onRemove()}
+              className="rounded-lg border border-white/[0.12] px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/[0.05] cursor-pointer disabled:opacity-50"
+            >
+              Fjern
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

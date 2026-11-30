@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import type { EmailEvent, EmailSettingsView, MediaRequest, UserAccount } from '../src/types.ts';
-import { renderTemplate, textToHtml } from '../src/utils/emailTemplate.ts';
+import { LOGO_TOKEN, renderTemplate, textToHtml, textWithoutLogo } from '../src/utils/emailTemplate.ts';
 import { arrEpisodes, serviceFor } from './arr.ts';
 import { decryptSecret, encryptSecret, maskSecret } from './crypto.ts';
 import { quotaText } from './quota.ts';
@@ -111,22 +111,35 @@ function explainError(err: unknown, e: StoredEmailSettings): string {
   return msg;
 }
 
+const LOGO_CID = 'logo@medianexus';
+
+/** Logo for the <logo> macro: the e-mail logo, else the main logo unless it is SVG (not shown by mail clients). */
+export function emailLogo(db: StoredDatabase): string | null {
+  if (db.branding.emailLogoDataUrl) return db.branding.emailLogoDataUrl;
+  const main = db.branding.logoDataUrl;
+  return main && !main.startsWith('data:image/svg') ? main : null;
+}
+
 export async function sendEmail(
   settings: StoredEmailSettings,
   to: string[],
   subject: string,
-  text: string
+  text: string,
+  logoDataUrl?: string | null
 ): Promise<void> {
   const problem = checkConfigured(settings);
   if (problem) throw new Error(problem);
   if (to.length === 0) throw new Error('Ingen mottaker');
+  // The logo is attached and referenced by Content-ID; webmail blocks data: URLs in <img>.
+  const useLogo = Boolean(logoDataUrl) && text.includes(LOGO_TOKEN);
   try {
     await createTransport(settings).sendMail({
       from: fromHeader(settings),
       to: to.join(', '),
-      subject,
-      text,
-      html: textToHtml(text),
+      subject: textWithoutLogo(subject),
+      text: textWithoutLogo(text),
+      html: textToHtml(text, useLogo ? `cid:${LOGO_CID}` : undefined),
+      attachments: useLogo ? [{ filename: 'logo', path: logoDataUrl!, cid: LOGO_CID }] : [],
     });
   } catch (err) {
     throw new Error(explainError(err, settings));
@@ -215,6 +228,7 @@ const STATUS_TEXT: Record<MediaRequest['status'], string> = {
 export async function requestMacroValues(db: StoredDatabase, req: MediaRequest): Promise<Record<string, string>> {
   const user = db.users.find((u) => u.id === req.userId);
   const values: Record<string, string> = {
+    logo: emailLogo(db) ? LOGO_TOKEN : '',
     brukernavn: req.username,
     epost: user?.email || '',
     tittel: req.mediaTitle,
@@ -279,7 +293,8 @@ export async function sendRequestEmail(db: StoredDatabase, event: EmailEvent, re
 
   try {
     const values = await requestMacroValues(db, req);
-    await sendEmail(settings, to, renderTemplate(template.subject, values).replace(/\s+/g, ' '), renderTemplate(template.body, values));
+    const subject = renderTemplate(template.subject, values).replace(/\s+/g, ' ');
+    await sendEmail(settings, to, subject, renderTemplate(template.body, values), emailLogo(db));
     appendLog(db, 'info', 'email', `E-post «${event}» sendt til ${to.join(', ')} (${req.mediaTitle}).`);
   } catch (err) {
     appendLog(db, 'error', 'email', `E-post «${event}» feilet: ${err instanceof Error ? err.message : err}`);

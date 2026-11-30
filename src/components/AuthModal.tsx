@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { ExternalLink, Shield, User as UserIcon, X } from 'lucide-react';
-import type { UserAccount } from '../types';
+import type { BrandingConfig, UserAccount } from '../types';
 import type { TranslationDict } from '../i18n/translations';
+import { BrandMark } from './BrandMark';
 
 interface AuthModalProps {
   t: TranslationDict;
+  branding: BrandingConfig;
   currentUser: UserAccount | null;
   ownerClaimed: boolean;
   hasDemoUsers: boolean;
@@ -15,6 +17,7 @@ interface AuthModalProps {
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   t,
+  branding,
   currentUser,
   ownerClaimed,
   hasDemoUsers,
@@ -77,16 +80,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       aria-modal="true"
     >
       <div className="relative w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#131924] p-6 shadow-2xl space-y-5">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold text-white">{t.plexAuthTitle}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.closeModal}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t.closeModal}
+          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white cursor-pointer"
+        >
+          <X className="h-4 w-4" />
+        </button>
+        <div className="flex flex-col items-center gap-3 pt-2 text-center">
+          <BrandMark branding={branding} size="lg" />
+          <div>
+            <p className="font-display text-xl font-bold text-white">{branding.appName}</p>
+            <h2 className="mt-0.5 text-sm text-slate-400">{t.plexAuthTitle}</h2>
+          </div>
         </div>
 
         {!ownerClaimed && (
