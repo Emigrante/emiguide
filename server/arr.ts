@@ -45,6 +45,7 @@ async function arrFetch<T>(ep: StoredIntegrationEndpoint, path: string, init: Re
     } catch {
       // no JSON body
     }
+    if (res.status === 401) throw new HttpError('Feil API-nøkkel (HTTP 401)', 401);
     throw new HttpError(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`, res.status);
   }
   if (res.status === 204) return undefined as T;
@@ -97,6 +98,7 @@ export interface SonarrCalendarEpisode {
   title?: string;
   airDateUtc?: string;
   hasFile?: boolean;
+  episodeFile?: { dateAdded?: string };
   monitored?: boolean;
   /** Sonarr v4: "series" | "season" | "midseason". Absent on Sonarr v3. */
   finaleType?: string | null;
@@ -120,6 +122,7 @@ export interface RadarrCalendarMovie {
   hasFile?: boolean;
   monitored?: boolean;
   digitalRelease?: string;
+  movieFile?: { dateAdded?: string };
   physicalRelease?: string;
   studio?: string;
   images?: Array<{ coverType: string; remoteUrl?: string }>;
@@ -130,7 +133,7 @@ export function getCalendar<T>(db: StoredDatabase, service: ArrServiceKey, start
     start: start.toISOString(),
     end: end.toISOString(),
     unmonitored: 'false',
-    ...(arrKind(service) === 'sonarr' ? { includeSeries: 'true' } : {}),
+    ...(arrKind(service) === 'sonarr' ? { includeSeries: 'true', includeEpisodeFile: 'true' } : {}),
   });
   return cached(`arr:calendar:${service}:${params.toString()}`, 5 * MINUTE, () =>
     arrFetch<T[]>(db.integrations[service], `/api/v3/calendar?${params.toString()}`)

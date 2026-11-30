@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CalendarDays, CheckCircle2, Disc3, Film, MonitorPlay, RefreshCw, Tv } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, CalendarDays, CheckCircle2, Disc3, Film, MonitorPlay, RefreshCw, Tv, XCircle } from 'lucide-react';
 import type { EpisodeMarker, GuideItem, GuideResponse, LanguageCode, MediaType } from '../types';
 import { fill, formatServerText, localeFor, type TranslationDict } from '../i18n/translations';
-import { resolvePosterSrc } from '../utils/mediaArtwork';
+import { POSTER_PLACEHOLDER, resolvePosterSrc } from '../utils/mediaArtwork';
 
 type GuideFilter = 'all' | 'movie' | 'series' | 'series_premiere' | 'season_premiere' | 'finale';
 
@@ -105,6 +105,19 @@ export const GuideView: React.FC<GuideViewProps> = ({ language, serverName, t, r
   const locale = localeFor(language);
   const todayKey = dayKey(new Date().toISOString());
   const tomorrowKey = dayKey(new Date(Date.now() + 24 * 3600 * 1000).toISOString());
+  const yesterdayKey = dayKey(new Date(Date.now() - 24 * 3600 * 1000).toISOString());
+
+  // Open on today: the last two days are above it and reachable by scrolling up.
+  const scrolledToToday = useRef(false);
+  useEffect(() => {
+    if (scrolledToToday.current || groups.length === 0) return;
+    const target = groups.find(([key]) => key >= todayKey)?.[0];
+    if (!target) return;
+    scrolledToToday.current = true;
+    const el = document.getElementById(`guide-day-${target}`);
+    // Only scroll when there is something above today; otherwise the page header stays in view.
+    if (el && groups[0][0] < target) el.scrollIntoView({ block: 'start' });
+  }, [groups, todayKey]);
 
   const dayHeading = (key: string) => {
     const [y, m, d] = key.split('-').map(Number);
@@ -112,6 +125,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ language, serverName, t, r
     const formatted = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
     if (key === todayKey) return { primary: t.guideToday, secondary: formatted };
     if (key === tomorrowKey) return { primary: t.guideTomorrow, secondary: formatted };
+    if (key === yesterdayKey) return { primary: t.guideYesterday, secondary: formatted };
     return { primary: formatted.charAt(0).toUpperCase() + formatted.slice(1), secondary: '' };
   };
 
@@ -185,7 +199,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ language, serverName, t, r
           {groups.map(([key, items]) => {
             const heading = dayHeading(key);
             return (
-              <section key={key} className="space-y-3">
+              <section key={key} id={`guide-day-${key}`} className={`space-y-3 scroll-mt-24 ${key < todayKey ? 'opacity-80' : ''}`}>
                 <h2 className="flex items-baseline gap-2 border-b border-white/[0.08] pb-2">
                   <CalendarDays className="h-4 w-4 self-center" style={{ color: 'var(--brand-primary)' }} />
                   <span className="font-display text-base font-semibold text-white">{heading.primary}</span>
@@ -228,6 +242,9 @@ const GuideRow: React.FC<{
         alt=""
         loading="lazy"
         referrerPolicy="no-referrer"
+        onError={(e) => {
+          if (e.currentTarget.src !== POSTER_PLACEHOLDER) e.currentTarget.src = POSTER_PLACEHOLDER;
+        }}
         className="h-[84px] w-14 shrink-0 rounded-md border border-white/10 object-cover bg-[#0B0F17]"
       />
       <div className="min-w-0 flex-1 space-y-1.5 py-0.5">
@@ -253,6 +270,7 @@ const GuideRow: React.FC<{
           {item.network && <span className="hidden sm:inline truncate text-slate-500">· {item.network}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          <AvailabilityBadge item={item} t={t} locale={locale} />
           {item.markers.map((m) => (
             <span key={m} className={`rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${markerClass(m)}`}>
               {markerLabel(m, t)}
@@ -263,14 +281,32 @@ const GuideRow: React.FC<{
               {t.quality4k}
             </span>
           )}
-          {item.downloaded && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-              <CheckCircle2 className="h-3 w-3" />
-              {t.downloadedLabel}
-            </span>
-          )}
         </div>
       </div>
     </button>
+  );
+};
+
+/** Green with the arrival time when the file is on the server, red when it is missing. */
+const AvailabilityBadge: React.FC<{ item: GuideItem; t: TranslationDict; locale: string }> = ({ item, t, locale }) => {
+  if (item.downloaded) {
+    const when = item.availableAt
+      ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(
+          new Date(item.availableAt)
+        )
+      : '';
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-2 py-1 text-[11px] font-semibold text-white">
+        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+        {when ? fill(t.availableSince, { date: when }) : t.statusAvailable}
+      </span>
+    );
+  }
+  const released = new Date(item.date).getTime() <= Date.now();
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-red-700 px-2 py-1 text-[11px] font-semibold text-white">
+      <XCircle className="h-3.5 w-3.5 shrink-0" />
+      {released ? t.missingLabel : t.notYetAvailable}
+    </span>
   );
 };

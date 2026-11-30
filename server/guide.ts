@@ -13,6 +13,8 @@ import { findTvByTvdb, getDetails, getSeasonEpisodes, isTmdbReady } from './tmdb
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
+/** Days before today that the guide also shows. */
+export const PAST_DAYS = 2;
 
 function startOfToday(): Date {
   const d = new Date();
@@ -33,6 +35,12 @@ function sonarrMarkers(ep: SonarrCalendarEpisode): EpisodeMarker[] {
   else if (ep.finaleType === 'season') markers.push('season_finale');
   else if (ep.finaleType === 'midseason') markers.push('midseason_finale');
   return markers;
+}
+
+/** Marks an item as on the server; with several servers (HD + 4K) the earliest import time wins. */
+function markAvailable(item: GuideItem, dateAdded?: string) {
+  item.downloaded = true;
+  if (dateAdded && (!item.availableAt || dateAdded < item.availableAt)) item.availableAt = dateAdded;
 }
 
 function addQuality(item: GuideItem, service: ArrServiceKey) {
@@ -82,7 +90,7 @@ async function collectItems(
               byKey.set(key, item);
             }
             if ('finaleType' in ep) finaleKnown.add(key);
-            item.downloaded = item.downloaded || Boolean(ep.hasFile);
+            if (ep.hasFile) markAvailable(item, ep.episodeFile?.dateAdded);
             addQuality(item, service);
           }
         } else {
@@ -116,7 +124,7 @@ async function collectItems(
                 };
                 byKey.set(key, item);
               }
-              item.downloaded = item.downloaded || Boolean(movie.hasFile);
+              if (movie.hasFile) markAvailable(item, movie.movieFile?.dateAdded);
               addQuality(item, service);
             }
           }
@@ -193,8 +201,10 @@ function demoGuide(days: number): GuideItem[] {
   const base = startOfToday().getTime();
   const at = (day: number, hour: number) => new Date(base + day * DAY + hour * 60 * MINUTE).toISOString();
   const samples: Array<Omit<GuideItem, 'id' | 'date'> & { day: number; hour: number }> = [
+    { day: -2, hour: 21, type: 'series', title: 'Midnattshavnen', posterKey: 'poster_midnight_harbor', seasonNumber: 1, episodeNumber: 9, episodeTitle: 'Tollboden', markers: [], qualities: ['hd'], downloaded: true, availableAt: at(-2, 22.5), network: 'TV 2' },
+    { day: -1, hour: 0, type: 'movie', title: 'Ekko fra vest', posterKey: 'poster_fjord_shadow', releaseKind: 'digital', markers: [], qualities: ['hd'], downloaded: false, year: 2024 },
     { day: 0, hour: 21, type: 'series', title: 'Skygger ved fjorden', posterKey: 'poster_fjord_shadow', seasonNumber: 3, episodeNumber: 1, episodeTitle: 'Tåken letter', markers: ['season_premiere'], qualities: ['hd'], downloaded: false, network: 'NRK1' },
-    { day: 0, hour: 22, type: 'series', title: 'Midnattshavnen', posterKey: 'poster_midnight_harbor', seasonNumber: 1, episodeNumber: 10, episodeTitle: 'Siste anløp', markers: ['season_finale'], qualities: ['hd', '4k'], downloaded: true, network: 'TV 2' },
+    { day: 0, hour: 1, type: 'series', title: 'Midnattshavnen', posterKey: 'poster_midnight_harbor', seasonNumber: 1, episodeNumber: 10, episodeTitle: 'Siste anløp', markers: ['season_finale'], qualities: ['hd', '4k'], downloaded: true, availableAt: at(0, 2.25), network: 'TV 2' },
     { day: 1, hour: 20, type: 'movie', title: 'Solaris Orbit', posterKey: 'poster_solaris_orbit', releaseKind: 'digital', markers: [], qualities: ['hd', '4k'], downloaded: false, year: 2026 },
     { day: 2, hour: 21, type: 'series', title: 'Arktisk Signal', posterKey: 'poster_arctic_signal', seasonNumber: 1, episodeNumber: 1, episodeTitle: 'Pilot', markers: ['series_premiere'], qualities: ['hd'], downloaded: false, network: 'HBO Max' },
     { day: 3, hour: 9, type: 'movie', title: 'Obsidiankronen', posterKey: 'poster_obsidian_crown', releaseKind: 'physical', markers: [], qualities: ['hd'], downloaded: false, year: 2025 },
@@ -211,8 +221,10 @@ function demoGuide(days: number): GuideItem[] {
 
 export function buildGuide(db: StoredDatabase, lang: LanguageCode, allowDemo: boolean): Promise<GuideResponse> {
   const days = Math.min(90, Math.max(1, Math.round(db.settings.guideDaysAhead || 14)));
-  const start = startOfToday();
-  const end = new Date(start.getTime() + days * DAY);
+  const today = startOfToday();
+  // Include the last days too, so users can scroll back and see what just arrived.
+  const start = new Date(today.getTime() - PAST_DAYS * DAY);
+  const end = new Date(today.getTime() + days * DAY);
   const services = readyArrServices(db);
 
   if (services.length === 0) {

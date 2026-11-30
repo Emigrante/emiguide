@@ -68,6 +68,11 @@ export interface TranslationDict {
   releaseDigital: string;
   releasePhysical: string;
   downloadedLabel: string;
+  guideYesterday: string;
+  availableSince: string;
+  missingLabel: string;
+  notYetAvailable: string;
+  unsavedTestNote: string;
   // Discover
   discoverTitle: string;
   discoverSubtitle: string;
@@ -200,6 +205,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     releaseDigital: 'Digital utgivelse',
     releasePhysical: 'Blu-ray/DVD',
     downloadedLabel: 'Lastet ned',
+    guideYesterday: 'I går',
+    availableSince: 'Tilgjengelig {date}',
+    missingLabel: 'Mangler',
+    notYetAvailable: 'Ikke tilgjengelig ennå',
+    unsavedTestNote: '(ikke lagret ennå)',
     discoverTitle: 'Legg til ønske',
     discoverSubtitle: 'Populære filmer og serier som ikke finnes på serveren ennå.',
     discoverSearchPlaceholder: 'Søk etter film eller serie...',
@@ -326,6 +336,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     releaseDigital: 'Digital release',
     releasePhysical: 'Blu-ray/DVD',
     downloadedLabel: 'Nedladdad',
+    guideYesterday: 'I går',
+    availableSince: 'Tillgänglig {date}',
+    missingLabel: 'Saknas',
+    notYetAvailable: 'Inte tillgänglig ännu',
+    unsavedTestNote: '(inte sparat ännu)',
     discoverTitle: 'Lägg till önskemål',
     discoverSubtitle: 'Populära filmer och serier som inte finns på servern ännu.',
     discoverSearchPlaceholder: 'Sök efter film eller serie...',
@@ -452,6 +467,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     releaseDigital: 'Digital udgivelse',
     releasePhysical: 'Blu-ray/DVD',
     downloadedLabel: 'Downloadet',
+    guideYesterday: 'I går',
+    availableSince: 'Tilgængelig {date}',
+    missingLabel: 'Mangler',
+    notYetAvailable: 'Ikke tilgængelig endnu',
+    unsavedTestNote: '(ikke gemt endnu)',
     discoverTitle: 'Tilføj ønske',
     discoverSubtitle: 'Populære film og serier, som endnu ikke findes på serveren.',
     discoverSearchPlaceholder: 'Søg efter film eller serie...',
@@ -578,6 +598,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     releaseDigital: 'Digijulkaisu',
     releasePhysical: 'Blu-ray/DVD',
     downloadedLabel: 'Ladattu',
+    guideYesterday: 'Eilen',
+    availableSince: 'Saatavilla {date}',
+    missingLabel: 'Puuttuu',
+    notYetAvailable: 'Ei vielä saatavilla',
+    unsavedTestNote: '(ei vielä tallennettu)',
     discoverTitle: 'Lisää toive',
     discoverSubtitle: 'Suosittuja elokuvia ja sarjoja, joita ei vielä ole palvelimella.',
     discoverSearchPlaceholder: 'Hae elokuvaa tai sarjaa...',
@@ -704,6 +729,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     releaseDigital: 'Digital release',
     releasePhysical: 'Blu-ray/DVD',
     downloadedLabel: 'Downloaded',
+    guideYesterday: 'Yesterday',
+    availableSince: 'Available {date}',
+    missingLabel: 'Missing',
+    notYetAvailable: 'Not available yet',
+    unsavedTestNote: '(not saved yet)',
     discoverTitle: 'Add a wish',
     discoverSubtitle: 'Popular movies and series that are not on the server yet.',
     discoverSearchPlaceholder: 'Search for a movie or series...',

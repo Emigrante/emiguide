@@ -696,16 +696,38 @@ async function startServer() {
     res.json(db.settings);
   });
 
-  app.get('/api/admin/arr/:service/options', async (req, res) => {
-    const db = loadStore();
-    if (!requireAdmin(req, res, db)) return;
+  /**
+   * A copy of the store where one service uses the URL/API key typed in the admin form,
+   * so connections can be tested before anything is saved. `unsaved` is true when the
+   * values differ from what is stored.
+   */
+  function withFormValues(db: StoredDatabase, service: ServiceKey, body: unknown): { db: StoredDatabase; unsaved: boolean } {
+    const { url, apiKey } = (body || {}) as { url?: string; apiKey?: string };
+    const stored = db.integrations[service];
+    const newUrl = typeof url === 'string' ? url.trim() : stored.url;
+    const newKey = typeof apiKey === 'string' && apiKey.trim() !== '' ? apiKey.trim() : null;
+    const unsaved = newUrl !== stored.url || (newKey !== null && newKey !== decryptSecret(stored.secretEncrypted));
+    if (!unsaved) return { db, unsaved: false };
+    const endpoint = {
+      ...stored,
+      extra: { ...stored.extra },
+      url: newUrl,
+      secretEncrypted: newKey !== null ? encryptSecret(newKey) : stored.secretEncrypted,
+    };
+    return { db: { ...db, integrations: { ...db.integrations, [service]: endpoint } }, unsaved: true };
+  }
+
+  app.post('/api/admin/arr/:service/options', async (req, res) => {
+    const stored = loadStore();
+    if (!requireAdmin(req, res, stored)) return;
     const service = req.params.service as ArrServiceKey;
     if (!ARR_SERVICES.includes(service)) {
       res.status(400).json({ error: 'Ugyldig tjeneste' });
       return;
     }
+    const { db } = withFormValues(stored, service, req.body);
     if (!db.integrations[service].url || !decryptSecret(db.integrations[service].secretEncrypted)) {
-      res.status(400).json({ error: 'URL og API-nøkkel må lagres først' });
+      res.status(400).json({ error: 'Fyll inn URL og API-nøkkel først' });
       return;
     }
     try {
@@ -786,15 +808,19 @@ async function startServer() {
       return;
     }
 
-    const result = await testServiceConnection(service, db);
-    const ep = db.integrations[service];
-    ep.lastTestedAt = new Date().toISOString();
-    ep.lastStatus = result.ok ? 'ok' : 'error';
-    ep.lastMessage = result.message;
+    // Test what is typed in the form; only record the result when it matches the saved settings.
+    const { db: testDb, unsaved } = withFormValues(db, service, req.body);
+    const result = await testServiceConnection(service, testDb);
     const logSource = service === 'plex' || service === 'tmdb' ? service : service.startsWith('sonarr') ? 'sonarr' : 'radarr';
-    appendLog(db, result.ok ? 'info' : 'warn', logSource, `Tilkoblingstest ${service}: ${result.message}`);
+    appendLog(db, result.ok ? 'info' : 'warn', logSource, `Tilkoblingstest ${service}${unsaved ? ' (ikke lagret)' : ''}: ${result.message}`);
+    if (!unsaved) {
+      const ep = db.integrations[service];
+      ep.lastTestedAt = new Date().toISOString();
+      ep.lastStatus = result.ok ? 'ok' : 'error';
+      ep.lastMessage = result.message;
+    }
     saveStore(db);
-    res.json({ ...result, integrations: toPublicIntegrations(db) });
+    res.json({ ...result, unsaved, integrations: toPublicIntegrations(db) });
   });
 
   app.post('/api/admin/sync', async (req, res) => {

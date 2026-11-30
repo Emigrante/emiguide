@@ -194,6 +194,8 @@ export interface GuideItem {
   /** Which servers track it: HD (regular) and/or 4K. */
   qualities: Array<'hd' | '4k'>;
   downloaded: boolean;
+  /** When the file arrived on the server (Sonarr/Radarr import time). */
+  availableAt?: string;
 }
 
 export interface GuideResponse {

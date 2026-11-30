@@ -55,6 +55,7 @@ async function tmdbFetch<T>(db: StoredDatabase, path: string, params: Record<str
   const res = await fetchWithTimeout(url.toString(), {
     headers: { Accept: 'application/json', ...(isBearer ? { Authorization: `Bearer ${key}` } : {}) },
   });
+  if (res.status === 401) throw new HttpError('Feil TMDB API-nøkkel (HTTP 401)', 401);
   if (!res.ok) throw new HttpError(`TMDB svarte HTTP ${res.status} for ${path}`, res.status);
   return (await res.json()) as T;
 }

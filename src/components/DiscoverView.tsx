@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Egg, Gift, Ghost, Heart, Loader2, Search, Sparkles, Star, Sun, X } from 'lucide-react';
 import type { DiscoverItem, DiscoverResponse, LanguageCode, MediaType, SeasonalTheme } from '../types';
 import { fill, type TranslationDict } from '../i18n/translations';
-import { resolvePosterSrc } from '../utils/mediaArtwork';
+import { POSTER_PLACEHOLDER, resolvePosterSrc } from '../utils/mediaArtwork';
 
 interface DiscoverViewProps {
   language: LanguageCode;
@@ -229,6 +229,9 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
                       alt=""
                       loading="lazy"
                       referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        if (e.currentTarget.src !== POSTER_PLACEHOLDER) e.currentTarget.src = POSTER_PLACEHOLDER;
+                      }}
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                     {item.requested && (

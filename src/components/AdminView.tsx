@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -45,7 +45,12 @@ interface AdminViewProps {
   onSelectPlexServer: (machineIdentifier: string, connectionUri: string) => Promise<void>;
   onResetFreshSetup: () => Promise<void>;
   onOpenAuthModal: () => void;
-  onTestService: (service: ServiceKey | 'ntfy') => Promise<{ ok: boolean; message: string }>;
+  onTestService: (
+    service: ServiceKey | 'ntfy',
+    formValues?: { url?: string; apiKey?: string }
+  ) => Promise<{ ok: boolean; message: string; unsaved?: boolean }>;
+  /** Shows a message pinned to the top of the screen. */
+  notify: (text: string, ok?: boolean) => void;
   onRunSync: () => Promise<void>;
   onSaveBranding: (branding: Partial<BrandingConfig>) => Promise<void>;
   onUpdateUser: (userId: string, patch: Partial<UserAccount>) => Promise<void>;
@@ -97,6 +102,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   onResetFreshSetup,
   onOpenAuthModal,
   onTestService,
+  notify,
   onRunSync,
   onSaveBranding,
   onUpdateUser,
@@ -107,7 +113,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
   const [selectingServerId, setSelectingServerId] = useState<string | null>(null);
   const [selectedConnByServer, setSelectedConnByServer] = useState<Record<string, string>>({});
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Plex
@@ -118,21 +123,32 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [plexMachineId, setPlexMachineId] = useState(String(integrations?.plex.extra?.machineIdentifier || ''));
   const [plexClientId, setPlexClientId] = useState(String(integrations?.plex.extra?.clientId || ''));
 
+  // Refill the form only when the *saved* values change (after a save or server pick), not when a
+  // connection test merely updates the status text, so typed but unsaved values are kept.
+  const savedPlex = integrations?.plex;
   useEffect(() => {
-    if (!integrations?.plex) return;
-    setPlexUrl(integrations.plex.url || '');
-    setPlexEnabled(integrations.plex.enabled);
-    setPlexServerName(String(integrations.plex.extra?.serverName || ''));
-    setPlexMachineId(String(integrations.plex.extra?.machineIdentifier || ''));
-    setPlexClientId(String(integrations.plex.extra?.clientId || ''));
-  }, [integrations?.plex]);
+    if (!savedPlex) return;
+    setPlexUrl(savedPlex.url || '');
+    setPlexEnabled(savedPlex.enabled);
+    setPlexServerName(String(savedPlex.extra?.serverName || ''));
+    setPlexMachineId(String(savedPlex.extra?.machineIdentifier || ''));
+    setPlexClientId(String(savedPlex.extra?.clientId || ''));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    savedPlex?.url,
+    savedPlex?.enabled,
+    savedPlex?.extra?.serverName,
+    savedPlex?.extra?.machineIdentifier,
+    savedPlex?.extra?.clientId,
+  ]);
 
   // TMDB
   const [tmdbEnabled, setTmdbEnabled] = useState(integrations?.tmdb.enabled ?? false);
   const [tmdbKey, setTmdbKey] = useState('');
+  const savedTmdbEnabled = integrations?.tmdb.enabled;
   useEffect(() => {
-    if (integrations?.tmdb) setTmdbEnabled(integrations.tmdb.enabled);
-  }, [integrations?.tmdb]);
+    if (savedTmdbEnabled !== undefined) setTmdbEnabled(savedTmdbEnabled);
+  }, [savedTmdbEnabled]);
 
   // Sonarr / Radarr (regular and 4K)
   const [arrForms, setArrForms] = useState<Record<ArrServiceKey, ArrFormState>>(() => ({
@@ -141,15 +157,26 @@ export const AdminView: React.FC<AdminViewProps> = ({
     radarr: arrFormFrom(integrations?.radarr),
     radarr4k: arrFormFrom(integrations?.radarr4k),
   }));
+  // Same rule as for Plex: only refill a card when its saved settings (or key) changed.
+  const arrSignature = (view?: ServiceEndpointView) =>
+    view ? JSON.stringify([view.enabled, view.url, view.maskedSecret, view.extra?.qualityProfileId, view.extra?.rootFolder]) : '';
+  const arrSignatures = ARR_CARDS.map(({ service }) => arrSignature(integrations?.[service])).join('|');
+  const lastArrSignatures = useRef<Record<string, string>>({});
   useEffect(() => {
     if (!integrations) return;
-    setArrForms({
-      sonarr: arrFormFrom(integrations.sonarr),
-      sonarr4k: arrFormFrom(integrations.sonarr4k),
-      radarr: arrFormFrom(integrations.radarr),
-      radarr4k: arrFormFrom(integrations.radarr4k),
+    setArrForms((prev) => {
+      const next = { ...prev };
+      for (const { service } of ARR_CARDS) {
+        const sig = arrSignature(integrations[service]);
+        if (lastArrSignatures.current[service] !== sig) {
+          next[service] = arrFormFrom(integrations[service]);
+          lastArrSignatures.current[service] = sig;
+        }
+      }
+      return next;
     });
-  }, [integrations]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrSignatures]);
   const updateArr = (service: ArrServiceKey, patch: Partial<ArrFormState>) =>
     setArrForms((prev) => ({ ...prev, [service]: { ...prev[service], ...patch } }));
 
@@ -191,7 +218,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const handleSaveAllIntegrations = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setStatusNotice(null);
     try {
       const arrPayload = Object.fromEntries(
         ARR_CARDS.map(({ service }) => {
@@ -236,7 +262,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       setTmdbKey('');
       setFcmKey('');
       setWebhookSecret('');
-      setStatusNotice('Konfigurasjon lagret og kryptert på server.');
+      notify('Konfigurasjon lagret og kryptert på server.');
     } finally {
       setSaving(false);
     }
@@ -245,12 +271,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingSettings(true);
-    setStatusNotice(null);
     try {
       await onSaveSettings(settingsForm);
-      setStatusNotice(t.settingsSaved);
+      notify(t.settingsSaved);
     } catch (err) {
-      setStatusNotice(err instanceof Error ? err.message : t.errorGeneric);
+      notify(err instanceof Error ? err.message : t.errorGeneric, false);
     } finally {
       setSavingSettings(false);
     }
@@ -272,7 +297,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
         logoDataUrl: dataUrl,
         palette: extracted,
       });
-      setStatusNotice(`Fargepalett utledet automatisk fra ${file.name} (${extracted.primary})`);
+      notify(`Fargepalett utledet automatisk fra ${file.name} (${extracted.primary})`);
     };
     reader.readAsDataURL(file);
   };
@@ -295,7 +320,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       logoDataUrl: null,
       palette: defaultPalette,
     });
-    setStatusNotice('Standard branding gjenopprettet.');
+    notify('Standard branding gjenopprettet.');
   };
 
   const tabs: Array<{ id: AdminTab; label: string; Icon: React.FC<{ className?: string }> }> = [
@@ -324,7 +349,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
             setSyncing(true);
             try {
               await onRunSync();
-              setStatusNotice('Synkronisering fullført.');
+              notify('Synkronisering fullført.');
             } finally {
               setSyncing(false);
             }
@@ -336,11 +361,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
         </button>
       </div>
 
-      {statusNotice && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-200">
-          {statusNotice}
-        </div>
-      )}
 
       {/* Sub-tabs */}
       <div className="flex items-center gap-2 overflow-x-auto border-b border-white/[0.08] pb-3">
@@ -505,7 +525,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   setSelectingServerId(srv.machineIdentifier);
                                   try {
                                     await onSelectPlexServer(srv.machineIdentifier, chosenUri);
-                                    setStatusNotice(`Valgte Plex-server "${srv.name}" (${chosenUri})`);
+                                    notify(`Valgte Plex-server "${srv.name}" (${chosenUri})`);
                                   } finally {
                                     setSelectingServerId(null);
                                   }
@@ -549,8 +569,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <button
                   type="button"
                   onClick={async () => {
-                    const res = await onTestService('plex');
-                    setStatusNotice(`Plex: ${res.message}`);
+                    const res = await onTestService('plex', { url: plexUrl, apiKey: plexKey });
+                    notify(`Plex: ${res.message}${res.unsaved ? ` ${t.unsavedTestNote}` : ''}`, res.ok);
                   }}
                   className="rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer"
                 >
@@ -599,8 +619,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <button
                 type="button"
                 onClick={async () => {
-                  const res = await onTestService('tmdb');
-                  setStatusNotice(`TMDB: ${res.message}`);
+                  const res = await onTestService('tmdb', { apiKey: tmdbKey });
+                  notify(`TMDB: ${res.message}${res.unsaved ? ` ${t.unsavedTestNote}` : ''}`, res.ok);
                 }}
                 className="rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer"
               >
@@ -618,8 +638,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 requestHeaders={requestHeaders}
                 onChange={(patch) => updateArr(card.service, patch)}
                 onTest={async () => {
-                  const res = await onTestService(card.service);
-                  setStatusNotice(`${card.title}: ${res.message}`);
+                  const res = await onTestService(card.service, { url: arrForms[card.service].url, apiKey: arrForms[card.service].apiKey });
+                  notify(`${card.title}: ${res.message}${res.unsaved ? ` ${t.unsavedTestNote}` : ''}`, res.ok);
                 }}
               />
             ))}
@@ -801,7 +821,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   type="button"
                   onClick={async () => {
                     await onSaveBranding({ appName, serverName, logoDataUrl: previewLogo, palette: previewPalette });
-                    setStatusNotice(`Branding og servernavn lagret ("${formatServerText(t.guideHeading, serverName)}").`);
+                    notify(`Branding og servernavn lagret ("${formatServerText(t.guideHeading, serverName)}").`);
                   }}
                   className="rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer"
                   style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
@@ -825,7 +845,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   type="button"
                   onClick={async () => {
                     await onSaveBranding({ appName, serverName, logoDataUrl: previewLogo, palette: previewPalette });
-                    setStatusNotice(`Servernavn lagret: "${formatServerText(t.guideHeading, serverName)}"`);
+                    notify(`Servernavn lagret: "${formatServerText(t.guideHeading, serverName)}"`);
                   }}
                   className="rounded-lg border border-white/[0.12] px-4 py-2 text-xs font-medium text-white hover:bg-white/[0.05] cursor-pointer"
                 >
@@ -1039,7 +1059,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 type="button"
                 onClick={async () => {
                   const res = await onTestService('ntfy');
-                  setStatusNotice(res.message);
+                  notify(res.message, res.ok);
                 }}
                 className="rounded-lg border border-white/[0.12] px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer"
               >
@@ -1172,7 +1192,12 @@ const ArrCard: React.FC<{
     setLoadingOptions(true);
     setOptionsError(null);
     try {
-      const res = await fetch(`/api/admin/arr/${service}/options`, { headers: requestHeaders() });
+      // Uses what is typed in the form, so profiles can be loaded before saving.
+      const res = await fetch(`/api/admin/arr/${service}/options`, {
+        method: 'POST',
+        headers: { ...requestHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: form.url, apiKey: form.apiKey }),
+      });
       const body = (await res.json()) as ArrOptions & { error?: string };
       if (!res.ok) throw new Error(body.error || t.errorGeneric);
       setOptions(body);
@@ -1275,7 +1300,7 @@ const ArrCard: React.FC<{
         </button>
         <button
           type="button"
-          disabled={loadingOptions || !view?.url || !view?.hasSecret}
+          disabled={loadingOptions || !form.url || (!form.apiKey && !view?.hasSecret)}
           onClick={() => void loadOptions()}
           className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer disabled:opacity-40"
         >

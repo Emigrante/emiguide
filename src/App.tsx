@@ -22,6 +22,7 @@ import { TitleDetailModal } from './components/TitleDetailModal';
 import { RequestsView } from './components/RequestsView';
 import { AdminView } from './components/AdminView';
 import { AuthModal } from './components/AuthModal';
+import { Notice, makeNotice, type NoticeMessage } from './components/Notice';
 
 const SESSION_STORAGE_KEY = 'medianexus_session_id';
 /** Personal language override chosen in the top menu. Absent = follow the system language. */
@@ -77,7 +78,7 @@ export default function App() {
   const [selectedTitle, setSelectedTitle] = useState<{ type: MediaType; tmdbId: number } | null>(null);
   const [discoverRefresh, setDiscoverRefresh] = useState(0);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeMessage | null>(null);
 
   // Personal choice > the user's saved choice > the system language set by the admin.
   const language: LanguageCode = personalLanguage ?? currentUser?.language ?? settings.defaultLanguage;
@@ -87,10 +88,9 @@ export default function App() {
     document.documentElement.lang = language;
   }, [language]);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3600);
-  }, []);
+  /** Message pinned to the top of the screen (green on success, red on failure). */
+  const showToast = useCallback((msg: string, ok = true) => setNotice(makeNotice(msg, ok)), []);
+  const closeNotice = useCallback(() => setNotice(null), []);
 
   /** Headers for every API call: the session, and a marker after an explicit logout. */
   const requestHeaders = useCallback((): Record<string, string> => {
@@ -194,7 +194,7 @@ export default function App() {
     const data = (await res.json().catch(() => ({}))) as { error?: string };
     await fetchBootstrap();
     if (!res.ok) {
-      showToast(data.error || t.errorGeneric);
+      showToast(data.error || t.errorGeneric, false);
       return;
     }
     showToast(
@@ -231,14 +231,26 @@ export default function App() {
     setSettings(data);
   };
 
-  const handleTestService = async (service: ServiceKey | 'ntfy') => {
-    const res = await fetch(`/api/admin/integrations/${service}/test`, {
-      method: 'POST',
-      headers: requestHeaders(),
-    });
-    const data = (await res.json()) as { ok: boolean; message: string; integrations?: IntegrationsPublicView };
-    if (data.integrations) setIntegrations(data.integrations);
-    return { ok: data.ok, message: data.message };
+  /** Tests a service with the values typed in the admin form (saved values are used for empty fields). */
+  const handleTestService = async (service: ServiceKey | 'ntfy', formValues?: { url?: string; apiKey?: string }) => {
+    try {
+      const res = await fetch(`/api/admin/integrations/${service}/test`, {
+        method: 'POST',
+        headers: jsonHeaders(),
+        body: JSON.stringify(formValues || {}),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+        unsaved?: boolean;
+        integrations?: IntegrationsPublicView;
+      };
+      if (data.integrations) setIntegrations(data.integrations);
+      return { ok: Boolean(data.ok), message: data.message || data.error || t.errorGeneric, unsaved: data.unsaved };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error ? err.message : t.errorGeneric };
+    }
   };
 
   const handleRunSync = async () => {
@@ -392,6 +404,7 @@ export default function App() {
             onResetFreshSetup={handleResetFreshSetup}
             onOpenAuthModal={() => setAuthModalOpen(true)}
             onTestService={handleTestService}
+            notify={showToast}
             onRunSync={handleRunSync}
             onSaveBranding={handleSaveBranding}
             onUpdateUser={handleUpdateUser}
@@ -430,14 +443,7 @@ export default function App() {
         />
       )}
 
-      {toast && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-50 rounded-xl border border-white/15 bg-[#131924] px-4 py-3 text-xs font-medium text-white shadow-2xl"
-        >
-          {toast}
-        </div>
-      )}
+      <Notice notice={notice} onClose={closeNotice} closeLabel={t.closeModal} />
     </div>
   );
 }
