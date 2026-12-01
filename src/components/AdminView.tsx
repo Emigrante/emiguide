@@ -15,6 +15,7 @@ import {
   Users,
   Webhook,
 } from 'lucide-react';
+import { SupportCard } from './SupportCard';
 import type {
   ArrOptions,
   ArrServiceKey,
@@ -365,6 +366,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   return (
     <div className="space-y-6">
+      <SupportCard t={t} variant="banner" />
+
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">{t.adminTitle}</h1>
