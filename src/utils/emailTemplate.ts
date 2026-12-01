@@ -141,7 +141,7 @@ export const SAMPLE_MACRO_VALUES: Record<string, string> = {
   kvote_igjen: '2 av 3 per måned',
   ventende_ønsker: '2',
   servernavn: 'HjemmeKino',
-  appnavn: 'MediaNexus',
+  appnavn: 'PlexGuide',
   lenke: 'https://media.example.com',
   tmdb_lenke: 'https://www.themoviedb.org/tv/4313',
   plakat_url: 'https://image.tmdb.org/t/p/w342/example.jpg',

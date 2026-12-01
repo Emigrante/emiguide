@@ -7,7 +7,7 @@ import { cleanBaseUrl, clearCache, fetchWithTimeout } from './http.ts';
 import { ARR_SERVICES, appendLog, isEndpointReady, type StoredDatabase, type StoredPlexServer } from './store.ts';
 import { testTmdb } from './tmdb.ts';
 
-const PLEX_PRODUCT = 'MediaNexus';
+const PLEX_PRODUCT = 'PlexGuide';
 
 function getPlexClientId(db: StoredDatabase): string {
   const configured = String(db.integrations.plex.extra?.clientId || '').trim();

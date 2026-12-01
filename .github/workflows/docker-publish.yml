@@ -60,6 +60,8 @@ jobs:
           labels: |
             org.opencontainers.image.title=PlexGuide
             org.opencontainers.image.description=TV- og filmguide og ønskeportal for Plex, Sonarr og Radarr
+            org.opencontainers.image.vendor=Emigrante
+            org.opencontainers.image.licenses=MIT
 
       - name: Build and push
         uses: docker/build-push-action@v6

@@ -111,7 +111,7 @@ function explainError(err: unknown, e: StoredEmailSettings): string {
   return msg;
 }
 
-const LOGO_CID = 'logo@medianexus';
+const LOGO_CID = 'logo@plexguide';
 
 /** Logo for the <logo> macro: the e-mail logo, else the main logo unless it is SVG (not shown by mail clients). */
 export function emailLogo(db: StoredDatabase): string | null {

@@ -1,6 +1,6 @@
-# PlexGuide (MediaNexus)
+# PlexGuide
 
-**MediaNexus** er en selvhostet TV- og filmguide og ønskeportal for **Plex**, **Sonarr** og **Radarr**, med metadata og lokale titler fra **TMDB**. Den kjøres i Docker-containeren **`PlexGuide`**, eller direkte med Node.js.
+**PlexGuide** er en selvhostet TV- og filmguide og ønskeportal for **Plex**, **Sonarr** og **Radarr**, med metadata og lokale titler fra **TMDB**. Den kjøres i Docker-containeren **`PlexGuide`**, eller direkte med Node.js.
 
 Forsiden viser hva som kommer til serveren de neste dagene: nye episoder, premierer, sesong- og serieavslutninger og digitale filmutgivelser. **Filmer som kommer** viser filmer som venter på digital utgivelse. Under **Legg til ønske** ser brukerne populære titler som ikke finnes på serveren ennå, og kan ønske dem. Ønsker godkjennes av administrator og legges rett inn i Sonarr eller Radarr.
 
@@ -30,6 +30,7 @@ Docker-imaget bygges automatisk og publiseres til GitHub Container Registry: **`
 - [Oppdatering, backup og gjenoppretting](#oppdatering-backup-og-gjenoppretting)
 - [Feilsøking](#feilsøking)
 - [Utvikling og nye versjoner](#utvikling-og-nye-versjoner)
+- [Lisens](#lisens)
 
 ---
 
@@ -166,7 +167,7 @@ Ingen kloning og ingen bygging. Docker henter det ferdige imaget fra `ghcr.io`.
    docker ps --filter name=PlexGuide
    docker logs -f PlexGuide
    ```
-   `STATUS` skal vise `Up ... (healthy)` etter omtrent 30 sekunder, og loggen `MediaNexus server listening on http://0.0.0.0:3000`.
+   `STATUS` skal vise `Up ... (healthy)` etter omtrent 30 sekunder, og loggen `PlexGuide server listening on http://0.0.0.0:3000`.
 6. **Åpne portalen** på `http://<server-ip>:3000` og fortsett med [Førstegangsoppsett](#førstegangsoppsett).
 
 **Bestemt versjon:** `latest` følger `main`. For å låse til en utgitt versjon bruker du for eksempel `ghcr.io/emigrante/plexguide:1.2.0` (eller `:1.2` / `:1` for å få feilrettinger automatisk).
@@ -303,7 +304,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 4. *(Valgfritt, Linux)* **Kjør som tjeneste med `systemd`.** Opprett `/etc/systemd/system/plexguide.service`:
    ```ini
    [Unit]
-   Description=PlexGuide (MediaNexus)
+   Description=PlexGuide
    After=network-online.target
    Wants=network-online.target
 
@@ -616,3 +617,11 @@ git push origin v1.0.0
 ```
 
 Da publiseres `ghcr.io/emigrante/plexguide:1.0.0`, `:1.0` og `:1` i tillegg.
+
+---
+
+## Lisens
+
+PlexGuide er laget av **Emigrante** og lisensiert under [MIT-lisensen](LICENSE).
+
+Copyright (c) 2025 Emigrante

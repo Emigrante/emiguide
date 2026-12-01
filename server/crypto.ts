@@ -4,6 +4,7 @@ import path from 'node:path';
 
 // Key used by older installations that created store.json before .instance-secret existed.
 // It is only used to migrate those stores to a per-installation key, never to encrypt new data.
+// Fixed value used by the very first versions; needed to read and migrate such old data. Do not change.
 const LEGACY_SECRET = 'medianexus-local-encryption-key-change-in-prod-2026';
 
 function deriveKey(secret: string): Buffer {

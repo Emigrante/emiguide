@@ -81,7 +81,7 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
 function getSessionUser(req: Request, db: StoredDatabase): UserAccount | null {
   const headerSid = req.header('x-session-id');
   const cookies = parseCookies(req.headers.cookie);
-  const sid = headerSid || cookies['medianexus_sid'];
+  const sid = headerSid || cookies['plexguide_sid'];
   if (!sid) return null;
   const session = db.sessions[sid];
   if (!session) return null;
@@ -99,7 +99,7 @@ function getEffectiveUser(req: Request, db: StoredDatabase): UserAccount | null 
 }
 
 function setSessionCookie(res: Response, sid: string): void {
-  res.cookie('medianexus_sid', sid, {
+  res.cookie('plexguide_sid', sid, {
     httpOnly: true,
     sameSite: 'none',
     secure: true,
@@ -372,12 +372,12 @@ async function startServer() {
     const db = loadStore();
     const headerSid = req.header('x-session-id');
     const cookies = parseCookies(req.headers.cookie);
-    const sid = headerSid || cookies['medianexus_sid'];
+    const sid = headerSid || cookies['plexguide_sid'];
     if (sid && db.sessions[sid]) {
       delete db.sessions[sid];
       saveStore(db);
     }
-    res.clearCookie('medianexus_sid');
+    res.clearCookie('plexguide_sid');
     res.json({ ok: true });
   });
 
@@ -867,7 +867,7 @@ async function startServer() {
     if (db.ownerPlexId && !requireAdmin(req, res, db)) return;
     resetStoreToFreshSetup();
     clearCache();
-    res.clearCookie('medianexus_sid');
+    res.clearCookie('plexguide_sid');
     res.json({ ok: true });
   });
 
@@ -879,7 +879,7 @@ async function startServer() {
     if (service === 'ntfy') {
       const ok = await dispatchNtfyNotification(
         db,
-        'MediaNexus Testvarsel',
+        'PlexGuide Testvarsel',
         'Pushvarsling mellom Linux Docker-backend og Android/ntfy fungerer.',
         'default'
       );
@@ -1218,7 +1218,7 @@ async function startServer() {
   }, 10 * 60 * 1000).unref();
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`MediaNexus server listening on http://0.0.0.0:${PORT}`);
+    console.log(`PlexGuide server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

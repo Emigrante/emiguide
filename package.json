@@ -1,6 +1,8 @@
 {
-  "name": "react-example",
+  "name": "plexguide",
   "private": true,
+  "license": "MIT",
+  "author": "Emigrante",
   "version": "0.0.0",
   "type": "module",
   "scripts": {

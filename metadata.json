@@ -1,5 +1,5 @@
 {
-  "name": "MediaNexus",
+  "name": "PlexGuide",
   "description": "TV and movie guide and wish portal for Plex, Sonarr and Radarr with 5 languages, localized TMDB titles and logo-based theming.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

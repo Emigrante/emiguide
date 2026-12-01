@@ -28,10 +28,10 @@ import { BrandMark } from './components/BrandMark';
 import { Watermark } from './components/Watermark';
 import { Notice, makeNotice, type NoticeMessage } from './components/Notice';
 
-const SESSION_STORAGE_KEY = 'medianexus_session_id';
+const SESSION_STORAGE_KEY = 'plexguide_session_id';
 /** Personal language override chosen in the top menu. Absent = follow the system language. */
-const LANG_STORAGE_KEY = 'medianexus_language';
-const LOGGED_OUT_KEY = 'medianexus_logged_out';
+const LANG_STORAGE_KEY = 'plexguide_language';
+const LOGGED_OUT_KEY = 'plexguide_logged_out';
 
 const DEFAULT_SETTINGS: SystemSettings = {
   defaultLanguage: 'no',
@@ -55,7 +55,7 @@ export default function App() {
   const [ownerClaimed, setOwnerClaimed] = useState<boolean>(true);
   const [discoveredPlexServers, setDiscoveredPlexServers] = useState<DiscoveredPlexServer[]>([]);
   const [branding, setBranding] = useState<BrandingConfig>({
-    appName: 'MediaNexus',
+    appName: 'PlexGuide',
     logoDataUrl: null,
     palette: {
       primary: '#E5A00D',

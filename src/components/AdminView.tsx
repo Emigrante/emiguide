@@ -201,7 +201,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   // Notifications & Webhooks
   const [ntfyUrl, setNtfyUrl] = useState(integrations?.notifications.ntfyUrl || 'https://ntfy.sh');
-  const [ntfyTopic, setNtfyTopic] = useState(integrations?.notifications.ntfyTopic || 'medianexus-alerts');
+  const [ntfyTopic, setNtfyTopic] = useState(integrations?.notifications.ntfyTopic || 'plexguide-alerts');
   const [fcmEnabled, setFcmEnabled] = useState(integrations?.notifications.fcmEnabled ?? false);
   const [fcmKey, setFcmKey] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
@@ -326,10 +326,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
     };
     setPreviewLogo(null);
     setPreviewPalette(defaultPalette);
-    setAppName('MediaNexus');
+    setAppName('PlexGuide');
     setServerName('Plex');
     await onSaveBranding({
-      appName: 'MediaNexus',
+      appName: 'PlexGuide',
       serverName: 'Plex',
       logoDataUrl: null,
       palette: defaultPalette,
@@ -498,7 +498,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       type="button"
                       onClick={() =>
                         setPlexClientId(
-                          typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `medianexus-${Date.now()}`
+                          typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `plexguide-${Date.now()}`
                         )
                       }
                       className="rounded-lg border border-white/[0.12] px-3 text-xs font-medium text-slate-200 hover:bg-white/[0.05] whitespace-nowrap cursor-pointer"
