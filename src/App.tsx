@@ -67,6 +67,7 @@ export default function App() {
     updatedAt: new Date().toISOString(),
   });
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
+  const [appInfo, setAppInfo] = useState<BootstrapPayload['appInfo']>({ version: '', commit: null, buildDate: null });
   const [capabilities, setCapabilities] = useState<BootstrapPayload['capabilities']>({
     tmdb: false,
     sonarr: false,
@@ -139,6 +140,7 @@ export default function App() {
       applyBrandPaletteToDocument(data.branding.palette);
       setSettings(data.settings);
       setCapabilities(data.capabilities);
+      setAppInfo(data.appInfo);
       setRequests(data.requests);
       setNotifications(data.notifications);
       setUsers(data.users);
@@ -449,6 +451,7 @@ export default function App() {
             ownerClaimed={ownerClaimed}
             branding={branding}
             settings={settings}
+            appInfo={appInfo}
             users={users}
             logs={logs}
             t={t}

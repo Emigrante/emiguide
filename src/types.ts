@@ -200,6 +200,8 @@ export interface BootstrapPayload {
   discoveredPlexServers: DiscoveredPlexServer[];
   branding: BrandingConfig;
   settings: SystemSettings;
+  /** Running version, shown in the admin panel. */
+  appInfo: { version: string; commit: string | null; buildDate: string | null };
   capabilities: {
     tmdb: boolean;
     sonarr: boolean;

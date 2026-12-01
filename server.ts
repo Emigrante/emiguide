@@ -31,6 +31,7 @@ import { applyEmailPatch, emailLogo, requestMacroValues, sendEmail, sendRequestE
 import { canRequest, mergePermissions, mergeQuota, publicUser, quotaRemaining } from './server/quota.ts';
 import { buildGuide } from './server/guide.ts';
 import { buildUpcoming } from './server/upcoming.ts';
+import { APP_INFO } from './server/version.ts';
 import { clearCache } from './server/http.ts';
 import {
   createNotificationForRequestEvent,
@@ -142,7 +143,7 @@ async function startServer() {
   app.use(express.json({ limit: '6mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    res.json({ status: 'ok', timestamp: new Date().toISOString(), ...APP_INFO });
   });
 
   app.get('/api/branding', (_req, res) => {
@@ -180,6 +181,7 @@ async function startServer() {
       branding: db.branding,
       settings: db.settings,
       capabilities: capabilities(db),
+      appInfo: APP_INFO,
       requests: isAdmin ? db.requests : currentUser ? db.requests.filter((r) => r.userId === currentUser.id) : [],
       notifications: userNotifications,
       users: isAdmin ? db.users.map((u) => publicUser(db, u)) : [],
@@ -1218,7 +1220,7 @@ async function startServer() {
   }, 10 * 60 * 1000).unref();
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`PlexGuide server listening on http://0.0.0.0:${PORT}`);
+    console.log(`PlexGuide ${APP_INFO.version}${APP_INFO.commit ? ` (${APP_INFO.commit})` : ''} listening on http://0.0.0.0:${PORT}`);
   });
 }
 

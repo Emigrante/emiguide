@@ -18,6 +18,7 @@ import {
 import type {
   ArrOptions,
   ArrServiceKey,
+  BootstrapPayload,
   BrandingConfig,
   DiscoveredPlexServer,
   EmailSettingsView,
@@ -44,6 +45,7 @@ interface AdminViewProps {
   ownerClaimed: boolean;
   branding: BrandingConfig;
   settings: SystemSettings;
+  appInfo: BootstrapPayload['appInfo'];
   email: EmailSettingsView | null;
   onSaveEmail: (patch: Record<string, unknown>) => Promise<boolean>;
   onTestEmail: (body: Record<string, unknown>) => Promise<{ ok: boolean; message: string }>;
@@ -103,6 +105,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   ownerClaimed,
   branding,
   settings,
+  appInfo,
   email,
   onSaveEmail,
   onTestEmail,
@@ -1245,6 +1248,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
           </div>
         </div>
       )}
+
+      <AppVersionFooter info={appInfo} />
     </div>
   );
 };
@@ -1631,5 +1636,32 @@ const WatermarkCard: React.FC<{
         <span className="w-10 text-right font-mono text-xs text-white tabular-nums">{opacity} %</span>
       </div>
     </div>
+  );
+};
+
+/** Which version the server is running: version, git commit and build date. */
+const AppVersionFooter: React.FC<{ info: BootstrapPayload['appInfo'] }> = ({ info }) => {
+  const built = info.buildDate
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(info.buildDate))
+    : null;
+  return (
+    <p className="border-t border-white/[0.08] pt-4 text-center text-xs text-slate-500">
+      PlexGuide <span className="font-mono text-slate-300">v{info.version}</span>
+      {info.commit && (
+        <>
+          {' · commit '}
+          <a
+            href={`https://github.com/Emigrante/plexguide/commit/${info.commit}`}
+            target="_blank"
+            rel="noreferrer"
+            className="font-mono text-slate-400 hover:text-slate-200 hover:underline"
+          >
+            {info.commit}
+          </a>
+        </>
+      )}
+      {built && <> · bygget {built}</>}
+      {!info.buildDate && ' · kjører fra kildekode'}
+    </p>
   );
 };

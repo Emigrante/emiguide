@@ -167,7 +167,7 @@ Ingen kloning og ingen bygging. Docker henter det ferdige imaget fra `ghcr.io`.
    docker ps --filter name=PlexGuide
    docker logs -f PlexGuide
    ```
-   `STATUS` skal vise `Up ... (healthy)` etter omtrent 30 sekunder, og loggen `PlexGuide server listening on http://0.0.0.0:3000`.
+   `STATUS` skal vise `Up ... (healthy)` etter omtrent 30 sekunder, og loggen `PlexGuide 1.0.0 (abc1234) listening on http://0.0.0.0:3000`.
 6. **Åpne portalen** på `http://<server-ip>:3000` og fortsett med [Førstegangsoppsett](#førstegangsoppsett).
 
 **Bestemt versjon:** `latest` følger `main`. For å låse til en utgitt versjon bruker du for eksempel `ghcr.io/emigrante/plexguide:1.2.0` (eller `:1.2` / `:1` for å få feilrettinger automatisk).
@@ -499,7 +499,7 @@ server {
 
 ### Oppdatere
 
-Nye versjoner publiseres automatisk til ghcr.io når `main` oppdateres. På serveren:
+Nye versjoner publiseres automatisk til ghcr.io når `main` oppdateres. Docker sjekker ikke selv om det finnes en nyere versjon: `docker compose up -d` bruker imaget som allerede er lastet ned. For å oppdatere kjører du på serveren:
 
 ```bash
 cd ~/plexguide
@@ -608,15 +608,28 @@ Hver push til `main` starter GitHub Actions-workflowen **Docker image** (`.githu
 
 ### Versjonsnummer
 
-For en versjon man kan låse seg til, lag en tag:
+Versjonen som kjører vises nederst i **Adminpanelet**, for eksempel `PlexGuide v1.0.0 · commit 1a2b3c4 · bygget 1. des. 2026`, og i `/api/health`:
 
 ```bash
-git checkout main
-git tag v1.0.0
-git push origin v1.0.0
+curl http://localhost:3000/api/health
+# {"status":"ok", "version":"1.0.0", "commit":"1a2b3c4", "buildDate":"2026-12-01T00:20:00Z", ...}
 ```
 
-Da publiseres `ghcr.io/emigrante/plexguide:1.0.0`, `:1.0` og `:1` i tillegg.
+Commit-ID-en lenker til endringen på GitHub, så du ser nøyaktig hvilken kode serveren kjører. Bilder bygget fra `main` får versjonen fra `package.json`.
+
+**Slik lager du en ny versjon:**
+
+1. Øk `"version"` i `package.json` (for eksempel `1.0.0` → `1.1.0`) på `utvikling`, og commit.
+2. Slå sammen med `main` og push (se over).
+3. Lag og push en tag med samme nummer:
+   ```bash
+   git checkout main
+   git tag v1.1.0
+   git push origin v1.1.0
+   git checkout utvikling
+   ```
+
+Da publiseres `ghcr.io/emigrante/plexguide:1.1.0`, `:1.1` og `:1` i tillegg til `latest`. På serveren kan du låse til en versjon med `PLEXGUIDE_TAG=1.1.0` i `.env`.
 
 ---
 

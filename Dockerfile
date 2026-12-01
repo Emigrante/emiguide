@@ -10,6 +10,14 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 
+# Version info shown in the admin panel and /api/health (set by the GitHub workflow).
+ARG APP_VERSION=""
+ARG APP_COMMIT=""
+ARG BUILD_DATE=""
+ENV APP_VERSION=$APP_VERSION \
+    APP_COMMIT=$APP_COMMIT \
+    BUILD_DATE=$BUILD_DATE
+
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist ./dist
