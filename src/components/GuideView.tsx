@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CalendarDays, CheckCircle2, Disc3, Film, MonitorPlay, RefreshCw, Tv, XCircle } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, Clock, Disc3, MonitorPlay, RefreshCw, Tv, XCircle } from 'lucide-react';
 import type { EpisodeMarker, GuideItem, GuideResponse, LanguageCode, MediaType } from '../types';
 import { clockOptions, fill, formatServerText, localeFor, type TranslationDict } from '../i18n/translations';
 import { POSTER_PLACEHOLDER, resolvePosterSrc } from '../utils/mediaArtwork';
@@ -31,11 +31,12 @@ function markerLabel(marker: EpisodeMarker, t: TranslationDict): string {
   }
 }
 
-function markerClass(marker: EpisodeMarker): string {
-  if (marker === 'series_premiere' || marker === 'season_premiere') return 'border-[var(--brand-primary)]/50 text-[var(--brand-primary)] bg-[var(--brand-primary)]/10';
-  if (marker === 'series_finale') return 'border-rose-400/40 text-rose-300 bg-rose-500/10';
-  if (marker === 'season_finale') return 'border-sky-400/40 text-sky-300 bg-sky-500/10';
-  return 'border-slate-400/30 text-slate-300 bg-white/[0.04]';
+/** Solid colours for marker chips placed on top of a poster. */
+function markerSolidClass(marker: EpisodeMarker): string {
+  if (marker === 'series_premiere' || marker === 'season_premiere') return 'bg-[var(--brand-primary)] text-[var(--brand-contrast)]';
+  if (marker === 'series_finale') return 'bg-rose-600 text-white';
+  if (marker === 'season_finale') return 'bg-sky-600 text-white';
+  return 'bg-slate-600 text-white';
 }
 
 function dayKey(iso: string): string {
@@ -175,9 +176,9 @@ export const GuideView: React.FC<GuideViewProps> = ({ language, serverName, t, r
       )}
 
       {loading && !data ? (
-        <div className="space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-20 rounded-xl border border-white/[0.06] bg-[#131924] animate-pulse" />
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+          {Array.from({ length: 12 }).map((_, i) => (
+            <div key={i} className="aspect-[2/3] rounded-xl border border-white/[0.06] bg-[#131924] animate-pulse" />
           ))}
         </div>
       ) : error ? (
@@ -206,9 +207,9 @@ export const GuideView: React.FC<GuideViewProps> = ({ language, serverName, t, r
                   {heading.secondary && <span className="text-xs text-slate-400">{heading.secondary}</span>}
                   <span className="ml-auto font-mono text-xs text-slate-500 tabular-nums">{items.length}</span>
                 </h2>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                   {items.map((item) => (
-                    <GuideRow key={item.id} item={item} t={t} locale={locale} onSelect={onSelectTitle} />
+                    <GuideCard key={item.id} item={item} t={t} locale={locale} onSelect={onSelectTitle} />
                   ))}
                 </div>
               </section>
@@ -220,65 +221,103 @@ export const GuideView: React.FC<GuideViewProps> = ({ language, serverName, t, r
   );
 };
 
-const GuideRow: React.FC<{
+/** "29.11.2026 kl. 13:44" in the user's language and clock. */
+function dateAndTime(iso: string, locale: string, t: TranslationDict): string {
+  const d = new Date(iso);
+  const date = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', ...clockOptions() }).format(d);
+  return `${date} ${t.atClock} ${time}`;
+}
+
+const GuideCard: React.FC<{
   item: GuideItem;
   t: TranslationDict;
   locale: string;
   onSelect: (type: MediaType, tmdbId: number) => void;
 }> = ({ item, t, locale, onSelect }) => {
   const clickable = Boolean(item.tmdbId);
-  const time =
-    item.type === 'series' ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', ...clockOptions() }).format(new Date(item.date)) : null;
+  const isSeries = item.type === 'series';
+  const time = isSeries
+    ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', ...clockOptions() }).format(new Date(item.date))
+    : null;
 
   return (
     <button
       type="button"
       disabled={!clickable}
       onClick={() => item.tmdbId && onSelect(item.type, item.tmdbId)}
-      className="group flex w-full items-stretch gap-3.5 rounded-xl border border-white/[0.08] bg-[#131924] p-2.5 text-left transition-colors hover:border-white/20 disabled:cursor-default cursor-pointer"
+      className="group flex w-full flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#131924] text-left transition-all hover:-translate-y-0.5 hover:border-white/25 hover:shadow-xl hover:shadow-black/40 disabled:cursor-default disabled:hover:translate-y-0 cursor-pointer"
     >
-      <img
-        src={resolvePosterSrc(item.posterKey || '', item.posterUrl)}
-        alt=""
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        onError={(e) => {
-          if (e.currentTarget.src !== POSTER_PLACEHOLDER) e.currentTarget.src = POSTER_PLACEHOLDER;
-        }}
-        className="h-[84px] w-14 shrink-0 rounded-md border border-white/10 object-cover bg-[#0B0F17]"
-      />
-      <div className="min-w-0 flex-1 space-y-1.5 py-0.5">
-        <div className="flex items-start justify-between gap-2">
-          <p className="font-display text-sm font-semibold text-white truncate">{item.title}</p>
-          <span className="shrink-0 font-mono text-xs text-slate-400 tabular-nums">
-            {time ?? (item.releaseKind === 'physical' ? <Disc3 className="h-3.5 w-3.5" /> : <MonitorPlay className="h-3.5 w-3.5" />)}
+      <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#0B0F17]">
+        <img
+          src={resolvePosterSrc(item.posterKey || '', item.posterUrl)}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={(e) => {
+            if (e.currentTarget.src !== POSTER_PLACEHOLDER) e.currentTarget.src = POSTER_PLACEHOLDER;
+          }}
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+        {(item.markers.length > 0 || item.qualities.includes('4k')) && (
+          <div className="absolute left-2 right-2 top-2 flex flex-wrap gap-1">
+            {item.markers.map((m) => (
+              <span
+                key={m}
+                className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide shadow-md shadow-black/40 ${markerSolidClass(m)}`}
+              >
+                {markerLabel(m, t)}
+              </span>
+            ))}
+            {item.qualities.includes('4k') && (
+              <span className="rounded-md border border-violet-400/50 bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-violet-200 backdrop-blur-sm">
+                {t.quality4k}
+              </span>
+            )}
+          </div>
+        )}
+        <AvailabilityBanner item={item} t={t} locale={locale} />
+      </div>
+
+      <div className="flex flex-1 flex-col gap-2 p-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white ${
+              isSeries ? 'bg-sky-600' : 'bg-emerald-600'
+            }`}
+          >
+            {isSeries ? t.seriesLabel : t.movieLabel}
           </span>
-        </div>
-        <div className="flex items-center gap-1.5 text-xs text-slate-400 min-w-0">
-          {item.type === 'series' ? <Tv className="h-3.5 w-3.5 shrink-0" /> : <Film className="h-3.5 w-3.5 shrink-0" />}
-          {item.type === 'series' ? (
-            <span className="truncate">
-              <span className="font-mono text-slate-300">{episodeCode(item)}</span>
-              {item.episodeTitle ? ` · ${item.episodeTitle}` : ''}
+          {isSeries ? (
+            <span className="rounded-md border border-sky-400/40 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sky-200">
+              {episodeCode(item)}
             </span>
           ) : (
-            <span className="truncate">
+            <span className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.04] px-1.5 py-0.5 text-[11px] font-medium text-slate-200">
+              {item.releaseKind === 'physical' ? <Disc3 className="h-3 w-3" /> : <MonitorPlay className="h-3 w-3" />}
               {item.releaseKind === 'physical' ? t.releasePhysical : t.releaseDigital}
-              {item.year ? ` · ${item.year}` : ''}
             </span>
           )}
-          {item.network && <span className="hidden sm:inline truncate text-slate-500">· {item.network}</span>}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <AvailabilityBadge item={item} t={t} locale={locale} />
-          {item.markers.map((m) => (
-            <span key={m} className={`rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${markerClass(m)}`}>
-              {markerLabel(m, t)}
-            </span>
-          ))}
-          {item.qualities.includes('4k') && (
-            <span className="rounded-md border border-violet-400/40 bg-violet-500/10 px-1.5 py-0.5 text-[11px] font-bold text-violet-300">
-              {t.quality4k}
+
+        <div className="min-w-0">
+          <p className="font-display text-sm font-bold text-white truncate" title={item.title}>
+            {item.title}
+          </p>
+          <p className="mt-0.5 text-xs text-sky-300/90 truncate" title={item.episodeTitle || undefined}>
+            {isSeries ? item.episodeTitle || ' ' : item.year || ' '}
+          </p>
+        </div>
+
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-white/[0.08] pt-2 text-[11px] text-slate-400">
+          <span className="inline-flex items-center gap-1 shrink-0 font-mono tabular-nums">
+            {time ? <Clock className="h-3 w-3" /> : <CalendarDays className="h-3 w-3" />}
+            {time ?? new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(item.date))}
+          </span>
+          {item.network && (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <Tv className="h-3 w-3 shrink-0" />
+              <span className="truncate">{item.network}</span>
             </span>
           )}
         </div>
@@ -287,26 +326,34 @@ const GuideRow: React.FC<{
   );
 };
 
-/** Green with the arrival time when the file is on the server, red when it is missing. */
-const AvailabilityBadge: React.FC<{ item: GuideItem; t: TranslationDict; locale: string }> = ({ item, t, locale }) => {
-  if (item.downloaded) {
-    const when = item.availableAt
-      ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...clockOptions() }).format(
-          new Date(item.availableAt)
-        )
-      : '';
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-2 py-1 text-[11px] font-semibold text-white">
-        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-        {when ? fill(t.availableSince, { date: when }) : t.statusAvailable}
-      </span>
-    );
-  }
+/**
+ * Banner across the bottom of the poster: green with the arrival time when the file is on the server,
+ * red when it is missing or has not aired yet (with the air time).
+ */
+const AvailabilityBanner: React.FC<{ item: GuideItem; t: TranslationDict; locale: string }> = ({ item, t, locale }) => {
   const released = new Date(item.date).getTime() <= Date.now();
+  const ok = item.downloaded;
+  const Icon = ok ? CheckCircle2 : XCircle;
+  const label = ok ? t.statusAvailable : released ? t.missingLabel : t.notYetAvailable;
+  const when = ok ? (item.availableAt ? dateAndTime(item.availableAt, locale, t) : '') : dateAndTime(item.date, locale, t);
+
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-red-700 px-2 py-1 text-[11px] font-semibold text-white">
-      <XCircle className="h-3.5 w-3.5 shrink-0" />
-      {released ? t.missingLabel : t.notYetAvailable}
-    </span>
+    <div
+      className={`absolute inset-x-0 bottom-0 border-b-2 px-2 pb-2 pt-8 text-center ${
+        ok
+          ? 'border-emerald-400 bg-gradient-to-t from-emerald-950 via-emerald-900/85 to-transparent'
+          : 'border-red-500 bg-gradient-to-t from-red-950 via-red-900/85 to-transparent'
+      }`}
+    >
+      <p
+        className={`flex items-center justify-center gap-1 text-xs font-extrabold uppercase tracking-wider drop-shadow ${
+          ok ? 'text-emerald-300' : 'text-red-300'
+        }`}
+      >
+        <Icon className="h-3.5 w-3.5 shrink-0" />
+        <span className="leading-tight">{label}</span>
+      </p>
+      {when && <p className="mt-0.5 text-xs font-bold text-white tabular-nums drop-shadow">{when}</p>}
+    </div>
   );
 };

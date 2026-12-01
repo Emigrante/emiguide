@@ -71,6 +71,7 @@ export interface TranslationDict {
   guideYesterday: string;
   availableSince: string;
   missingLabel: string;
+  atClock: string;
   notYetAvailable: string;
   unsavedTestNote: string;
   // Discover
@@ -243,6 +244,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     guideYesterday: 'I går',
     availableSince: 'Tilgjengelig {date}',
     missingLabel: 'Mangler',
+    atClock: 'kl.',
     notYetAvailable: 'Ikke tilgjengelig ennå',
     unsavedTestNote: '(ikke lagret ennå)',
     discoverTitle: 'Legg til ønske',
@@ -409,6 +411,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     guideYesterday: 'I går',
     availableSince: 'Tillgänglig {date}',
     missingLabel: 'Saknas',
+    atClock: 'kl.',
     notYetAvailable: 'Inte tillgänglig ännu',
     unsavedTestNote: '(inte sparat ännu)',
     discoverTitle: 'Lägg till önskemål',
@@ -575,6 +578,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     guideYesterday: 'I går',
     availableSince: 'Tilgængelig {date}',
     missingLabel: 'Mangler',
+    atClock: 'kl.',
     notYetAvailable: 'Ikke tilgængelig endnu',
     unsavedTestNote: '(ikke gemt endnu)',
     discoverTitle: 'Tilføj ønske',
@@ -741,6 +745,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     guideYesterday: 'Eilen',
     availableSince: 'Saatavilla {date}',
     missingLabel: 'Puuttuu',
+    atClock: 'klo',
     notYetAvailable: 'Ei vielä saatavilla',
     unsavedTestNote: '(ei vielä tallennettu)',
     discoverTitle: 'Lisää toive',
@@ -907,6 +912,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     guideYesterday: 'Yesterday',
     availableSince: 'Available {date}',
     missingLabel: 'Missing',
+    atClock: 'at',
     notYetAvailable: 'Not available yet',
     unsavedTestNote: '(not saved yet)',
     discoverTitle: 'Add a wish',
