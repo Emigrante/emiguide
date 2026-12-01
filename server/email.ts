@@ -1,13 +1,25 @@
 import nodemailer from 'nodemailer';
 import type { EmailEvent, EmailSettingsView, MediaRequest, UserAccount } from '../src/types.ts';
-import { EMAIL_EVENTS, LOGO_TOKEN, renderTemplate, textToHtml, textWithoutLogo } from '../src/utils/emailTemplate.ts';
+import {
+  COVER_TOKEN,
+  EMAIL_EVENT_IDS,
+  EMAIL_WORDS,
+  LOGO_TOKEN,
+  emailEventLabel,
+  episodeCount,
+  formatEmailDate,
+  formatEmailDateTime,
+  quoted,
+  renderTemplate,
+  textToHtml,
+  textWithoutImages,
+} from '../src/utils/emailTemplate.ts';
 import { arrEpisodes, serviceFor } from './arr.ts';
 import { decryptSecret, encryptSecret, maskSecret } from './crypto.ts';
+import { systemLang, tr } from './i18n.ts';
 import { quotaText } from './quota.ts';
 import { appendLog, isEndpointReady, saveStore, type StoredDatabase, type StoredEmailSettings } from './store.ts';
 import { getDetails, isTmdbReady } from './tmdb.ts';
-
-const EVENTS: EmailEvent[] = ['request_created', 'request_approved', 'request_declined', 'request_available'];
 
 export function toPublicEmail(db: StoredDatabase): EmailSettingsView {
   const e = db.email;
@@ -54,7 +66,7 @@ export function applyEmailPatch(current: StoredEmailSettings, body: unknown): St
     next.passwordEncrypted = encryptSecret(pw);
   }
   if (p.templates && typeof p.templates === 'object') {
-    for (const ev of EVENTS) {
+    for (const ev of EMAIL_EVENT_IDS) {
       const t = p.templates[ev];
       if (!t) continue;
       next.templates[ev] = {
@@ -87,31 +99,32 @@ function fromHeader(e: StoredEmailSettings): string {
   return e.fromName ? `"${e.fromName.replace(/"/g, '')}" <${address}>` : address;
 }
 
-function checkConfigured(e: StoredEmailSettings): string | null {
+function checkConfigured(db: StoredDatabase, e: StoredEmailSettings): string | null {
+  const lang = systemLang(db);
   if (e.provider === 'gmail') {
-    if (!e.username) return 'Gmail-adresse mangler';
-    if (!decryptSecret(e.passwordEncrypted)) return 'App-passord mangler';
+    if (!e.username) return tr(lang, 'gmailAddressMissing');
+    if (!decryptSecret(e.passwordEncrypted)) return tr(lang, 'appPasswordMissing');
   } else {
-    if (!e.host) return 'SMTP-server mangler';
-    if (!e.fromAddress && !e.username) return 'Avsenderadresse mangler';
+    if (!e.host) return tr(lang, 'smtpServerMissing');
+    if (!e.fromAddress && !e.username) return tr(lang, 'senderMissing');
   }
   return null;
 }
 
 /** Turns nodemailer errors into something an admin can act on. */
-function explainError(err: unknown, e: StoredEmailSettings): string {
-  const msg = err instanceof Error ? err.message : String(err);
-  if (/Invalid login|Username and Password not accepted|535/i.test(msg)) {
-    return e.provider === 'gmail'
-      ? 'Gmail avviste innloggingen. Bruk et app-passord (krever totrinnsbekreftelse), ikke det vanlige passordet.'
-      : `Innlogging avvist av SMTP-serveren: ${msg}`;
+function explainError(db: StoredDatabase, err: unknown, e: StoredEmailSettings): string {
+  const lang = systemLang(db);
+  const message = err instanceof Error ? err.message : String(err);
+  if (/Invalid login|Username and Password not accepted|535/i.test(message)) {
+    return e.provider === 'gmail' ? tr(lang, 'gmailRejected') : tr(lang, 'smtpLoginRejected', { message });
   }
-  if (/ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EHOSTUNREACH/i.test(msg)) return `Får ikke kontakt med SMTP-serveren: ${msg}`;
-  if (/wrong version number|SSL routines/i.test(msg)) return 'Feil sikkerhetsvalg for porten (prøv SSL/TLS for port 465 og STARTTLS for 587).';
-  return msg;
+  if (/ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EHOSTUNREACH/i.test(message)) return tr(lang, 'smtpUnreachable', { message });
+  if (/wrong version number|SSL routines/i.test(message)) return tr(lang, 'smtpWrongSecurity');
+  return message;
 }
 
 const LOGO_CID = 'logo@plexguide';
+const COVER_CID = 'cover@plexguide';
 
 /** Logo for the <logo> macro: the e-mail logo, else the main logo unless it is SVG (not shown by mail clients). */
 export function emailLogo(db: StoredDatabase): string | null {
@@ -120,29 +133,57 @@ export function emailLogo(db: StoredDatabase): string | null {
   return main && !main.startsWith('data:image/svg') ? main : null;
 }
 
+/**
+ * Downloads the poster for <cover> so it can be attached to the e-mail. Mail clients often block images
+ * from other sites, but show attached ones. Returns null when there is no poster or it cannot be fetched,
+ * so the e-mail is still sent, just without the cover.
+ */
+async function fetchCover(url: string | null | undefined): Promise<{ content: Buffer; contentType: string } | null> {
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.startsWith('image/')) return null;
+    const content = Buffer.from(await res.arrayBuffer());
+    return content.length > 0 && content.length < 5_000_000 ? { content, contentType } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sends an e-mail. `text` may contain the image tokens from <logo> and <cover>; they become attached images
+ * in the HTML part and are left out of the plain-text part. The logo comes from the branding settings,
+ * the cover from `images.cover` (a poster URL).
+ */
 export async function sendEmail(
+  db: StoredDatabase,
   settings: StoredEmailSettings,
   to: string[],
   subject: string,
   text: string,
-  logoDataUrl?: string | null
+  images: { cover?: string | null } = {}
 ): Promise<void> {
-  const problem = checkConfigured(settings);
+  const problem = checkConfigured(db, settings);
   if (problem) throw new Error(problem);
-  if (to.length === 0) throw new Error('Ingen mottaker');
-  // The logo is attached and referenced by Content-ID; webmail blocks data: URLs in <img>.
-  const useLogo = Boolean(logoDataUrl) && text.includes(LOGO_TOKEN);
+  if (to.length === 0) throw new Error(tr(systemLang(db), 'noRecipient'));
+  // Images are attached and referenced by Content-ID; webmail blocks data: URLs in <img>.
+  const logo = text.includes(LOGO_TOKEN) ? emailLogo(db) : null;
+  const cover = text.includes(COVER_TOKEN) ? await fetchCover(images.cover) : null;
+  const attachments: Array<{ filename: string; cid: string; path?: string; content?: Buffer; contentType?: string }> = [];
+  if (logo) attachments.push({ filename: 'logo', path: logo, cid: LOGO_CID });
+  if (cover) attachments.push({ filename: 'cover', content: cover.content, contentType: cover.contentType, cid: COVER_CID });
   try {
     await createTransport(settings).sendMail({
       from: fromHeader(settings),
       to: to.join(', '),
-      subject: textWithoutLogo(subject),
-      text: textWithoutLogo(text),
-      html: textToHtml(text, useLogo ? `cid:${LOGO_CID}` : undefined),
-      attachments: useLogo ? [{ filename: 'logo', path: logoDataUrl!, cid: LOGO_CID }] : [],
+      subject: textWithoutImages(subject),
+      text: textWithoutImages(text),
+      html: textToHtml(text, { logo: logo ? `cid:${LOGO_CID}` : undefined, cover: cover ? `cid:${COVER_CID}` : undefined }),
+      attachments,
     });
   } catch (err) {
-    throw new Error(explainError(err, settings));
+    throw new Error(explainError(db, err, settings));
   }
 }
 
@@ -156,24 +197,6 @@ function adminRecipients(db: StoredDatabase): string[] {
 }
 
 // --- Macro values -----------------------------------------------------------
-
-function locale(db: StoredDatabase): string {
-  return { no: 'nb-NO', sv: 'sv-SE', da: 'da-DK', fi: 'fi-FI', en: 'en-GB' }[db.settings.defaultLanguage];
-}
-
-function formatDateTime(db: StoredDatabase, iso?: string | null): string {
-  if (!iso) return '';
-  return new Intl.DateTimeFormat(locale(db), {
-    dateStyle: 'long',
-    timeStyle: 'short',
-    hour12: db.settings.timeFormat === '12h',
-  }).format(new Date(iso));
-}
-
-function formatDate(db: StoredDatabase, iso?: string | null): string {
-  if (!iso) return '';
-  return new Intl.DateTimeFormat(locale(db), { dateStyle: 'long' }).format(new Date(iso));
-}
 
 const code = (s: number, e: number) => `S${String(s).padStart(2, '0')}E${String(e).padStart(2, '0')}`;
 /** Calendar day in the server's time zone (TZ), not UTC, so a release just after midnight counts as that day. */
@@ -190,6 +213,7 @@ const dayOf = (iso: string) => {
 async function seriesEpisodeInfo(db: StoredDatabase, req: MediaRequest) {
   const service = serviceFor('sonarr', req.is4k);
   if (!req.arrId || !isEndpointReady(db.integrations[service])) return {};
+  const lang = systemLang(db);
   const all = await arrEpisodes(db, service, req.arrId);
   const seasons = req.requestedSeasons?.length ? req.requestedSeasons : [...new Set(all.map((e) => e.seasonNumber))].filter((n) => n > 0);
   const episodes = all.filter((e) => seasons.includes(e.seasonNumber)).sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber);
@@ -202,7 +226,7 @@ async function seriesEpisodeInfo(db: StoredDatabase, req: MediaRequest) {
       const first = Math.min(...eps);
       const last = Math.max(...eps);
       const range = first === last ? code(s, first) : `${code(s, first)}–${code(s, last)}`;
-      return `${range} (${eps.length} ${eps.length === 1 ? 'episode' : 'episoder'})`;
+      return `${range} (${episodeCount(lang, eps.length)})`;
     })
     .join(', ');
 
@@ -213,55 +237,50 @@ async function seriesEpisodeInfo(db: StoredDatabase, req: MediaRequest) {
   const showNext = next && dayOf(next.airDateUtc!) !== lastAiredDay;
 
   return {
-    tilgjengelige_episoder: available,
-    neste_episode: showNext ? `${code(next.seasonNumber, next.episodeNumber)}${next.title ? ` «${next.title}»` : ''}` : '',
-    neste_episode_tittel: showNext ? next.title || '' : '',
-    tid_for_neste_episode: showNext ? formatDateTime(db, next.airDateUtc) : '',
+    available_episodes: available,
+    next_episode: showNext ? `${code(next.seasonNumber, next.episodeNumber)}${next.title ? ` ${quoted(lang, next.title)}` : ''}` : '',
+    next_episode_title: showNext ? next.title || '' : '',
+    next_episode_time: showNext ? formatEmailDateTime(lang, next.airDateUtc, db.settings.timeFormat === '12h') : '',
   };
 }
 
-const STATUS_TEXT: Record<MediaRequest['status'], string> = {
-  pending: 'Venter på godkjenning',
-  approved: 'Godkjent',
-  downloading: 'Lastes ned',
-  available: 'Tilgjengelig',
-  declined: 'Avslått',
-  failed: 'Feilet',
-};
-
+/** Values for the macros, keyed by English macro name (Norwegian names are mapped by renderTemplate). */
 export async function requestMacroValues(db: StoredDatabase, req: MediaRequest): Promise<Record<string, string>> {
+  const lang = systemLang(db);
+  const words = EMAIL_WORDS[lang];
+  const hour12 = db.settings.timeFormat === '12h';
   const user = db.users.find((u) => u.id === req.userId);
   const values: Record<string, string> = {
     logo: emailLogo(db) ? LOGO_TOKEN : '',
-    brukernavn: req.username,
-    epost: user?.email || '',
-    tittel: req.mediaTitle,
-    type: req.mediaType === 'movie' ? 'film' : 'serie',
-    år: String(req.year || ''),
-    sesonger: req.mediaType === 'series' ? (req.requestedSeasons || []).join(', ') : '',
-    kvalitet: req.is4k ? '4K' : 'Standard',
-    status: STATUS_TEXT[req.status],
-    ønsket_dato: formatDateTime(db, req.createdAt),
-    godkjent_dato: formatDateTime(db, req.approvedAt),
-    tilgjengelig_dato: formatDateTime(db, req.availableAt),
-    kvote_igjen: user ? quotaText(db, user, req.mediaType) : '',
-    ventende_ønsker: String(db.requests.filter((r) => r.status === 'pending').length),
-    servernavn: db.branding.serverName || 'Plex',
-    appnavn: db.branding.appName,
-    lenke: db.email.publicUrl,
-    tmdb_lenke: `https://www.themoviedb.org/${req.mediaType === 'movie' ? 'movie' : 'tv'}/${req.tmdbId}`,
-    plakat_url: req.posterUrl || '',
+    username: req.username,
+    email: user?.email || '',
+    title: req.mediaTitle,
+    type: req.mediaType === 'movie' ? words.movie : words.series,
+    year: String(req.year || ''),
+    seasons: req.mediaType === 'series' ? (req.requestedSeasons || []).join(', ') : '',
+    quality: req.is4k ? '4K' : words.standard,
+    status: words.status[req.status],
+    requested_date: formatEmailDateTime(lang, req.createdAt, hour12),
+    approved_date: formatEmailDateTime(lang, req.approvedAt, hour12),
+    available_date: formatEmailDateTime(lang, req.availableAt, hour12),
+    quota_left: user ? quotaText(db, user, req.mediaType) : '',
+    pending_requests: String(db.requests.filter((r) => r.status === 'pending').length),
+    server_name: db.branding.serverName || 'Plex',
+    app_name: db.branding.appName,
+    link: db.email.publicUrl,
+    tmdb_link: `https://www.themoviedb.org/${req.mediaType === 'movie' ? 'movie' : 'tv'}/${req.tmdbId}`,
+    poster_url: req.posterUrl || '',
   };
 
   if (isTmdbReady(db) && req.tmdbId) {
     try {
-      const d = await getDetails(db, req.mediaType, req.tmdbId, db.settings.defaultLanguage);
-      values.tittel = d.title || values.tittel;
-      values.originaltittel = d.originalTitle || '';
-      values.beskrivelse = d.overview || '';
-      values.sjangre = d.genres.join(', ');
-      values.plakat_url = d.posterUrl || values.plakat_url;
-      values.utgivelsesdato = formatDate(db, d.releaseDate);
+      const d = await getDetails(db, req.mediaType, req.tmdbId, lang);
+      values.title = d.title || values.title;
+      values.original_title = d.originalTitle || '';
+      values.overview = d.overview || '';
+      values.genres = d.genres.join(', ');
+      values.poster_url = d.posterUrl || values.poster_url;
+      values.release_date = formatEmailDate(lang, d.releaseDate);
     } catch {
       // keep what the request itself knows
     }
@@ -273,6 +292,8 @@ export async function requestMacroValues(db: StoredDatabase, req: MediaRequest):
       // Sonarr unreachable: leave episode info empty
     }
   }
+  // <cover> is the poster; empty (and left out) when the title has no poster on the web.
+  values.cover = /^https?:\/\//i.test(values.poster_url) ? COVER_TOKEN : '';
   return values;
 }
 
@@ -280,17 +301,12 @@ export async function requestMacroValues(db: StoredDatabase, req: MediaRequest):
 export async function sendRequestEmail(db: StoredDatabase, event: EmailEvent, req: MediaRequest): Promise<void> {
   const settings = db.email;
   const template = settings.templates[event];
-  // Say why nothing was sent, so it can be seen under Adminpanel → Systemlogg.
-  const label = EMAIL_EVENTS.find((e) => e.id === event)?.label || event;
+  const lang = systemLang(db);
+  // Say why nothing was sent, so it can be seen under Admin → System log.
+  const label = emailEventLabel(event, lang);
+  const title = req.mediaTitle;
   if (!settings.enabled || !template?.enabled) {
-    appendLog(
-      db,
-      'info',
-      'email',
-      settings.enabled
-        ? `E-post «${label}» ble ikke sendt: malen er slått av (${req.mediaTitle}).`
-        : `E-post «${label}» ble ikke sendt: «Send e-post» er slått av i Adminpanel → E-post (${req.mediaTitle}).`
-    );
+    appendLog(db, 'info', 'email', tr(lang, settings.enabled ? 'logEmailTemplateOff' : 'logEmailDisabled', { label, title }));
     saveStore(db);
     return;
   }
@@ -303,7 +319,7 @@ export async function sendRequestEmail(db: StoredDatabase, event: EmailEvent, re
     to = user?.email ? [user.email] : [];
   }
   if (to.length === 0) {
-    appendLog(db, 'warn', 'email', `Ingen e-postadresse for «${label}» (${req.mediaTitle}); e-post ikke sendt.`);
+    appendLog(db, 'warn', 'email', tr(lang, 'logEmailNoAddress', { label, title }));
     saveStore(db);
     return;
   }
@@ -311,10 +327,10 @@ export async function sendRequestEmail(db: StoredDatabase, event: EmailEvent, re
   try {
     const values = await requestMacroValues(db, req);
     const subject = renderTemplate(template.subject, values).replace(/\s+/g, ' ');
-    await sendEmail(settings, to, subject, renderTemplate(template.body, values), emailLogo(db));
-    appendLog(db, 'info', 'email', `E-post «${label}» sendt til ${to.join(', ')} (${req.mediaTitle}).`);
+    await sendEmail(db, settings, to, subject, renderTemplate(template.body, values), { cover: values.poster_url });
+    appendLog(db, 'info', 'email', tr(lang, 'logEmailSent', { label, to: to.join(', '), title }));
   } catch (err) {
-    appendLog(db, 'error', 'email', `E-post «${label}» feilet: ${err instanceof Error ? err.message : err}`);
+    appendLog(db, 'error', 'email', tr(lang, 'logEmailFailed', { label, message: err instanceof Error ? err.message : String(err) }));
   }
   saveStore(db);
 }

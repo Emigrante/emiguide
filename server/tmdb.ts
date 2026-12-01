@@ -2,6 +2,7 @@ import type { DiscoverItem, LanguageCode, MediaType, SeasonalTheme, TitleDetails
 import { decryptSecret } from './crypto.ts';
 import { HttpError, cached, fetchWithTimeout, mapLimit } from './http.ts';
 import { isEndpointReady, type StoredDatabase } from './store.ts';
+import { trSystem } from './i18n.ts';
 
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 const IMAGE_BASE = 'https://image.tmdb.org/t/p';
@@ -44,7 +45,7 @@ export function posterUrl(path?: string | null, size = 'w342'): string | undefin
 
 async function tmdbFetch<T>(db: StoredDatabase, path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
   const key = decryptSecret(db.integrations.tmdb.secretEncrypted);
-  if (!key) throw new HttpError('TMDB API-nøkkel mangler', 400);
+  if (!key) throw new HttpError(trSystem('tmdbKeyMissing'), 400);
   const url = new URL(`${TMDB_BASE}${path}`);
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== '') url.searchParams.set(k, String(v));
@@ -55,17 +56,17 @@ async function tmdbFetch<T>(db: StoredDatabase, path: string, params: Record<str
   const res = await fetchWithTimeout(url.toString(), {
     headers: { Accept: 'application/json', ...(isBearer ? { Authorization: `Bearer ${key}` } : {}) },
   });
-  if (res.status === 401) throw new HttpError('Feil TMDB API-nøkkel (HTTP 401)', 401);
-  if (!res.ok) throw new HttpError(`TMDB svarte HTTP ${res.status} for ${path}`, res.status);
+  if (res.status === 401) throw new HttpError(trSystem('tmdbWrongKey'), 401);
+  if (!res.ok) throw new HttpError(trSystem('tmdbHttp', { status: res.status, path }), res.status);
   return (await res.json()) as T;
 }
 
 export async function testTmdb(db: StoredDatabase): Promise<{ ok: boolean; message: string }> {
   try {
     await tmdbFetch(db, '/configuration');
-    return { ok: true, message: 'Tilkoblet TMDB' };
+    return { ok: true, message: trSystem('connectedTo', { name: 'TMDB' }) };
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : 'Tilkoblingsfeil' };
+    return { ok: false, message: err instanceof Error ? err.message : trSystem('connectionError') };
   }
 }
 

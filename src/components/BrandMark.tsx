@@ -1,5 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import type { BrandingConfig } from '../types';
+import defaultLogo from '../assets/images/plexguide-logo.png';
+import defaultIcon from '../assets/images/plexguide-icon.png';
+
+/** The PlexGuide logo shown until the admin uploads their own (wide banner with the name). */
+export const DEFAULT_LOGO = defaultLogo;
+/** The square PlexGuide icon: used where only a small square fits, and as the default browser tab icon. */
+export const DEFAULT_ICON = defaultIcon;
+
+/** The logo to show: the uploaded one, or the built-in PlexGuide logo. */
+export function logoFor(branding: BrandingConfig, shape: 'wide' | 'square' = 'wide'): string {
+  return branding.logoDataUrl || (shape === 'square' ? DEFAULT_ICON : DEFAULT_LOGO);
+}
+
+/** True while no own logo is uploaded; the built-in logo already shows the name "PlexGuide". */
+export function usesDefaultLogo(branding: BrandingConfig): boolean {
+  return !branding.logoDataUrl;
+}
 
 const trimmedCache = new Map<string, Promise<string>>();
 
@@ -59,13 +76,13 @@ export function trimTransparentEdges(src: string): Promise<string> {
   return result;
 }
 
-/** The uploaded logo, or the app initials in the brand colour when no logo is set. */
+/** The uploaded logo, or the built-in PlexGuide logo (the square icon in small spots) when none is set. */
 export const BrandMark: React.FC<{ branding: BrandingConfig; size?: 'sm' | 'lg' }> = ({ branding, size = 'sm' }) => {
-  const logo = branding.logoDataUrl;
+  const logo = logoFor(branding, size === 'sm' ? 'square' : 'wide');
   const [display, setDisplay] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!logo || size !== 'lg') return;
+    if (size !== 'lg') return;
     let cancelled = false;
     void trimTransparentEdges(logo).then((trimmed) => !cancelled && setDisplay(trimmed));
     return () => {
@@ -73,29 +90,23 @@ export const BrandMark: React.FC<{ branding: BrandingConfig; size?: 'sm' | 'lg' 
     };
   }, [logo, size]);
 
-  if (logo) {
-    if (size === 'lg') {
-      // Keep the logo's own shape: up to 176 px high and the full width of the card.
-      return (
-        <img
-          src={display || logo}
-          alt={branding.appName}
-          className="h-auto w-auto max-h-44 max-w-full min-h-20 object-contain"
-          referrerPolicy="no-referrer"
-        />
-      );
-    }
+  if (size === 'lg') {
+    // Keep the logo's own shape: up to 176 px high and the full width of the card.
     return (
-      <img src={logo} alt={branding.appName} className="h-8 w-8 rounded-lg object-contain bg-white/5 p-0.5" referrerPolicy="no-referrer" />
+      <img
+        src={display || logo}
+        alt={branding.appName}
+        className="h-auto w-auto max-h-44 max-w-full min-h-20 object-contain"
+        referrerPolicy="no-referrer"
+      />
     );
   }
-  const box = size === 'lg' ? 'h-28 w-28 rounded-3xl' : 'h-8 w-8 rounded-lg';
   return (
-    <span
-      className={`${box} flex items-center justify-center font-display font-bold ${size === 'lg' ? 'text-4xl' : 'text-sm'}`}
-      style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
-    >
-      {branding.appName.slice(0, 2).toUpperCase()}
-    </span>
+    <img
+      src={logo}
+      alt={branding.appName}
+      className={`h-8 w-8 rounded-lg object-contain ${usesDefaultLogo(branding) ? '' : 'bg-white/5 p-0.5'}`}
+      referrerPolicy="no-referrer"
+    />
   );
 };

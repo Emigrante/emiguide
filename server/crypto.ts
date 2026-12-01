@@ -79,8 +79,8 @@ function migrateLegacyStore(storeFile: string, secretFile: string): string {
   fs.renameSync(tmpStore, storeFile);
 
   console.log(
-    `[crypto] Migrerte ${migrated} krypterte verdier fra innebygd nøkkel til ny installasjonsnøkkel i ${secretFile}. ` +
-      `Original lagret som ${path.basename(storeFile)}.pre-key-migration.`,
+    `[crypto] Migrated ${migrated} encrypted values from the built-in key to a new installation key in ${secretFile}. ` +
+      `The original was saved as ${path.basename(storeFile)}.pre-key-migration.`,
   );
   return newSecret;
 }
@@ -109,9 +109,9 @@ function resolveInstanceSecret(): string {
   } catch (error) {
     // Never fall back to a key that is public in the source code.
     throw new Error(
-      `Kunne ikke lese eller opprette krypteringsnøkkelen i ${secretFile}. ` +
-        `Sjekk at datamappen er skrivbar for brukeren serveren kjører som, eller sett SESSION_SECRET. ` +
-        `Årsak: ${error instanceof Error ? error.message : String(error)}`,
+      `Could not read or create the encryption key in ${secretFile}. ` +
+        `Check that the data folder is writable for the user the server runs as, or set SESSION_SECRET. ` +
+        `Cause: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 }

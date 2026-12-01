@@ -1,4 +1,5 @@
 import type { ArrServiceKey, EpisodeMarker, GuideItem, GuideResponse, LanguageCode } from '../src/types.ts';
+import { trSystem } from './i18n.ts';
 import {
   arrKind,
   getCalendar,
@@ -130,7 +131,7 @@ async function collectItems(
           }
         }
       } catch (err) {
-        warnings.push(`${service}: ${err instanceof Error ? err.message : 'kunne ikke hente kalender'}`);
+        warnings.push(`${service}: ${err instanceof Error ? err.message : trSystem('calendarFailed')}`);
       }
     })
   );

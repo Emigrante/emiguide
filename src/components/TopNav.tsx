@@ -3,6 +3,7 @@ import { Bell, Globe, LogIn, LogOut, Shield, User as UserIcon } from 'lucide-rea
 import type { AppNotification, BrandingConfig, LanguageCode, UserAccount } from '../types';
 import { SUPPORTED_LANGUAGES, clockOptions, type TranslationDict } from '../i18n/translations';
 import { quotaDisplay } from '../utils/quota';
+import { BrandMark } from './BrandMark';
 
 export type ActiveView = 'guide' | 'upcoming' | 'discover' | 'requests' | 'admin';
 
@@ -78,24 +79,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           onClick={() => onSelectView('guide')}
           className="flex items-center gap-3 text-left whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] rounded-lg py-1"
         >
-          {branding.logoDataUrl ? (
-            <img
-              src={branding.logoDataUrl}
-              alt={branding.appName}
-              className="h-8 w-8 rounded-md object-contain bg-white/5 p-0.5"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <span
-              className="flex h-8 w-8 items-center justify-center rounded-lg font-display text-sm font-bold"
-              style={{
-                backgroundColor: 'var(--brand-primary)',
-                color: 'var(--brand-contrast)',
-              }}
-            >
-              {branding.appName.slice(0, 2).toUpperCase()}
-            </span>
-          )}
+          <BrandMark branding={branding} />
           <span className="font-display text-lg font-bold tracking-tight text-slate-100 whitespace-nowrap shrink-0">
             {branding.appName}
           </span>

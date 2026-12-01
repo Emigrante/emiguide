@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { ExternalLink, Shield, User as UserIcon, X } from 'lucide-react';
-import type { BrandingConfig, UserAccount } from '../types';
+import type { BrandingConfig, LanguageCode, UserAccount } from '../types';
 import type { TranslationDict } from '../i18n/translations';
-import { BrandMark } from './BrandMark';
+import { BrandMark, usesDefaultLogo } from './BrandMark';
 
 interface AuthModalProps {
   t: TranslationDict;
+  /** Language in use; on a fresh install it becomes the system language when the first admin signs in. */
+  language: LanguageCode;
   branding: BrandingConfig;
   currentUser: UserAccount | null;
   ownerClaimed: boolean;
@@ -17,6 +19,7 @@ interface AuthModalProps {
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   t,
+  language,
   branding,
   currentUser,
   ownerClaimed,
@@ -33,15 +36,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (!pinId || !polling) return;
     const timer = setInterval(async () => {
       try {
-        const res = await fetch(`/api/auth/plex/pin/${pinId}`);
+        const res = await fetch(`/api/auth/plex/pin/${pinId}?lang=${encodeURIComponent(language)}`);
         const data = (await res.json()) as {
           authenticated?: boolean;
           sessionId?: string;
           user?: UserAccount;
           error?: string;
+          code?: string;
         };
         if (data.error) {
-          setErrorMsg(data.error);
+          setErrorMsg(data.code === 'no_server_access' ? t.noServerAccess : data.error);
           setPolling(false);
           return;
         }
@@ -55,7 +59,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
     }, 2000);
     return () => clearInterval(timer);
-  }, [pinId, polling, onPlexAuthSuccess, onClose]);
+  }, [pinId, polling, language, t, onPlexAuthSuccess, onClose]);
 
   const handleStartPlexPin = async () => {
     setErrorMsg(null);
@@ -91,15 +95,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="flex flex-col items-center gap-3 pt-2 text-center">
           <BrandMark branding={branding} size="lg" />
           <div>
-            <p className="font-display text-xl font-bold text-white">{branding.appName}</p>
+            {!usesDefaultLogo(branding) && (
+              <p className="font-display text-xl font-bold text-white">{branding.appName}</p>
+            )}
             <h2 className="mt-0.5 text-sm text-slate-400">{t.plexAuthTitle}</h2>
           </div>
         </div>
 
         {!ownerClaimed && (
           <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-3 text-xs text-amber-100 leading-relaxed">
-            Fersk installasjon uten eier: Den første som logger inn med sin Plex-konto blir automatisk{' '}
-            <span className="font-semibold text-white">Systemadministrator</span> og kan velge egen Plex-server.
+            {t.firstSetupAuthNotice.split('{admin}')[0]}
+            <span className="font-semibold text-white">{t.roleAdmin}</span>
+            {t.firstSetupAuthNotice.split('{admin}')[1]}
           </div>
         )}
 

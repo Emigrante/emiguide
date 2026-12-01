@@ -1,15 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Loader2, Mail, RotateCcw, Send } from 'lucide-react';
-import type { EmailEvent, EmailSettingsView, EmailTemplate } from '../types';
+import type { EmailEvent, EmailSettingsView, EmailTemplate, LanguageCode } from '../types';
+import type { TranslationDict } from '../i18n/translations';
+import { RichText } from '../i18n/RichText';
 import {
-  DEFAULT_EMAIL_TEMPLATES,
-  EMAIL_EVENTS,
+  EMAIL_EVENT_IDS,
   EMAIL_MACROS,
-  SAMPLE_MACRO_VALUES,
+  conditionalKeywords,
+  defaultEmailTemplates,
+  emailEventLabel,
+  emailEventRecipient,
+  macroName,
   renderTemplate,
+  sampleMacroValues,
   textToHtml,
-  textWithoutLogo,
+  textWithoutImages,
 } from '../utils/emailTemplate';
+import samplePoster from '../assets/images/poster_nordlys_1794759466041.jpg';
 
 type EmailForm = Omit<EmailSettingsView, 'hasPassword' | 'maskedPassword'> & { password: string };
 
@@ -19,6 +26,12 @@ interface EmailSettingsPanelProps {
   appName: string;
   /** Logo used for <logo> (e-mail logo or main logo), for the preview. */
   logoDataUrl: string | null;
+  t: TranslationDict;
+  /** Language of the admin panel: macro names and descriptions. */
+  language: LanguageCode;
+  /** E-mails are written in the system language: default templates and example values. */
+  systemLanguage: LanguageCode;
+  timeFormat: '24h' | '12h';
   onSave: (patch: Partial<EmailForm>) => Promise<boolean>;
   onTest: (body: { settings: Partial<EmailForm>; to: string; event?: EmailEvent }) => Promise<{ ok: boolean; message: string }>;
   notify: (text: string, ok?: boolean) => void;
@@ -39,6 +52,10 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
   serverName,
   appName,
   logoDataUrl,
+  t,
+  language,
+  systemLanguage,
+  timeFormat,
   onSave,
   onTest,
   notify,
@@ -57,15 +74,15 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
   useEffect(() => setForm(formFrom(email)), [savedSignature]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const template = form?.templates[activeEvent];
-  const previewValues = useMemo(
-    () => ({
-      ...SAMPLE_MACRO_VALUES,
-      servernavn: serverName || 'Plex',
-      appnavn: appName,
-      lenke: form?.publicUrl || SAMPLE_MACRO_VALUES.lenke,
-    }),
-    [serverName, appName, form?.publicUrl]
-  );
+  const previewValues = useMemo(() => {
+    const example = sampleMacroValues(systemLanguage, timeFormat === '12h');
+    return {
+      ...example,
+      server_name: serverName || 'Plex',
+      app_name: appName,
+      link: form?.publicUrl || example.link,
+    };
+  }, [systemLanguage, timeFormat, serverName, appName, form?.publicUrl]);
 
   if (!form || !template) return null;
 
@@ -97,7 +114,7 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
     setSaving(true);
     try {
       const ok = await onSave(form);
-      if (ok) notify('E-postinnstillinger lagret.');
+      if (ok) notify(t.emailSaved);
     } finally {
       setSaving(false);
     }
@@ -113,10 +130,14 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
     }
   };
 
-  const previewSubject = textWithoutLogo(renderTemplate(template.subject, previewValues)).replace(/\s+/g, ' ');
+  const previewSubject = textWithoutImages(renderTemplate(template.subject, previewValues)).replace(/\s+/g, ' ');
   // Same HTML as the real e-mail; textToHtml escapes the text, so this is safe to insert.
-  const previewHtml = textToHtml(renderTemplate(template.body, previewValues), logoDataUrl || undefined);
-  const eventInfo = EMAIL_EVENTS.find((e) => e.id === activeEvent)!;
+  const previewHtml = textToHtml(renderTemplate(template.body, previewValues), {
+    logo: logoDataUrl || undefined,
+    cover: samplePoster,
+  });
+  const { ifKey, ifNotKey } = conditionalKeywords(language);
+  const nextEpisode = macroName(EMAIL_MACROS.find((m) => m.name === 'next_episode')!, language);
 
   return (
     <div className="space-y-6">
@@ -124,25 +145,20 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
         <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
           <span>
-            E-postvarsler er <strong>slått av</strong>, så det sendes ingen e-post om ønsker. Huk av for <strong>Send e-post</strong> og trykk
-            <strong> Lagre e-postinnstillinger</strong>. «Send testepost» virker også uten dette, fordi den bruker det som står i feltene.
+            <RichText text={t.emailOffWarning} />
           </span>
         </div>
       )}
       {dirty && (
-        <div className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-4 py-2.5 text-xs text-sky-100">
-          Du har endringer som ikke er lagret. Varsler bruker bare det som er lagret.
-        </div>
+        <div className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-4 py-2.5 text-xs text-sky-100">{t.emailUnsaved}</div>
       )}
 
       {/* Server */}
       <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="font-display text-base font-semibold text-white">E-postserver (SMTP)</h3>
-            <p className="text-xs text-slate-400">
-              Brukes til varsel om nye ønsker til administrator, og til godkjent, avslått og tilgjengelig til den som ønsket.
-            </p>
+            <h3 className="font-display text-base font-semibold text-white">{t.emailServerTitle}</h3>
+            <p className="text-xs text-slate-400">{t.emailServerDesc}</p>
           </div>
           <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
             <input
@@ -151,7 +167,7 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
               onChange={(e) => update({ enabled: e.target.checked })}
               className="h-4 w-4 accent-[var(--brand-primary)]"
             />
-            Send e-post
+            {t.emailSend}
           </label>
         </div>
 
@@ -159,7 +175,7 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
           {(
             [
               ['gmail', 'Gmail'],
-              ['smtp', 'Egen SMTP-server'],
+              ['smtp', t.emailOwnSmtp],
             ] as const
           ).map(([id, text]) => (
             <button
@@ -178,36 +194,50 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
         {form.provider === 'gmail' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className={label}>Gmail-adresse</label>
-              <input className={input} type="email" value={form.username} onChange={(e) => update({ username: e.target.value })} placeholder="navn@gmail.com" />
+              <label className={label}>{t.emailGmailAddress}</label>
+              <input className={input} type="email" value={form.username} onChange={(e) => update({ username: e.target.value })} placeholder="name@gmail.com" />
             </div>
             <div>
-              <label className={label}>App-passord {email?.hasPassword ? `(${email.maskedPassword})` : ''}</label>
+              <label className={label}>
+                {t.emailAppPassword} {email?.hasPassword ? `(${email.maskedPassword})` : ''}
+              </label>
               <input
                 className={`${input} font-mono`}
                 type="password"
                 value={form.password}
                 onChange={(e) => update({ password: e.target.value })}
-                placeholder={email?.hasPassword ? 'La stå tom for å beholde' : 'abcd efgh ijkl mnop'}
+                placeholder={email?.hasPassword ? t.emailKeepBlank : 'abcd efgh ijkl mnop'}
               />
             </div>
             <p className="md:col-span-2 text-xs text-slate-400 leading-relaxed">
-              Gmail krever et <span className="text-slate-200">app-passord</span>, ikke det vanlige passordet. Slå på
-              totrinnsbekreftelse på Google-kontoen, og lag et app-passord på{' '}
-              <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer" className="underline" style={{ color: 'var(--brand-primary)' }}>
-                myaccount.google.com/apppasswords
-              </a>
-              . Serveren <span className="font-mono">smtp.gmail.com:465</span> brukes automatisk.
+              <RichText
+                text={t.emailGmailHelp}
+                boldClassName="font-normal text-slate-200"
+                values={{
+                  link: (
+                    <a
+                      href="https://myaccount.google.com/apppasswords"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline"
+                      style={{ color: 'var(--brand-primary)' }}
+                    >
+                      myaccount.google.com/apppasswords
+                    </a>
+                  ),
+                  server: <span className="font-mono">smtp.gmail.com:465</span>,
+                }}
+              />
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="md:col-span-2">
-              <label className={label}>SMTP-server</label>
+              <label className={label}>{t.emailSmtpServer}</label>
               <input className={`${input} font-mono`} value={form.host} onChange={(e) => update({ host: e.target.value })} placeholder="smtp.example.com" />
             </div>
             <div>
-              <label className={label}>Port</label>
+              <label className={label}>{t.emailPort}</label>
               <input
                 className={`${input} font-mono`}
                 type="number"
@@ -216,7 +246,7 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className={label}>Sikkerhet</label>
+              <label className={label}>{t.emailSecurity}</label>
               <select
                 className={input}
                 value={form.security}
@@ -227,21 +257,23 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
               >
                 <option value="starttls">STARTTLS (587)</option>
                 <option value="ssl">SSL/TLS (465)</option>
-                <option value="none">Ingen (25)</option>
+                <option value="none">{t.emailSecurityNone}</option>
               </select>
             </div>
             <div className="md:col-span-2">
-              <label className={label}>Brukernavn</label>
-              <input className={input} value={form.username} onChange={(e) => update({ username: e.target.value })} placeholder="Tom hvis serveren ikke krever innlogging" />
+              <label className={label}>{t.emailUsername}</label>
+              <input className={input} value={form.username} onChange={(e) => update({ username: e.target.value })} placeholder={t.emailUsernamePlaceholder} />
             </div>
             <div className="md:col-span-2">
-              <label className={label}>Passord {email?.hasPassword ? `(${email.maskedPassword})` : ''}</label>
+              <label className={label}>
+                {t.emailPassword} {email?.hasPassword ? `(${email.maskedPassword})` : ''}
+              </label>
               <input
                 className={`${input} font-mono`}
                 type="password"
                 value={form.password}
                 onChange={(e) => update({ password: e.target.value })}
-                placeholder={email?.hasPassword ? 'La stå tom for å beholde' : ''}
+                placeholder={email?.hasPassword ? t.emailKeepBlank : ''}
               />
             </div>
           </div>
@@ -249,24 +281,26 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className={label}>Avsendernavn</label>
+            <label className={label}>{t.emailFromName}</label>
             <input className={input} value={form.fromName} onChange={(e) => update({ fromName: e.target.value })} placeholder={appName} />
           </div>
           <div>
-            <label className={label}>Avsenderadresse {form.provider === 'gmail' ? '(valgfri, standard er Gmail-adressen)' : ''}</label>
-            <input className={input} type="email" value={form.fromAddress} onChange={(e) => update({ fromAddress: e.target.value })} placeholder="ikke-svar@example.com" />
+            <label className={label}>
+              {t.emailFromAddress} {form.provider === 'gmail' ? t.emailFromAddressGmailNote : ''}
+            </label>
+            <input className={input} type="email" value={form.fromAddress} onChange={(e) => update({ fromAddress: e.target.value })} placeholder="no-reply@example.com" />
           </div>
           <div>
-            <label className={label}>Administrator-mottakere (kommaseparert)</label>
+            <label className={label}>{t.emailAdminRecipients}</label>
             <input
               className={input}
               value={form.adminRecipients}
               onChange={(e) => update({ adminRecipients: e.target.value })}
-              placeholder="Tom = e-postadressene til alle administratorer"
+              placeholder={t.emailAdminRecipientsPlaceholder}
             />
           </div>
           <div>
-            <label className={label}>Adresse til portalen (for lenker i e-post)</label>
+            <label className={label}>{t.emailPublicUrl}</label>
             <div className="flex gap-2">
               <input className={`${input} font-mono`} value={form.publicUrl} onChange={(e) => update({ publicUrl: e.target.value })} placeholder="https://media.example.com" />
               <button
@@ -274,7 +308,7 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
                 onClick={() => update({ publicUrl: window.location.origin })}
                 className="shrink-0 rounded-lg border border-white/[0.12] px-3 text-xs text-slate-200 hover:bg-white/[0.05] cursor-pointer"
               >
-                Bruk denne
+                {t.emailUseThis}
               </button>
             </div>
           </div>
@@ -282,8 +316,8 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
 
         <div className="flex flex-wrap items-end gap-3 border-t border-white/[0.08] pt-5">
           <div className="flex-1 min-w-[220px]">
-            <label className={label}>Send test til</label>
-            <input className={input} type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="Tom = din egen adresse" />
+            <label className={label}>{t.emailSendTestTo}</label>
+            <input className={input} type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder={t.emailSendTestToPlaceholder} />
           </div>
           <button
             type="button"
@@ -292,7 +326,7 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
             className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/[0.12] px-4 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer disabled:opacity-50"
           >
             {testing === 'connection' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
-            Send testepost
+            {t.emailSendTest}
           </button>
           <button
             type="button"
@@ -301,7 +335,7 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
             className="h-10 rounded-lg px-6 text-sm font-semibold cursor-pointer disabled:opacity-50"
             style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
           >
-            Lagre e-postinnstillinger
+            {t.emailSaveSettings}
           </button>
         </div>
       </div>
@@ -310,22 +344,22 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-6">
         <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-5">
           <div className="flex flex-wrap gap-2">
-            {EMAIL_EVENTS.map((ev) => (
+            {EMAIL_EVENT_IDS.map((ev) => (
               <button
-                key={ev.id}
+                key={ev}
                 type="button"
-                onClick={() => setActiveEvent(ev.id)}
+                onClick={() => setActiveEvent(ev)}
                 className={`rounded-lg px-3.5 py-2 text-xs font-medium cursor-pointer ${
-                  activeEvent === ev.id ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
-                } ${form.templates[ev.id].enabled ? '' : 'line-through decoration-slate-500'}`}
+                  activeEvent === ev ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
+                } ${form.templates[ev].enabled ? '' : 'line-through decoration-slate-500'}`}
               >
-                {ev.label}
+                {emailEventLabel(ev, language)}
               </button>
             ))}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-slate-400">{eventInfo.recipient}</p>
+            <p className="text-xs text-slate-400">{emailEventRecipient(activeEvent, language)}</p>
             <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
@@ -333,12 +367,12 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
                 onChange={(e) => updateTemplate({ enabled: e.target.checked })}
                 className="h-4 w-4 accent-[var(--brand-primary)]"
               />
-              Send denne e-posten
+              {t.emailSendThis}
             </label>
           </div>
 
           <div>
-            <label className={label}>Emne</label>
+            <label className={label}>{t.emailSubject}</label>
             <input
               ref={subjectRef}
               className={input}
@@ -348,7 +382,7 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
             />
           </div>
           <div>
-            <label className={label}>Innhold</label>
+            <label className={label}>{t.emailBody}</label>
             <textarea
               ref={bodyRef}
               rows={12}
@@ -360,7 +394,7 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
           </div>
 
           <div>
-            <p className={label}>Forhåndsvisning med eksempeldata</p>
+            <p className={label}>{t.emailPreview}</p>
             <div className="rounded-lg border border-white/[0.08] bg-white p-4 text-[#1a1a1a]">
               <p className="border-b border-slate-200 pb-2 text-sm font-semibold">{previewSubject}</p>
               <div className="mt-3" dangerouslySetInnerHTML={{ __html: previewHtml }} />
@@ -370,11 +404,11 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => updateTemplate({ ...DEFAULT_EMAIL_TEMPLATES[activeEvent] })}
+              onClick={() => updateTemplate({ ...defaultEmailTemplates(systemLanguage)[activeEvent] })}
               className="inline-flex items-center gap-2 rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs text-slate-300 hover:bg-white/[0.05] cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Tilbakestill standard
+              {t.emailResetDefault}
             </button>
             <button
               type="button"
@@ -383,7 +417,7 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
               className="inline-flex items-center gap-2 rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs text-slate-200 hover:bg-white/[0.05] cursor-pointer disabled:opacity-50"
             >
               {testing === activeEvent ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-              Send test av denne malen
+              {t.emailSendTemplateTest}
             </button>
             <button
               type="button"
@@ -392,7 +426,7 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
               className="rounded-lg px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
               style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
             >
-              Lagre maler
+              {t.emailSaveTemplates}
             </button>
           </div>
         </div>
@@ -400,30 +434,37 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
         {/* Macro reference */}
         <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-5 space-y-4 self-start xl:sticky xl:top-24">
           <div>
-            <h3 className="font-display text-sm font-semibold text-white">Makroer</h3>
-            <p className="mt-1 text-xs text-slate-400">Klikk for å sette inn der markøren står i emne eller innhold.</p>
+            <h3 className="font-display text-sm font-semibold text-white">{t.emailMacros}</h3>
+            <p className="mt-1 text-xs text-slate-400">{t.emailMacrosHelp}</p>
           </div>
           <div className="max-h-[420px] space-y-1 overflow-y-auto pr-1">
-            {EMAIL_MACROS.map((m) => (
-              <button
-                key={m.name}
-                type="button"
-                onClick={() => insertMacro(m.name)}
-                className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-white/[0.05] cursor-pointer"
-              >
-                <span className="font-mono text-xs" style={{ color: 'var(--brand-primary)' }}>
-                  &lt;{m.name}&gt;
-                </span>
-                <span className="block text-[11px] text-slate-400 leading-snug">{m.description}</span>
-              </button>
-            ))}
+            {EMAIL_MACROS.map((m) => {
+              const name = macroName(m, language);
+              return (
+                <button
+                  key={m.name}
+                  type="button"
+                  onClick={() => insertMacro(name)}
+                  className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-white/[0.05] cursor-pointer"
+                >
+                  <span className="font-mono text-xs" style={{ color: 'var(--brand-primary)' }}>
+                    &lt;{name}&gt;
+                  </span>
+                  <span className="block text-[11px] text-slate-400 leading-snug">{m.description[language]}</span>
+                </button>
+              );
+            })}
           </div>
           <div className="border-t border-white/[0.08] pt-3 text-[11px] text-slate-400 leading-relaxed space-y-1.5">
-            <p className="font-medium text-slate-300">Vis tekst bare når noe finnes</p>
-            <p className="font-mono text-slate-300">&lt;hvis:neste_episode&gt;…&lt;/hvis&gt;</p>
-            <p>Teksten tas bare med når makroen har en verdi, f.eks. bare når det kommer flere episoder.</p>
-            <p className="font-mono text-slate-300">&lt;hvisikke:neste_episode&gt;…&lt;/hvisikke&gt;</p>
-            <p>Det motsatte: tas med når makroen er tom.</p>
+            <p className="font-medium text-slate-300">{t.emailConditionalTitle}</p>
+            <p className="font-mono text-slate-300">
+              &lt;{ifKey}:{nextEpisode}&gt;…&lt;/{ifKey}&gt;
+            </p>
+            <p>{t.emailConditionalIfHelp}</p>
+            <p className="font-mono text-slate-300">
+              &lt;{ifNotKey}:{nextEpisode}&gt;…&lt;/{ifNotKey}&gt;
+            </p>
+            <p>{t.emailConditionalIfNotHelp}</p>
           </div>
         </div>
       </div>

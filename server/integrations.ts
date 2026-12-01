@@ -6,6 +6,7 @@ import { sendRequestEmail } from './email.ts';
 import { cleanBaseUrl, clearCache, fetchWithTimeout } from './http.ts';
 import { ARR_SERVICES, appendLog, isEndpointReady, type StoredDatabase, type StoredPlexServer } from './store.ts';
 import { testTmdb } from './tmdb.ts';
+import { tr, trSystem } from './i18n.ts';
 
 const PLEX_PRODUCT = 'PlexGuide';
 
@@ -154,7 +155,7 @@ async function testPlex(db: StoredDatabase): Promise<{ ok: boolean; message: str
   const endpoint = db.integrations.plex;
   const baseUrl = cleanBaseUrl(endpoint.url);
   const token = decryptSecret(endpoint.secretEncrypted);
-  if (!baseUrl) return { ok: false, message: 'URL mangler' };
+  if (!baseUrl) return { ok: false, message: trSystem('urlMissing') };
   try {
     const res = await fetchWithTimeout(`${baseUrl}/identity`, {
       headers: {
@@ -167,21 +168,21 @@ async function testPlex(db: StoredDatabase): Promise<{ ok: boolean; message: str
     const data = (await res.json()) as { MediaContainer?: { machineIdentifier?: string; version?: string } };
     const machineId = data.MediaContainer?.machineIdentifier;
     if (machineId) endpoint.extra.machineIdentifier = machineId;
-    return { ok: true, message: `Tilkoblet Plex ${data.MediaContainer?.version || ''}`.trim() };
+    return { ok: true, message: trSystem('connectedTo', { name: `Plex ${data.MediaContainer?.version || ''}`.trim() }) };
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : 'Tilkoblingsfeil' };
+    return { ok: false, message: err instanceof Error ? err.message : trSystem('connectionError') };
   }
 }
 
 export async function testServiceConnection(service: ServiceKey, db: StoredDatabase): Promise<{ ok: boolean; message: string }> {
   if (service === 'plex') return testPlex(db);
   if (service === 'tmdb') {
-    if (!decryptSecret(db.integrations.tmdb.secretEncrypted)) return { ok: false, message: 'API-nøkkel mangler' };
+    if (!decryptSecret(db.integrations.tmdb.secretEncrypted)) return { ok: false, message: trSystem('apiKeyMissing') };
     return testTmdb(db);
   }
   const ep = db.integrations[service];
-  if (!ep.url.trim()) return { ok: false, message: 'URL mangler' };
-  if (!decryptSecret(ep.secretEncrypted)) return { ok: false, message: 'API-nøkkel mangler' };
+  if (!ep.url.trim()) return { ok: false, message: trSystem('urlMissing') };
+  if (!decryptSecret(ep.secretEncrypted)) return { ok: false, message: trSystem('apiKeyMissing') };
   return testArr(db, service);
 }
 
@@ -232,9 +233,14 @@ export function createNotificationForRequestEvent(
   eventType: 'request_approved' | 'media_available'
 ): void {
   const isAvailable = eventType === 'media_available';
+  // In the language the user has chosen, else the system language.
+  const lang = user?.language ?? db.settings.defaultLanguage;
   const message = isAvailable
-    ? `${req.mediaTitle} er nå tilgjengelig i Plex.`
-    : `Ønsket om ${req.mediaTitle} ble godkjent og sendt til ${req.mediaType === 'movie' ? 'Radarr' : 'Sonarr'}${req.is4k ? ' (4K)' : ''}.`;
+    ? tr(lang, 'notifAvailable', { title: req.mediaTitle })
+    : tr(lang, 'notifApproved', {
+        title: req.mediaTitle,
+        service: `${req.mediaType === 'movie' ? 'Radarr' : 'Sonarr'}${req.is4k ? ' (4K)' : ''}`,
+      });
 
   db.notifications.unshift({
     id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -289,7 +295,7 @@ export async function refreshRequestStatuses(db: StoredDatabase): Promise<number
     try {
       if (await isRequestComplete(db, service, req.arrId!, req.requestedSeasons)) {
         markRequestAvailable(db, req);
-        appendLog(db, 'info', arrKind(service), `"${req.mediaTitle}" er lastet ned og markert som tilgjengelig.`);
+        appendLog(db, 'info', arrKind(service), tr(db.settings.defaultLanguage, 'logDownloaded', { title: req.mediaTitle }));
         changed++;
       }
     } catch {
@@ -318,6 +324,9 @@ export async function runFullIntegrationSync(db: StoredDatabase): Promise<{
 
   const updatedCount = await refreshRequestStatuses(db);
   db.integrations.lastFullSyncAt = new Date().toISOString();
-  appendLog(db, 'info', 'system', `Synkronisering: ${syncedSources.join(', ') || 'ingen tjenester'} OK, ${updatedCount} ønsker oppdatert.`);
+  appendLog(db, 'info', 'system', tr(db.settings.defaultLanguage, 'logSync', {
+      sources: syncedSources.join(', ') || tr(db.settings.defaultLanguage, 'noServices'),
+      count: updatedCount,
+    }));
   return { syncedSources, updatedCount };
 }

@@ -17,7 +17,7 @@ import type {
   SystemSettings,
   UserAccount,
 } from '../src/types.ts';
-import { DEFAULT_EMAIL_TEMPLATES } from '../src/utils/emailTemplate.ts';
+import { EMAIL_EVENT_IDS, defaultEmailTemplates, isDefaultTemplate, withCover } from '../src/utils/emailTemplate.ts';
 import { decryptSecret, encryptSecret, generateToken, maskSecret } from './crypto.ts';
 
 export const VALID_LANGS: LanguageCode[] = ['no', 'sv', 'da', 'fi', 'en'];
@@ -50,6 +50,8 @@ export interface StoredEmailSettings {
   adminRecipients: string;
   publicUrl: string;
   templates: Record<EmailEvent, EmailTemplate>;
+  /** Set once <cover> has been added to templates written before the macro existed. */
+  coverAdded?: boolean;
 }
 
 export interface StoredDatabase {
@@ -87,7 +89,7 @@ const DATA_DIR = path.resolve(process.cwd(), 'data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
 
 export const DEFAULT_SETTINGS: SystemSettings = {
-  defaultLanguage: 'no',
+  defaultLanguage: 'en',
   guideDaysAhead: 14,
   timeFormat: '24h',
   defaultMovieQuota: { limit: 5, period: 'month', unlimited: false },
@@ -98,7 +100,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
 export const UNLIMITED_QUOTA: QuotaSetting = { limit: 0, period: 'month', unlimited: true };
 export const ALL_PERMISSIONS: RequestPermissions = { movie: true, movie4k: true, series: true, series4k: true };
 
-export function defaultEmailSettings(): StoredEmailSettings {
+export function defaultEmailSettings(lang: LanguageCode = DEFAULT_SETTINGS.defaultLanguage): StoredEmailSettings {
   return {
     enabled: false,
     provider: 'gmail',
@@ -111,8 +113,26 @@ export function defaultEmailSettings(): StoredEmailSettings {
     fromAddress: '',
     adminRecipients: '',
     publicUrl: '',
-    templates: structuredClone(DEFAULT_EMAIL_TEMPLATES),
+    templates: defaultEmailTemplates(lang),
+    coverAdded: true,
   };
+}
+
+/**
+ * Templates nobody has changed follow the system language (and get <cover>, which older defaults lacked).
+ * Templates written by the admin are kept, but get <cover> added once after the macro was introduced.
+ */
+export function syncDefaultEmailTemplates(db: StoredDatabase): void {
+  const defaults = defaultEmailTemplates(db.settings.defaultLanguage);
+  for (const ev of EMAIL_EVENT_IDS) {
+    const current = db.email.templates[ev];
+    if (isDefaultTemplate(ev, current)) {
+      db.email.templates[ev] = { ...defaults[ev], enabled: current.enabled };
+    } else if (!db.email.coverAdded) {
+      db.email.templates[ev] = { ...current, body: withCover(current.body) };
+    }
+  }
+  db.email.coverAdded = true;
 }
 
 /** A quota from an older version stored only the number. */
@@ -129,7 +149,8 @@ function emptyEndpoint(extra: Record<string, string | number | boolean> = {}): S
     secretEncrypted: '',
     lastTestedAt: null,
     lastStatus: 'untested',
-    lastMessage: 'Ikke konfigurert',
+    // Empty: the admin panel shows its own translated "not tested" text.
+    lastMessage: '',
     extra,
   };
 }
@@ -315,22 +336,27 @@ function migrateStore(raw: Record<string, unknown>): StoredDatabase {
     ),
     defaultPermissions: { ...DEFAULT_SETTINGS.defaultPermissions, ...(legacySettings.defaultPermissions || {}) },
   };
-  if (!VALID_LANGS.includes(db.settings.defaultLanguage)) db.settings.defaultLanguage = 'no';
+  if (!VALID_LANGS.includes(db.settings.defaultLanguage)) db.settings.defaultLanguage = DEFAULT_SETTINGS.defaultLanguage;
 
   // E-mail settings; templates added in later versions get their defaults.
-  const emailDefaults = defaultEmailSettings();
+  const emailDefaults = defaultEmailSettings(db.settings.defaultLanguage);
   db.email = {
     ...emailDefaults,
     ...(db.email || {}),
+    coverAdded: db.email?.coverAdded ?? false,
     templates: { ...emailDefaults.templates, ...(db.email?.templates || {}) },
   };
+  syncDefaultEmailTemplates(db);
 
   // Integrations: add new endpoints, drop Overseerr (requests now go straight to Sonarr/Radarr).
   for (const key of ['tmdb', 'sonarr', 'sonarr4k', 'radarr', 'radarr4k'] as const) {
     if (!db.integrations[key]) db.integrations[key] = emptyEndpoint();
+    // Older versions stored a Norwegian placeholder; the panel now shows its own text.
+    if (db.integrations[key].lastMessage === 'Ikke konfigurert') db.integrations[key].lastMessage = '';
     if (!db.integrations[key].extra) db.integrations[key].extra = {};
   }
   delete db.integrations.overseerr;
+  if (db.integrations.plex.lastMessage === 'Ikke konfigurert') db.integrations.plex.lastMessage = '';
   if (!db.integrations.plex.extra.clientId) {
     db.integrations.plex.extra.clientId = process.env.PLEX_CLIENT_ID || crypto.randomUUID();
   }

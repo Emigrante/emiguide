@@ -1,6 +1,7 @@
 import type { ArrOptions, ArrServiceKey } from '../src/types.ts';
 import { decryptSecret } from './crypto.ts';
 import { HttpError, cached, cleanBaseUrl, fetchWithTimeout } from './http.ts';
+import { trSystem } from './i18n.ts';
 import { ARR_SERVICES, isEndpointReady, type StoredDatabase, type StoredIntegrationEndpoint } from './store.ts';
 
 const MINUTE = 60 * 1000;
@@ -45,7 +46,7 @@ async function arrFetch<T>(ep: StoredIntegrationEndpoint, path: string, init: Re
     } catch {
       // no JSON body
     }
-    if (res.status === 401) throw new HttpError('Feil API-nøkkel (HTTP 401)', 401);
+    if (res.status === 401) throw new HttpError(trSystem('wrongApiKey'), 401);
     throw new HttpError(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`, res.status);
   }
   if (res.status === 204) return undefined as T;
@@ -57,11 +58,11 @@ export async function testArr(db: StoredDatabase, service: ArrServiceKey): Promi
     const status = await arrFetch<{ appName?: string; version?: string }>(db.integrations[service], '/api/v3/system/status');
     const expected = arrKind(service);
     if (status.appName && status.appName.toLowerCase() !== expected) {
-      return { ok: false, message: `Dette er ${status.appName}, ikke ${expected === 'sonarr' ? 'Sonarr' : 'Radarr'}` };
+      return { ok: false, message: trSystem('wrongApp', { actual: status.appName, expected: expected === 'sonarr' ? 'Sonarr' : 'Radarr' }) };
     }
-    return { ok: true, message: `Tilkoblet ${status.appName || expected} ${status.version || ''}`.trim() };
+    return { ok: true, message: trSystem('connectedTo', { name: `${status.appName || expected} ${status.version || ''}`.trim() }) };
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : 'Tilkoblingsfeil' };
+    return { ok: false, message: err instanceof Error ? err.message : trSystem('connectionError') };
   }
 }
 
@@ -116,17 +117,17 @@ async function resolveAddTarget(db: StoredDatabase, service: ArrServiceKey, choi
   const ep = db.integrations[service];
   const options = await getArrOptions(db, service);
   if (choice.rootFolder && !options.rootFolders.some((f) => f.path === choice.rootFolder)) {
-    throw new Error(`Mappen ${choice.rootFolder} finnes ikke lenger i ${service}`);
+    throw new Error(trSystem('folderGone', { folder: choice.rootFolder, service }));
   }
   if (choice.qualityProfileId && !options.qualityProfiles.some((p) => p.id === choice.qualityProfileId)) {
-    throw new Error(`Kvalitetsprofilen finnes ikke lenger i ${service}`);
+    throw new Error(trSystem('profileGone', { service }));
   }
   const unknownTag = (choice.tags || []).find((id) => !options.tags.some((t) => t.id === id));
-  if (unknownTag !== undefined) throw new Error(`En valgt tagg finnes ikke lenger i ${service}`);
+  if (unknownTag !== undefined) throw new Error(trSystem('tagGone', { service }));
   const profileId = choice.qualityProfileId || Number(ep.extra.qualityProfileId) || options.qualityProfiles[0]?.id;
   const rootFolder = choice.rootFolder || String(ep.extra.rootFolder || '') || options.rootFolders[0]?.path;
-  if (!profileId) throw new Error('Fant ingen kvalitetsprofil på serveren');
-  if (!rootFolder) throw new Error('Fant ingen rotmappe på serveren');
+  if (!profileId) throw new Error(trSystem('noProfile'));
+  if (!rootFolder) throw new Error(trSystem('noRootFolder'));
   return { profileId, rootFolder };
 }
 
@@ -315,7 +316,7 @@ export async function addSeries(
 
   const results = await arrFetch<ArrSeries[]>(ep, `/api/v3/series/lookup?term=${encodeURIComponent(`tvdb:${tvdbId}`)}`);
   const lookup = results[0];
-  if (!lookup) throw new Error(`Fant ikke serien (TVDB ${tvdbId}) i Sonarr`);
+  if (!lookup) throw new Error(trSystem('seriesNotInSonarr', { id: tvdbId }));
   const { profileId, rootFolder } = await resolveAddTarget(db, service, choice);
 
   // Sonarr v3 requires a language profile; v4 removed them (the endpoint then fails and is skipped).

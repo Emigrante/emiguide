@@ -3,6 +3,7 @@ import { is4kService, listMovies, readyArrServices, type RadarrMovie } from './a
 import { cached, mapLimit } from './http.ts';
 import type { StoredDatabase } from './store.ts';
 import { getDetails, isTmdbReady } from './tmdb.ts';
+import { tr } from './i18n.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -27,7 +28,7 @@ export function buildUpcoming(db: StoredDatabase, lang: LanguageCode): Promise<U
         try {
           movies = await listMovies(db, service);
         } catch (err) {
-          warnings.push(`${service}: ${err instanceof Error ? err.message : 'kunne ikke hente filmer'}`);
+          warnings.push(`${service}: ${err instanceof Error ? err.message : tr(lang, 'moviesFailed')}`);
           return;
         }
         for (const m of movies) {

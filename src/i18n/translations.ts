@@ -1,4 +1,5 @@
 import type { LanguageCode } from '../types';
+import { ADMIN_TRANSLATIONS, type AdminTranslationDict } from './admin';
 
 export interface LanguageMeta {
   code: LanguageCode;
@@ -15,7 +16,7 @@ export const SUPPORTED_LANGUAGES: LanguageMeta[] = [
   { code: 'en', label: 'English', shortLabel: 'EN', locale: 'en-GB' },
 ];
 
-export interface TranslationDict {
+export interface TranslationDict extends AdminTranslationDict {
   // Navigation & account
   navGuide: string;
   navDiscover: string;
@@ -34,6 +35,13 @@ export interface TranslationDict {
   closeModal: string;
   languageLabel: string;
   languageSystemDefault: string;
+  /** First visit, before an admin exists. {admin} is replaced by the admin role name. */
+  firstSetupTitle: string;
+  firstSetupDescription: string;
+  firstSetupAuthNotice: string;
+  firstSetupLanguage: string;
+  firstSetupLanguageHint: string;
+  noServerAccess: string;
   // Common
   movieLabel: string;
   seriesLabel: string;
@@ -192,6 +200,7 @@ export interface TranslationDict {
 
 export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
   no: {
+    ...ADMIN_TRANSLATIONS.no,
     navGuide: 'Guide',
     navDiscover: 'Legg til ønske',
     navRequests: 'Mine ønsker',
@@ -209,6 +218,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     closeModal: 'Lukk',
     languageLabel: 'Språk',
     languageSystemDefault: 'Systemstandard',
+    firstSetupTitle: 'Klar for førstegangsoppsett — koble til din egen Plex-konto',
+    firstSetupDescription: 'Denne installasjonen har ingen administrator ennå. Første Plex-bruker som logger inn blir administrator og velger sin egen Plex-server.',
+    firstSetupAuthNotice: 'Fersk installasjon uten eier: Den første som logger inn med sin Plex-konto blir automatisk {admin} og kan velge egen Plex-server.',
+    firstSetupLanguage: 'Språk',
+    firstSetupLanguageHint: 'Blir systemspråket når administratorkontoen opprettes. Kan endres senere i adminpanelet.',
+    noServerAccess: 'Brukeren har ikke tilgang til den konfigurerte Plex-serveren.',
     movieLabel: 'Film',
     seriesLabel: 'Serie',
     seasonLabel: 'Sesong',
@@ -359,6 +374,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     keepKeyPlaceholder: 'La stå tom for å beholde nøkkel',
   },
   sv: {
+    ...ADMIN_TRANSLATIONS.sv,
     navGuide: 'Guide',
     navDiscover: 'Lägg till önskemål',
     navRequests: 'Mina önskemål',
@@ -376,6 +392,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     closeModal: 'Stäng',
     languageLabel: 'Språk',
     languageSystemDefault: 'Systemstandard',
+    firstSetupTitle: 'Redo för första konfigurationen — anslut ditt eget Plex-konto',
+    firstSetupDescription: 'Den här installationen har ingen administratör ännu. Den första Plex-användaren som loggar in blir administratör och väljer sin egen Plex-server.',
+    firstSetupAuthNotice: 'Ny installation utan ägare: Den första som loggar in med sitt Plex-konto blir automatiskt {admin} och kan välja sin egen Plex-server.',
+    firstSetupLanguage: 'Språk',
+    firstSetupLanguageHint: 'Blir systemspråk när administratörskontot skapas. Kan ändras senare i adminpanelen.',
+    noServerAccess: 'Användaren har inte åtkomst till den konfigurerade Plex-servern.',
     movieLabel: 'Film',
     seriesLabel: 'Serie',
     seasonLabel: 'Säsong',
@@ -526,6 +548,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     keepKeyPlaceholder: 'Lämna tomt för att behålla nyckeln',
   },
   da: {
+    ...ADMIN_TRANSLATIONS.da,
     navGuide: 'Guide',
     navDiscover: 'Tilføj ønske',
     navRequests: 'Mine ønsker',
@@ -543,6 +566,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     closeModal: 'Luk',
     languageLabel: 'Sprog',
     languageSystemDefault: 'Systemstandard',
+    firstSetupTitle: 'Klar til første opsætning — forbind din egen Plex-konto',
+    firstSetupDescription: 'Denne installation har ingen administrator endnu. Den første Plex-bruger, der logger ind, bliver administrator og vælger sin egen Plex-server.',
+    firstSetupAuthNotice: 'Ny installation uden ejer: Den første, der logger ind med sin Plex-konto, bliver automatisk {admin} og kan vælge sin egen Plex-server.',
+    firstSetupLanguage: 'Sprog',
+    firstSetupLanguageHint: 'Bliver systemsproget, når administratorkontoen oprettes. Kan ændres senere i adminpanelet.',
+    noServerAccess: 'Brugeren har ikke adgang til den konfigurerede Plex-server.',
     movieLabel: 'Film',
     seriesLabel: 'Serie',
     seasonLabel: 'Sæson',
@@ -693,6 +722,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     keepKeyPlaceholder: 'Lad stå tom for at beholde nøglen',
   },
   fi: {
+    ...ADMIN_TRANSLATIONS.fi,
     navGuide: 'Opas',
     navDiscover: 'Lisää toive',
     navRequests: 'Omat toiveet',
@@ -710,6 +740,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     closeModal: 'Sulje',
     languageLabel: 'Kieli',
     languageSystemDefault: 'Järjestelmän oletus',
+    firstSetupTitle: 'Valmis ensimmäiseen käyttöönottoon — yhdistä oma Plex-tilisi',
+    firstSetupDescription: 'Tällä asennuksella ei ole vielä ylläpitäjää. Ensimmäisenä kirjautuva Plex-käyttäjä tulee ylläpitäjäksi ja valitsee oman Plex-palvelimensa.',
+    firstSetupAuthNotice: 'Uusi asennus ilman omistajaa: Ensimmäisenä Plex-tilillään kirjautuva saa automaattisesti roolin {admin} ja voi valita oman Plex-palvelimensa.',
+    firstSetupLanguage: 'Kieli',
+    firstSetupLanguageHint: 'Tästä tulee järjestelmän kieli, kun ylläpitäjän tili luodaan. Voit muuttaa sitä myöhemmin hallintapaneelissa.',
+    noServerAccess: 'Käyttäjällä ei ole pääsyä määritettyyn Plex-palvelimeen.',
     movieLabel: 'Elokuva',
     seriesLabel: 'Sarja',
     seasonLabel: 'Kausi',
@@ -860,6 +896,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     keepKeyPlaceholder: 'Jätä tyhjäksi säilyttääksesi avaimen',
   },
   en: {
+    ...ADMIN_TRANSLATIONS.en,
     navGuide: 'Guide',
     navDiscover: 'Add a wish',
     navRequests: 'My wishes',
@@ -877,6 +914,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     closeModal: 'Close',
     languageLabel: 'Language',
     languageSystemDefault: 'System default',
+    firstSetupTitle: 'Ready for first-time setup — connect your own Plex account',
+    firstSetupDescription: 'This installation has no administrator yet. The first Plex user to sign in becomes the administrator and chooses their own Plex server.',
+    firstSetupAuthNotice: 'Fresh installation without an owner: the first person to sign in with their Plex account automatically becomes {admin} and can choose their own Plex server.',
+    firstSetupLanguage: 'Language',
+    firstSetupLanguageHint: 'Becomes the system language when the administrator account is created. You can change it later in the admin panel.',
+    noServerAccess: 'This user does not have access to the configured Plex server.',
     movieLabel: 'Movie',
     seriesLabel: 'Series',
     seasonLabel: 'Season',

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Globe } from 'lucide-react';
 import type {
   AppNotification,
   BootstrapPayload,
@@ -14,7 +15,7 @@ import type {
   SystemSettings,
   UserAccount,
 } from './types';
-import { TRANSLATIONS, setTimeFormat } from './i18n/translations';
+import { SUPPORTED_LANGUAGES, TRANSLATIONS, setTimeFormat } from './i18n/translations';
 import { applyBrandPaletteToDocument } from './utils/paletteExtractor';
 import { TopNav, type ActiveView } from './components/TopNav';
 import { GuideView } from './components/GuideView';
@@ -24,7 +25,7 @@ import { TitleDetailModal } from './components/TitleDetailModal';
 import { RequestsView } from './components/RequestsView';
 import { AdminView } from './components/AdminView';
 import { AuthModal } from './components/AuthModal';
-import { BrandMark } from './components/BrandMark';
+import { BrandMark, DEFAULT_ICON, usesDefaultLogo } from './components/BrandMark';
 import { Watermark } from './components/Watermark';
 import { Notice, makeNotice, type NoticeMessage } from './components/Notice';
 
@@ -34,7 +35,7 @@ const LANG_STORAGE_KEY = 'plexguide_language';
 const LOGGED_OUT_KEY = 'plexguide_logged_out';
 
 const DEFAULT_SETTINGS: SystemSettings = {
-  defaultLanguage: 'no',
+  defaultLanguage: 'en',
   guideDaysAhead: 14,
   timeFormat: '24h',
   defaultMovieQuota: { limit: 5, period: 'month', unlimited: false },
@@ -107,7 +108,7 @@ export default function App() {
 
   // Personal choice > the user's saved choice > the system language set by the admin.
   const language: LanguageCode = personalLanguage ?? currentUser?.language ?? settings.defaultLanguage;
-  const t = TRANSLATIONS[language] || TRANSLATIONS.no;
+  const t = TRANSLATIONS[language] || TRANSLATIONS.en;
   // Applied during render so every time shown below uses the chosen 12/24-hour clock.
   setTimeFormat(settings.timeFormat || '24h');
 
@@ -115,31 +116,33 @@ export default function App() {
     document.documentElement.lang = language;
   }, [language]);
 
-  // Browser tab icon: the uploaded favicon (served by the server at /favicon.ico), refreshed when it changes.
+  // Browser tab icon: the uploaded favicon (served by the server at /favicon.ico), refreshed when it changes,
+  // or the built-in PlexGuide icon when none is uploaded.
   useEffect(() => {
     let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (!branding.faviconDataUrl) {
-      link?.remove();
-      return;
-    }
     if (!link) {
       link = document.createElement('link');
       link.rel = 'icon';
       document.head.appendChild(link);
     }
-    link.href = `/favicon.ico?v=${encodeURIComponent(branding.updatedAt)}`;
+    link.href = branding.faviconDataUrl ? `/favicon.ico?v=${encodeURIComponent(branding.updatedAt)}` : DEFAULT_ICON;
   }, [branding.faviconDataUrl, branding.updatedAt]);
 
   /** Message pinned to the top of the screen (green on success, red on failure). */
   const showToast = useCallback((msg: string, ok = true) => setNotice(makeNotice(msg, ok)), []);
   const closeNotice = useCallback(() => setNotice(null), []);
 
-  /** Headers for every API call: the session, and a marker after an explicit logout. */
+  // Read by requestHeaders, which stays the same function so effects that depend on it do not re-run.
+  const languageRef = useRef(language);
+  languageRef.current = language;
+
+  /** Headers for every API call: the session, a marker after an explicit logout, and the language for messages. */
   const requestHeaders = useCallback((): Record<string, string> => {
     const sid = localStorage.getItem(SESSION_STORAGE_KEY);
     return {
       ...(sid ? { 'x-session-id': sid } : {}),
       ...(localStorage.getItem(LOGGED_OUT_KEY) ? { 'x-logged-out': '1' } : {}),
+      'x-language': languageRef.current,
     };
   }, []);
 
@@ -216,6 +219,11 @@ export default function App() {
   const handlePlexAuthSuccess = async (sessionId: string) => {
     localStorage.setItem(SESSION_STORAGE_KEY, sessionId);
     localStorage.removeItem(LOGGED_OUT_KEY);
+    // The language picked before the admin existed became the system language; follow it from now on.
+    if (!ownerClaimed) {
+      localStorage.removeItem(LANG_STORAGE_KEY);
+      setPersonalLanguage(null);
+    }
     await fetchBootstrap();
     showToast(t.plexAccessGranted);
   };
@@ -402,13 +410,8 @@ export default function App() {
         {!loading && !ownerClaimed && !currentUser && (
           <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-amber-400/30 bg-amber-400/10 px-5 py-4">
             <div className="space-y-1">
-              <p className="font-display text-sm font-bold text-white">
-                Klar for førstegangsoppsett — koble til din egen Plex-konto
-              </p>
-              <p className="text-xs text-amber-100/90">
-                Denne Docker-instansen har ingen administrator ennå. Første Plex-bruker som logger inn blir Admin og
-                velger sin egen Plex-server.
-              </p>
+              <p className="font-display text-sm font-bold text-white">{t.firstSetupTitle}</p>
+              <p className="text-xs text-amber-100/90">{t.firstSetupDescription}</p>
             </div>
             <button
               type="button"
@@ -431,8 +434,31 @@ export default function App() {
           <div className="mx-auto max-w-md rounded-2xl border border-white/[0.08] bg-[#131924] p-8 text-center space-y-5">
             <div className="flex flex-col items-center gap-3">
               <BrandMark branding={branding} size="lg" />
-              <p className="font-display text-2xl font-bold text-white">{branding.appName}</p>
+              {!usesDefaultLogo(branding) && (
+                <p className="font-display text-2xl font-bold text-white">{branding.appName}</p>
+              )}
             </div>
+            {!ownerClaimed && (
+              <div className="space-y-1.5 text-left">
+                <label htmlFor="first-setup-language" className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
+                  <Globe className="h-3.5 w-3.5 text-slate-400" />
+                  {t.firstSetupLanguage}
+                </label>
+                <select
+                  id="first-setup-language"
+                  value={language}
+                  onChange={(e) => void handleChangeLanguage(e.target.value as LanguageCode)}
+                  className="w-full rounded-lg border border-white/[0.12] bg-[#0B0F17] px-3 py-2 text-sm text-slate-100 focus:border-[var(--brand-primary)] focus:outline-none cursor-pointer"
+                >
+                  {SUPPORTED_LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-500">{t.firstSetupLanguageHint}</p>
+              </div>
+            )}
             <p className="text-sm text-slate-300">{t.plexAuthDescription}</p>
             <button
               type="button"
@@ -488,6 +514,7 @@ export default function App() {
             users={users}
             logs={logs}
             t={t}
+            language={language}
             requestHeaders={requestHeaders}
             onSaveIntegrations={handleSaveIntegrations}
             onSaveSettings={handleSaveSettings}
@@ -528,6 +555,7 @@ export default function App() {
       {authModalOpen && (
         <AuthModal
           t={t}
+          language={language}
           branding={branding}
           currentUser={currentUser}
           ownerClaimed={ownerClaimed}

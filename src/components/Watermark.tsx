@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { BrandingConfig } from '../types';
-import { trimTransparentEdges } from './BrandMark';
+import { logoFor, trimTransparentEdges } from './BrandMark';
 
 export const DEFAULT_WATERMARK = { enabled: true, opacity: 6 };
 
@@ -10,12 +10,12 @@ export const DEFAULT_WATERMARK = { enabled: true, opacity: 6 };
  * below the top menu and dialogs, and never catches clicks.
  */
 export const Watermark: React.FC<{ branding: BrandingConfig }> = ({ branding }) => {
-  const logo = branding.logoDataUrl;
+  const logo = logoFor(branding);
   const { enabled, opacity } = branding.watermark ?? DEFAULT_WATERMARK;
   const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!logo || !enabled) return;
+    if (!enabled) return;
     let cancelled = false;
     void trimTransparentEdges(logo).then((trimmed) => !cancelled && setSrc(trimmed));
     return () => {
@@ -23,7 +23,7 @@ export const Watermark: React.FC<{ branding: BrandingConfig }> = ({ branding }) 
     };
   }, [logo, enabled]);
 
-  if (!logo || !enabled || !src) return null;
+  if (!enabled || !src) return null;
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[35] flex items-center justify-center p-8">
       <img

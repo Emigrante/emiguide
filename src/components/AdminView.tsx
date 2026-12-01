@@ -33,11 +33,13 @@ import type {
   SystemSettings,
   UserAccount,
 } from '../types';
-import { SUPPORTED_LANGUAGES, clockOptions, formatServerText, type TranslationDict } from '../i18n/translations';
+import { SUPPORTED_LANGUAGES, clockOptions, fill, formatServerText, type TranslationDict } from '../i18n/translations';
+import { RichText } from '../i18n/RichText';
 import { extractPaletteFromImageDataUrl } from '../utils/paletteExtractor';
 import { periodLabel } from '../utils/quota';
 import { EmailSettingsPanel } from './EmailSettingsPanel';
 import { DEFAULT_WATERMARK } from './Watermark';
+import { DEFAULT_LOGO } from './BrandMark';
 
 interface AdminViewProps {
   integrations: IntegrationsPublicView | null;
@@ -52,6 +54,8 @@ interface AdminViewProps {
   users: UserAccount[];
   logs: OperationalLog[];
   t: TranslationDict;
+  /** Language the admin panel is shown in. */
+  language: LanguageCode;
   requestHeaders: () => Record<string, string>;
   onSaveIntegrations: (payload: Record<string, unknown>) => Promise<void>;
   onSaveSettings: (patch: Partial<SystemSettings>) => Promise<void>;
@@ -79,12 +83,18 @@ interface ArrFormState {
   rootFolder: string;
 }
 
-const ARR_CARDS: Array<{ service: ArrServiceKey; title: string; placeholder: string; is4k: boolean }> = [
-  { service: 'sonarr', title: 'Sonarr (TV-serier)', placeholder: 'http://sonarr:8989', is4k: false },
-  { service: 'sonarr4k', title: 'Sonarr 4K', placeholder: 'http://sonarr4k:8989', is4k: true },
-  { service: 'radarr', title: 'Radarr (Filmer)', placeholder: 'http://radarr:7878', is4k: false },
-  { service: 'radarr4k', title: 'Radarr 4K', placeholder: 'http://radarr4k:7878', is4k: true },
+const ARR_CARDS: Array<{ service: ArrServiceKey; placeholder: string; is4k: boolean }> = [
+  { service: 'sonarr', placeholder: 'http://sonarr:8989', is4k: false },
+  { service: 'sonarr4k', placeholder: 'http://sonarr4k:8989', is4k: true },
+  { service: 'radarr', placeholder: 'http://radarr:7878', is4k: false },
+  { service: 'radarr4k', placeholder: 'http://radarr4k:7878', is4k: true },
 ];
+
+function arrTitle(service: ArrServiceKey, t: TranslationDict): string {
+  if (service === 'sonarr') return t.adminSonarrTitle;
+  if (service === 'radarr') return t.adminRadarrTitle;
+  return service === 'sonarr4k' ? 'Sonarr 4K' : 'Radarr 4K';
+}
 
 function arrFormFrom(view?: ServiceEndpointView): ArrFormState {
   return {
@@ -112,6 +122,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   users,
   logs,
   t,
+  language,
   requestHeaders,
   onSaveIntegrations,
   onSaveSettings,
@@ -136,7 +147,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [plexUrl, setPlexUrl] = useState(integrations?.plex.url || '');
   const [plexKey, setPlexKey] = useState('');
   const [plexEnabled, setPlexEnabled] = useState(integrations?.plex.enabled ?? false);
-  const [plexServerName, setPlexServerName] = useState(String(integrations?.plex.extra?.serverName || 'Min Plex-server'));
+  const [plexServerName, setPlexServerName] = useState(String(integrations?.plex.extra?.serverName || 'Plex'));
   const [plexMachineId, setPlexMachineId] = useState(String(integrations?.plex.extra?.machineIdentifier || ''));
   const [plexClientId, setPlexClientId] = useState(String(integrations?.plex.extra?.clientId || ''));
 
@@ -279,7 +290,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       setTmdbKey('');
       setFcmKey('');
       setWebhookSecret('');
-      notify('Konfigurasjon lagret og kryptert på server.');
+      notify(t.adminConfigSaved);
     } finally {
       setSaving(false);
     }
@@ -314,7 +325,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
         logoDataUrl: dataUrl,
         palette: extracted,
       });
-      notify(`Fargepalett utledet automatisk fra ${file.name} (${extracted.primary})`);
+      notify(fill(t.adminPaletteFromLogo, { file: file.name, color: extracted.primary }));
     };
     reader.readAsDataURL(file);
   };
@@ -337,7 +348,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       logoDataUrl: null,
       palette: defaultPalette,
     });
-    notify('Standard branding gjenopprettet.');
+    notify(t.adminBrandingReset);
   };
 
   const tabs: Array<{ id: AdminTab; label: string; Icon: React.FC<{ className?: string }> }> = [
@@ -367,7 +378,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
             setSyncing(true);
             try {
               await onRunSync();
-              notify('Synkronisering fullført.');
+              notify(t.adminSyncDone);
             } finally {
               setSyncing(false);
             }
@@ -405,21 +416,20 @@ export const AdminView: React.FC<AdminViewProps> = ({
         <form onSubmit={handleSaveAllIntegrations} className="space-y-6">
           <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-white">Koble til din egen medie-stack</p>
+              <p className="text-xs font-semibold text-white">{t.adminStackTitle}</p>
               <p className="text-xs text-slate-400">
-                1. Velg Plex-server · 2. Legg inn TMDB-nøkkel · 3. Legg inn Sonarr/Radarr (og eventuelt 4K) · 4. Klikk{' '}
-                <span className="text-slate-200 font-medium">{t.saveConfig}</span>.
+                {t.adminStackSteps} <span className="text-slate-200 font-medium">{t.saveConfig}</span>.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-xs shrink-0">
               <span className={integrations?.plex.url ? 'text-emerald-400' : 'text-slate-400'}>
-                Plex: {integrations?.plex.url ? 'Konfigurert' : 'Venter'}
+                Plex: {integrations?.plex.url ? t.adminStatusConfigured : t.adminStatusWaiting}
               </span>
               <span className={integrations?.tmdb.hasSecret ? 'text-emerald-400' : 'text-slate-400'}>
-                TMDB: {integrations?.tmdb.hasSecret ? 'Konfigurert' : 'Venter'}
+                TMDB: {integrations?.tmdb.hasSecret ? t.adminStatusConfigured : t.adminStatusWaiting}
               </span>
               <span className={anyArr ? 'text-emerald-400' : 'text-slate-400'}>
-                Sonarr/Radarr: {anyArr ? 'Konfigurert' : 'Venter'}
+                Sonarr/Radarr: {anyArr ? t.adminStatusConfigured : t.adminStatusWaiting}
               </span>
             </div>
           </div>
@@ -430,7 +440,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-display text-base font-semibold text-white">Plex Media Server</h3>
-                  <p className="text-xs text-slate-400">{integrations?.plex.lastMessage || 'Ikke testet'}</p>
+                  <p className="text-xs text-slate-400">{integrations?.plex.lastMessage || t.adminNotTested}</p>
                 </div>
                 <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                   <input
@@ -444,7 +454,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Server URL</label>
+                  <label className="block text-xs text-slate-400 mb-1">{t.adminServerUrl}</label>
                   <input
                     type="url"
                     value={plexUrl}
@@ -461,7 +471,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     type="password"
                     value={plexKey}
                     onChange={(e) => setPlexKey(e.target.value)}
-                    placeholder={integrations?.plex.hasSecret ? t.keepKeyPlaceholder : 'Lim inn Plex-token'}
+                    placeholder={integrations?.plex.hasSecret ? t.keepKeyPlaceholder : t.adminPastePlexToken}
                     className={inputClass}
                   />
                 </div>
@@ -482,19 +492,19 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       type="text"
                       value={plexMachineId}
                       onChange={(e) => setPlexMachineId(e.target.value)}
-                      placeholder="Valgfri server-ID"
+                      placeholder={t.adminMachineIdPlaceholder}
                       className="h-9 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-xs text-white font-mono focus:outline-none"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">PLEX_CLIENT_ID (auto-generert per Docker-installasjon)</label>
+                  <label className="block text-xs text-slate-400 mb-1">{t.adminClientIdLabel}</label>
                   <div className="flex gap-2">
                     <input
                       type="text"
                       value={plexClientId}
                       onChange={(e) => setPlexClientId(e.target.value)}
-                      placeholder="Genereres automatisk ved oppstart"
+                      placeholder={t.adminClientIdPlaceholder}
                       className="h-9 flex-1 rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-xs text-white font-mono focus:outline-none"
                     />
                     <button
@@ -506,14 +516,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       }
                       className="rounded-lg border border-white/[0.12] px-3 text-xs font-medium text-slate-200 hover:bg-white/[0.05] whitespace-nowrap cursor-pointer"
                     >
-                      Ny ID
+                      {t.adminNewId}
                     </button>
                   </div>
                 </div>
                 {discoveredPlexServers.length > 0 && (
                   <div className="rounded-lg border border-white/[0.08] bg-[#0B0F17] p-3 space-y-2.5">
                     <p className="text-xs font-semibold text-white">
-                      Oppdagede Plex-servere fra innlogget konto ({discoveredPlexServers.length})
+                      {fill(t.adminDiscoveredServers, { count: discoveredPlexServers.length })}
                     </p>
                     <div className="space-y-2.5">
                       {discoveredPlexServers.map((srv) => {
@@ -533,7 +543,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <p className="text-xs font-semibold text-white truncate">
-                                {srv.name} {srv.owned ? '· Eier' : '· Delt'}
+                                {srv.name} · {srv.owned ? t.adminServerOwned : t.adminServerShared}
                               </p>
                               <button
                                 type="button"
@@ -543,7 +553,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   setSelectingServerId(srv.machineIdentifier);
                                   try {
                                     await onSelectPlexServer(srv.machineIdentifier, chosenUri);
-                                    notify(`Valgte Plex-server "${srv.name}" (${chosenUri})`);
+                                    notify(fill(t.adminServerSelectedToast, { name: srv.name, uri: chosenUri }));
                                   } finally {
                                     setSelectingServerId(null);
                                   }
@@ -554,7 +564,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   color: isSelected ? '#FFFFFF' : 'var(--brand-contrast)',
                                 }}
                               >
-                                {isSelected ? 'Valgt' : 'Velg denne'}
+                                {isSelected ? t.adminSelected : t.adminSelectThis}
                               </button>
                             </div>
                             {srv.connections.length > 0 && (
@@ -570,7 +580,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               >
                                 {srv.connections.map((c) => (
                                   <option key={c.uri} value={c.uri}>
-                                    {c.local ? '[Lokal LAN] ' : c.relay ? '[Relay] ' : '[Ekstern] '}
+                                    {c.local ? t.adminConnLocal : c.relay ? t.adminConnRelay : t.adminConnRemote}{' '}
                                     {c.uri}
                                   </option>
                                 ))}
@@ -599,7 +609,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   onClick={onOpenAuthModal}
                   className="rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer"
                 >
-                  Hent mine Plex-servere
+                  {t.adminFetchMyServers}
                 </button>
               </div>
             </div>
@@ -609,7 +619,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-display text-base font-semibold text-white">TMDB (The Movie Database)</h3>
-                  <p className="text-xs text-slate-400">{integrations?.tmdb.lastMessage || 'Ikke testet'}</p>
+                  <p className="text-xs text-slate-400">{integrations?.tmdb.lastMessage || t.adminNotTested}</p>
                 </div>
                 <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                   <input
@@ -630,7 +640,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   type="password"
                   value={tmdbKey}
                   onChange={(e) => setTmdbKey(e.target.value)}
-                  placeholder={integrations?.tmdb.hasSecret ? t.keepKeyPlaceholder : 'Lim inn TMDB API-nøkkel'}
+                  placeholder={integrations?.tmdb.hasSecret ? t.keepKeyPlaceholder : t.adminPasteTmdbKey}
                   className={inputClass}
                 />
               </div>
@@ -650,6 +660,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <ArrCard
                 key={card.service}
                 {...card}
+                title={arrTitle(card.service, t)}
                 view={integrations?.[card.service]}
                 form={arrForms[card.service]}
                 t={t}
@@ -657,7 +668,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 onChange={(patch) => updateArr(card.service, patch)}
                 onTest={async () => {
                   const res = await onTestService(card.service, { url: arrForms[card.service].url, apiKey: arrForms[card.service].apiKey });
-                  notify(`${card.title}: ${res.message}${res.unsaved ? ` ${t.unsavedTestNote}` : ''}`, res.ok);
+                  notify(`${arrTitle(card.service, t)}: ${res.message}${res.unsaved ? ` ${t.unsavedTestNote}` : ''}`, res.ok);
                 }}
               />
             ))}
@@ -666,15 +677,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-[#131924] p-5">
             <div className="space-y-1">
               <p className="text-xs font-semibold text-white">
-                Universell Docker-installasjon ·{' '}
+                {t.adminDockerInstall} ·{' '}
                 <span className={ownerClaimed ? 'text-emerald-400' : 'text-amber-300'}>
-                  {ownerClaimed ? 'Eier koblet via Plex OAuth' : 'Ikke låst (første Plex-innlogging blir Admin)'}
+                  {ownerClaimed ? t.adminOwnerLinked : t.adminNotLocked}
                 </span>
               </p>
-              <p className="text-xs text-slate-400">
-                Hver instans genererer egen krypteringsnøkkel og Client ID ved oppstart slik at hvem som helst kan
-                deploye i Docker og koble til egen Plex-server.
-              </p>
+              <p className="text-xs text-slate-400">{t.adminDockerInfo}</p>
             </div>
             <div className="flex items-center gap-3 shrink-0">
               {!confirmReset ? (
@@ -684,7 +692,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   className="inline-flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-medium text-red-200 hover:bg-red-500/20 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Test fersk Docker-start</span>
+                  <span>{t.adminTestFreshStart}</span>
                 </button>
               ) : (
                 <div className="flex items-center gap-2">
@@ -696,7 +704,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     }}
                     className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-500 cursor-pointer"
                   >
-                    Bekreft nullstilling
+                    {t.adminConfirmReset}
                   </button>
                   <button
                     type="button"
@@ -829,16 +837,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-2">Standard tilgang for nye brukere</label>
+                <label className="block text-xs font-medium text-slate-300 mb-2">{t.adminDefaultAccess}</label>
                 <PermissionEditor
+                  t={t}
                   value={settingsForm.defaultPermissions}
                   onChange={(p) => setSettingsForm((s) => ({ ...s, defaultPermissions: p }))}
                 />
               </div>
             </div>
             <p className="text-xs text-slate-400">
-              {t.settingsQuotaHelp} Kvoten gjelder per kalenderperiode (dag, uke fra mandag, måned eller år), og avslåtte
-              ønsker teller ikke.
+              {t.settingsQuotaHelp} {t.adminQuotaPeriodHelp}
             </p>
             <button
               type="submit"
@@ -860,6 +868,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
           serverName={branding.serverName}
           appName={branding.appName}
           logoDataUrl={branding.emailLogoDataUrl || (branding.logoDataUrl?.startsWith('data:image/svg') ? null : branding.logoDataUrl)}
+          t={t}
+          language={language}
+          systemLanguage={settings.defaultLanguage}
+          timeFormat={settings.timeFormat || '24h'}
           onSave={onSaveEmail}
           onTest={onTestEmail}
           notify={notify}
@@ -883,7 +895,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   type="button"
                   onClick={async () => {
                     await onSaveBranding({ appName, serverName, logoDataUrl: previewLogo, palette: previewPalette });
-                    notify(`Branding og servernavn lagret ("${formatServerText(t.guideHeading, serverName)}").`);
+                    notify(fill(t.adminBrandingSaved, { heading: formatServerText(t.guideHeading, serverName) }));
                   }}
                   className="rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer"
                   style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
@@ -907,7 +919,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   type="button"
                   onClick={async () => {
                     await onSaveBranding({ appName, serverName, logoDataUrl: previewLogo, palette: previewPalette });
-                    notify(`Servernavn lagret: "${formatServerText(t.guideHeading, serverName)}"`);
+                    notify(fill(t.adminServerNameSaved, { heading: formatServerText(t.guideHeading, serverName) }));
                   }}
                   className="rounded-lg border border-white/[0.12] px-4 py-2 text-xs font-medium text-white hover:bg-white/[0.05] cursor-pointer"
                 >
@@ -915,7 +927,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </button>
               </div>
               <p className="mt-1.5 text-xs text-slate-400">
-                Forsidetekst:{' '}
+                {t.adminFrontPageText}{' '}
                 <span className="font-semibold" style={{ color: 'var(--brand-primary)' }}>
                   {formatServerText(t.guideHeading, serverName)}
                 </span>
@@ -932,7 +944,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     className="h-20 w-20 object-contain rounded-lg mb-3"
                   />
                 ) : (
-                  <Upload className="h-8 w-8 text-slate-400 mb-2" />
+                  // No own logo yet: show the built-in PlexGuide logo that is in use.
+                  <img src={DEFAULT_LOGO} alt="PlexGuide" className="h-20 max-w-full object-contain mb-3" />
                 )}
                 <span className="text-xs font-medium text-slate-200">{t.uploadLogo}</span>
                 <input
@@ -958,10 +971,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
             <h3 className="font-display text-base font-semibold text-white">{t.extractedPaletteHeading}</h3>
             <div className="grid grid-cols-2 gap-4">
               {[
-                { label: 'Primary', hex: previewPalette.primary },
-                { label: 'Primary Hover', hex: previewPalette.primaryHover },
-                { label: 'Accent', hex: previewPalette.accent },
-                { label: 'Contrast Text', hex: previewPalette.contrast },
+                { label: t.adminSwatchPrimary, hex: previewPalette.primary },
+                { label: t.adminSwatchPrimaryHover, hex: previewPalette.primaryHover },
+                { label: t.adminSwatchAccent, hex: previewPalette.accent },
+                { label: t.adminSwatchContrast, hex: previewPalette.contrast },
               ].map((swatch) => (
                 <div key={swatch.label} className="rounded-lg border border-white/[0.08] bg-[#0B0F17] p-3 flex items-center gap-3">
                   <span
@@ -977,7 +990,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </div>
 
             <div className="rounded-xl border border-white/[0.08] bg-[#0B0F17] p-4 space-y-3">
-              <p className="text-xs text-slate-400">Live UI-forhåndsvisning (Web + Android Material 3)</p>
+              <p className="text-xs text-slate-400">{t.adminLivePreview}</p>
               <div className="flex flex-wrap items-center gap-3">
                 <span
                   className="rounded-lg px-4 py-2 text-xs font-semibold"
@@ -995,32 +1008,31 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </div>
           </div>
 
-          <WatermarkCard branding={branding} onSave={onSaveBranding} notify={notify} />
+          <WatermarkCard branding={branding} t={t} onSave={onSaveBranding} notify={notify} />
 
           <ImageUploadCard
             title="Favicon"
-            description="Ikonet i nettleserfanen. Last opp .ico, .png eller .svg, helst kvadratisk (32×32 eller større)."
+            description={t.adminFaviconDesc}
+            t={t}
             accept=".ico,image/x-icon,image/vnd.microsoft.icon,image/png,image/svg+xml"
             maxBytes={512 * 1024}
             value={branding.faviconDataUrl || null}
             previewClass="h-12 w-12"
             onUpload={async (dataUrl) => {
               await onSaveBranding({ faviconDataUrl: dataUrl });
-              notify('Favicon lagret.');
+              notify(t.adminFaviconSaved);
             }}
             onRemove={async () => {
               await onSaveBranding({ faviconDataUrl: null });
-              notify('Favicon fjernet.');
+              notify(t.adminFaviconRemoved);
             }}
             notify={notify}
           />
 
           <ImageUploadCard
-            title="Logo i e-post"
-            description={
-              'Brukes av makroen <logo> i e-postmalene. PNG, JPG eller GIF (e-postprogrammer viser ikke SVG). ' +
-              'Uten egen e-postlogo brukes hovedlogoen, så sant den ikke er SVG.'
-            }
+            title={t.adminEmailLogoTitle}
+            description={t.adminEmailLogoDesc}
+            t={t}
             accept="image/png,image/jpeg,image/gif"
             maxBytes={1024 * 1024}
             value={branding.emailLogoDataUrl || null}
@@ -1028,11 +1040,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
             lightBackground
             onUpload={async (dataUrl) => {
               await onSaveBranding({ emailLogoDataUrl: dataUrl });
-              notify('E-postlogo lagret.');
+              notify(t.adminEmailLogoSaved);
             }}
             onRemove={async () => {
               await onSaveBranding({ emailLogoDataUrl: null });
-              notify('E-postlogo fjernet.');
+              notify(t.adminEmailLogoRemoved);
             }}
             notify={notify}
           />
@@ -1043,11 +1055,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
       {activeTab === 'webhooks' && (
         <form onSubmit={handleSaveAllIntegrations} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-4">
-            <h3 className="font-display text-base font-semibold text-white">Webhook-endepunkter</h3>
+            <h3 className="font-display text-base font-semibold text-white">{t.adminWebhookEndpoints}</h3>
             <p className="text-xs text-slate-400">
-              Legg disse URL-ene inn i Sonarr, Radarr og Plex (Sonarr/Radarr: Settings → Connect → Webhook). Webhook Secret er påkrevd: send den som header{' '}
-              <code className="text-slate-200">x-webhook-secret</code> eller legg til{' '}
-              <code className="text-slate-200">?secret=&lt;hemmelighet&gt;</code> på URL-en.
+              <RichText
+                text={t.adminWebhookHelp}
+                values={{
+                  header: <code className="text-slate-200">x-webhook-secret</code>,
+                  query: <code className="text-slate-200">?secret=&lt;{t.adminWebhookSecretWord}&gt;</code>,
+                }}
+              />
             </p>
             <div className="space-y-2.5">
               {(['sonarr', 'radarr', 'plex'] as const).map((src) => {
@@ -1081,7 +1097,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 type="password"
                 value={webhookSecret}
                 onChange={(e) => setWebhookSecret(e.target.value)}
-                placeholder="Ny webhook-hemmelighet (valgfri)"
+                placeholder={t.adminWebhookSecretPlaceholder}
                 className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono focus:outline-none"
               />
             </div>
@@ -1116,7 +1132,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     onChange={(e) => setNotifyApproved(e.target.checked)}
                     className="h-4 w-4 accent-[var(--brand-primary)]"
                   />
-                  Send pushvarsel når forespørsel blir godkjent
+                  {t.adminPushOnApproved}
                 </label>
                 <label className="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer">
                   <input
@@ -1125,7 +1141,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     onChange={(e) => setNotifyAvailable(e.target.checked)}
                     className="h-4 w-4 accent-[var(--brand-primary)]"
                   />
-                  Send pushvarsel når film/serie blir tilgjengelig i Plex
+                  {t.adminPushOnAvailable}
                 </label>
                 <label className="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer">
                   <input
@@ -1134,7 +1150,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     onChange={(e) => setFcmEnabled(e.target.checked)}
                     className="h-4 w-4 accent-[var(--brand-primary)]"
                   />
-                  Aktiver valgfri Firebase Cloud Messaging (FCM)
+                  {t.adminEnableFcm}
                 </label>
               </div>
               {fcmEnabled && (
@@ -1144,7 +1160,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     type="password"
                     value={fcmKey}
                     onChange={(e) => setFcmKey(e.target.value)}
-                    placeholder="Lim inn FCM-nøkkel"
+                    placeholder={t.adminPasteFcmKey}
                     className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono focus:outline-none"
                   />
                 </div>
@@ -1167,7 +1183,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 }}
                 className="rounded-lg border border-white/[0.12] px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer"
               >
-                Test Push (ntfy)
+                {t.adminTestPush}
               </button>
             </div>
           </div>
@@ -1178,11 +1194,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
       {activeTab === 'users' && (
         <div className="space-y-4">
           <p className="text-xs text-slate-400">
-            Endringer lagres med en gang. Nye brukere får standardverdiene fra fanen {t.tabSettings}.
+            {fill(t.adminUsersHelp, { tab: t.tabSettings })}
           </p>
           {users.length === 0 && (
             <div className="rounded-xl border border-white/[0.08] bg-[#131924] px-5 py-8 text-center text-sm text-slate-400">
-              Ingen brukere ennå.
+              {t.adminNoUsers}
             </div>
           )}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -1191,7 +1207,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-display text-sm font-semibold text-white truncate">{u.username}</p>
-                    <p className="text-xs text-slate-400 truncate">{u.email || 'Ingen e-postadresse'}</p>
+                    <p className="text-xs text-slate-400 truncate">{u.email || t.adminNoEmail}</p>
                   </div>
                   <div className="flex items-center gap-3 text-xs">
                     <button
@@ -1209,7 +1225,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         onChange={(e) => void onUpdateUser(u.id, { hasPlexServerAccess: e.target.checked })}
                         className="h-4 w-4 accent-[var(--brand-primary)]"
                       />
-                      Servertilgang
+                      {t.adminServerAccess}
                     </label>
                   </div>
                 </div>
@@ -1221,9 +1237,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     return (
                       <div key={type}>
                         <div className="mb-1.5 flex items-baseline justify-between text-xs">
-                          <span className="font-medium text-slate-300">{type === 'movie' ? 'Filmkvote' : 'Seriekvote'}</span>
+                          <span className="font-medium text-slate-300">{type === 'movie' ? t.adminMovieQuota : t.adminSeriesQuota}</span>
                           <span className="font-mono text-slate-400 tabular-nums">
-                            brukt {used}
+                            {fill(t.adminQuotaUsed, { used })}
                             {quota.unlimited ? '' : ` / ${quota.limit}`}
                           </span>
                         </div>
@@ -1238,8 +1254,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </div>
 
                 <div>
-                  <p className="mb-1.5 text-xs font-medium text-slate-300">Kan ønske</p>
-                  <PermissionEditor value={u.permissions} onChange={(p) => void onUpdateUser(u.id, { permissions: p })} />
+                  <p className="mb-1.5 text-xs font-medium text-slate-300">{t.adminCanRequest}</p>
+                  <PermissionEditor t={t} value={u.permissions} onChange={(p) => void onUpdateUser(u.id, { permissions: p })} />
                 </div>
               </div>
             ))}
@@ -1274,7 +1290,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
         </div>
       )}
 
-      <AppVersionFooter info={appInfo} />
+      <AppVersionFooter info={appInfo} t={t} />
     </div>
   );
 };
@@ -1332,7 +1348,7 @@ const ArrCard: React.FC<{
               <span className="rounded border border-violet-400/40 bg-violet-500/10 px-1.5 text-[10px] font-bold text-violet-300">4K</span>
             )}
           </h3>
-          <p className="text-xs text-slate-400">{view?.lastMessage || 'Ikke testet'}</p>
+          <p className="text-xs text-slate-400">{view?.lastMessage || t.adminNotTested}</p>
         </div>
         <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
           <input
@@ -1473,19 +1489,20 @@ const QuotaEditor: React.FC<{ value: QuotaSetting; t: TranslationDict; onChange:
   );
 };
 
-const PERMISSION_LABELS: Array<{ key: keyof RequestPermissions; label: string }> = [
-  { key: 'series', label: 'TV-serier' },
-  { key: 'series4k', label: 'TV-serier 4K' },
-  { key: 'movie', label: 'Filmer' },
-  { key: 'movie4k', label: 'Filmer 4K' },
-];
-
-const PermissionEditor: React.FC<{ value: RequestPermissions; onChange: (p: RequestPermissions) => void }> = ({
+const PermissionEditor: React.FC<{ value: RequestPermissions; t: TranslationDict; onChange: (p: RequestPermissions) => void }> = ({
   value,
+  t,
   onChange,
 }) => (
   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-    {PERMISSION_LABELS.map(({ key, label }) => (
+    {(
+      [
+        { key: 'series', label: t.adminPermSeries },
+        { key: 'series4k', label: t.adminPermSeries4k },
+        { key: 'movie', label: t.adminPermMovies },
+        { key: 'movie4k', label: t.adminPermMovies4k },
+      ] as Array<{ key: keyof RequestPermissions; label: string }>
+    ).map(({ key, label }) => (
       <label
         key={key}
         className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs cursor-pointer transition-colors ${
@@ -1527,10 +1544,11 @@ const ImageUploadCard: React.FC<{
   value: string | null;
   previewClass: string;
   lightBackground?: boolean;
+  t: TranslationDict;
   onUpload: (dataUrl: string) => Promise<void>;
   onRemove: () => Promise<void>;
   notify: (text: string, ok?: boolean) => void;
-}> = ({ title, description, accept, maxBytes, value, previewClass, lightBackground, onUpload, onRemove, notify }) => {
+}> = ({ title, description, accept, maxBytes, value, previewClass, lightBackground, t, onUpload, onRemove, notify }) => {
   const [busy, setBusy] = useState(false);
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1538,14 +1556,14 @@ const ImageUploadCard: React.FC<{
     e.target.value = '';
     if (!file) return;
     if (file.size > maxBytes) {
-      notify(`Filen er for stor (maks ${Math.round(maxBytes / 1024)} KB).`, false);
+      notify(fill(t.adminFileTooLarge, { kb: Math.round(maxBytes / 1024) }), false);
       return;
     }
     setBusy(true);
     try {
       await onUpload(await readImageFile(file));
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Kunne ikke laste opp filen', false);
+      notify(err instanceof Error ? err.message : t.adminUploadFailed, false);
     } finally {
       setBusy(false);
     }
@@ -1566,7 +1584,7 @@ const ImageUploadCard: React.FC<{
           {value ? (
             <img src={value} alt={title} className={`${previewClass} object-contain`} />
           ) : (
-            <span className={`text-xs ${lightBackground ? 'text-slate-500' : 'text-slate-500'}`}>Ingen</span>
+            <span className="text-xs text-slate-500">{t.adminNone}</span>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -1575,7 +1593,7 @@ const ImageUploadCard: React.FC<{
             style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
           >
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-            {value ? 'Bytt bilde' : 'Last opp'}
+            {value ? t.adminReplaceImage : t.adminUpload}
             <input type="file" accept={accept} onChange={handleFile} disabled={busy} className="hidden" />
           </label>
           {value && (
@@ -1585,7 +1603,7 @@ const ImageUploadCard: React.FC<{
               onClick={() => void onRemove()}
               className="rounded-lg border border-white/[0.12] px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/[0.05] cursor-pointer disabled:opacity-50"
             >
-              Fjern
+              {t.adminRemove}
             </button>
           )}
         </div>
@@ -1597,9 +1615,10 @@ const ImageUploadCard: React.FC<{
 /** On/off and strength for the logo watermark. The slider saves shortly after you stop moving it. */
 const WatermarkCard: React.FC<{
   branding: BrandingConfig;
+  t: TranslationDict;
   onSave: (patch: Partial<BrandingConfig>) => Promise<void>;
   notify: (text: string, ok?: boolean) => void;
-}> = ({ branding, onSave, notify }) => {
+}> = ({ branding, t, onSave, notify }) => {
   const saved = branding.watermark ?? DEFAULT_WATERMARK;
   const [enabled, setEnabled] = useState(saved.enabled);
   const [opacity, setOpacity] = useState(saved.opacity);
@@ -1612,7 +1631,7 @@ const WatermarkCard: React.FC<{
     try {
       await onSave({ watermark: next });
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Kunne ikke lagre', false);
+      notify(err instanceof Error ? err.message : t.adminSaveFailed, false);
     }
   };
 
@@ -1628,11 +1647,8 @@ const WatermarkCard: React.FC<{
     <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-4 lg:col-span-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="font-display text-base font-semibold text-white">Logo som vannmerke</h3>
-          <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-            Viser logoen svakt midt på skjermen på alle sider, også innloggingen. Den står stille mens man blar.
-            {!branding.logoDataUrl && ' Last opp en logo først.'}
-          </p>
+          <h3 className="font-display text-base font-semibold text-white">{t.adminWatermarkTitle}</h3>
+          <p className="mt-1 text-xs text-slate-400 leading-relaxed">{t.adminWatermarkDesc}</p>
         </div>
         <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
           <input
@@ -1644,11 +1660,11 @@ const WatermarkCard: React.FC<{
             }}
             className="h-4 w-4 accent-[var(--brand-primary)]"
           />
-          Vis vannmerke
+          {t.adminShowWatermark}
         </label>
       </div>
       <div className="flex items-center gap-4">
-        <span className="text-xs text-slate-400 shrink-0">Styrke</span>
+        <span className="text-xs text-slate-400 shrink-0">{t.adminStrength}</span>
         <input
           type="range"
           min={1}
@@ -1665,7 +1681,7 @@ const WatermarkCard: React.FC<{
 };
 
 /** Which version the server is running: version, git commit and build date. */
-const AppVersionFooter: React.FC<{ info: BootstrapPayload['appInfo'] }> = ({ info }) => {
+const AppVersionFooter: React.FC<{ info: BootstrapPayload['appInfo']; t: TranslationDict }> = ({ info, t }) => {
   const built = info.buildDate
     ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', ...clockOptions() }).format(new Date(info.buildDate))
     : null;
@@ -1685,8 +1701,8 @@ const AppVersionFooter: React.FC<{ info: BootstrapPayload['appInfo'] }> = ({ inf
           </a>
         </>
       )}
-      {built && <> · bygget {built}</>}
-      {!info.buildDate && ' · kjører fra kildekode'}
+      {built && <> · {fill(t.adminBuilt, { date: built })}</>}
+      {!info.buildDate && ` · ${t.adminRunningFromSource}`}
     </p>
   );
 };

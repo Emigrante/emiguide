@@ -16,7 +16,8 @@ import type {
   TitleDetails,
   UserAccount,
 } from './src/types.ts';
-import { LOGO_TOKEN, SAMPLE_MACRO_VALUES, renderTemplate } from './src/utils/emailTemplate.ts';
+import { renderTemplate, sampleMacroValues } from './src/utils/emailTemplate.ts';
+import { requestLang, systemLang, tr, type MessageKey } from './server/i18n.ts';
 import {
   addMovie,
   addSeries,
@@ -54,6 +55,7 @@ import {
   loadStore,
   resetStoreToFreshSetup,
   saveStore,
+  syncDefaultEmailTemplates,
   toPublicDiscoveredServers,
   toPublicIntegrations,
   type StoredDatabase,
@@ -106,6 +108,16 @@ function setSessionCookie(res: Response, sid: string): void {
     secure: true,
     maxAge: 30 * 24 * 60 * 60 * 1000,
   });
+}
+
+/** A message in the language of the person making the request. */
+function msg(req: Request, db: StoredDatabase, key: MessageKey, vars?: Record<string, string | number>): string {
+  return tr(requestLang(req, db), key, vars);
+}
+
+/** A message in the system language (logs, e-mails). */
+function sysMsg(db: StoredDatabase, key: MessageKey, vars?: Record<string, string | number>): string {
+  return tr(systemLang(db), key, vars);
 }
 
 function langParam(req: Request, db: StoredDatabase): LanguageCode {
@@ -236,7 +248,7 @@ async function startServer() {
       res.json(pin);
     } catch (err) {
       res.status(502).json({
-        error: err instanceof Error ? err.message : 'Kunne ikke opprette Plex PIN',
+        error: err instanceof Error ? err.message : 'Could not create a Plex PIN',
       });
     }
   });
@@ -263,13 +275,20 @@ async function startServer() {
         saveStore(db);
         res.status(403).json({
           authenticated: false,
-          error: 'Brukeren har ikke tilgang til konfigurert Plex-server.',
+          code: 'no_server_access',
+          error: msg(req, db, 'userNoServerAccess'),
         });
         return;
       }
 
       if (isFirstOwnerClaim) {
         db.ownerPlexId = result.user.plexId;
+        // The language chosen on the first-visit page becomes the system language.
+        const chosenLang = String(req.query.lang || '') as LanguageCode;
+        if (VALID_LANGS.includes(chosenLang)) {
+          db.settings.defaultLanguage = chosenLang;
+          syncDefaultEmailTemplates(db);
+        }
         db.discoveredPlexServers = result.discoveredServers || [];
         // Auto-populate the admin's first owned Plex server if none is configured yet
         if (!db.integrations.plex.secretEncrypted && db.discoveredPlexServers.length > 0) {
@@ -346,7 +365,7 @@ async function startServer() {
   app.post('/api/auth/demo', (req, res) => {
     const db = loadStore();
     if (IS_PROD || db.ownerPlexId) {
-      res.status(403).json({ error: 'Demo-innlogging er deaktivert. Logg inn med din Plex-konto.' });
+      res.status(403).json({ error: msg(req, db, 'demoDisabled') });
       return;
     }
     const { userId, role } = req.body as { userId?: string; role?: 'admin' | 'user' };
@@ -360,11 +379,11 @@ async function startServer() {
       user = db.users[0];
     }
     if (!user) {
-      res.status(404).json({ error: 'Ingen bruker funnet' });
+      res.status(404).json({ error: msg(req, db, 'noUserFound') });
       return;
     }
     if (!user.hasPlexServerAccess) {
-      res.status(403).json({ error: 'Bruker har ikke Plex-servertilgang' });
+      res.status(403).json({ error: msg(req, db, 'userNoServerAccess') });
       return;
     }
     user.lastLoginAt = new Date().toISOString();
@@ -395,7 +414,7 @@ async function startServer() {
     const user = getSessionUser(req, db);
     const { language } = req.body as { language?: LanguageCode | null };
     if (language !== null && (!language || !VALID_LANGS.includes(language))) {
-      res.status(400).json({ error: 'Ugyldig språkkode' });
+      res.status(400).json({ error: msg(req, db, 'invalidLanguage') });
       return;
     }
     if (user) {
@@ -409,13 +428,13 @@ async function startServer() {
   app.get('/api/guide', async (req, res) => {
     const db = loadStore();
     if (!getEffectiveUser(req, db)) {
-      res.status(401).json({ error: 'Krever innlogging med Plex' });
+      res.status(401).json({ error: msg(req, db, 'signInRequired') });
       return;
     }
     try {
       res.json(await buildGuide(db, langParam(req, db), !IS_PROD));
     } catch (err) {
-      res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke bygge guiden' });
+      res.status(502).json({ error: err instanceof Error ? err.message : msg(req, db, 'guideFailed') });
     }
   });
 
@@ -423,13 +442,13 @@ async function startServer() {
   app.get('/api/upcoming', async (req, res) => {
     const db = loadStore();
     if (!getEffectiveUser(req, db)) {
-      res.status(401).json({ error: 'Krever innlogging med Plex' });
+      res.status(401).json({ error: msg(req, db, 'signInRequired') });
       return;
     }
     try {
       res.json(await buildUpcoming(db, langParam(req, db)));
     } catch (err) {
-      res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke hente filmer' });
+      res.status(502).json({ error: err instanceof Error ? err.message : msg(req, db, 'moviesFailed') });
     }
   });
 
@@ -437,7 +456,7 @@ async function startServer() {
   app.get('/api/discover', async (req, res) => {
     const db = loadStore();
     if (!getEffectiveUser(req, db)) {
-      res.status(401).json({ error: 'Krever innlogging med Plex' });
+      res.status(401).json({ error: msg(req, db, 'signInRequired') });
       return;
     }
     const suggestedTheme = seasonalThemeFor(new Date());
@@ -481,7 +500,7 @@ async function startServer() {
       };
       res.json(response);
     } catch (err) {
-      res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke hente titler fra TMDB' });
+      res.status(502).json({ error: err instanceof Error ? err.message : msg(req, db, 'tmdbTitlesFailed') });
     }
   });
 
@@ -489,13 +508,13 @@ async function startServer() {
     const db = loadStore();
     const user = getEffectiveUser(req, db);
     if (!user) {
-      res.status(401).json({ error: 'Krever innlogging med Plex' });
+      res.status(401).json({ error: msg(req, db, 'signInRequired') });
       return;
     }
     const type: MediaType = req.params.type === 'series' ? 'series' : 'movie';
     const tmdbId = Number(req.params.tmdbId);
     if (!Number.isFinite(tmdbId) || !isTmdbReady(db)) {
-      res.status(404).json({ error: 'Fant ikke tittelen' });
+      res.status(404).json({ error: msg(req, db, 'titleNotFound') });
       return;
     }
     try {
@@ -519,7 +538,7 @@ async function startServer() {
       }
       res.json(body);
     } catch (err) {
-      res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke hente detaljer' });
+      res.status(502).json({ error: err instanceof Error ? err.message : msg(req, db, 'detailsFailed') });
     }
   });
 
@@ -528,7 +547,7 @@ async function startServer() {
     const db = loadStore();
     const user = getEffectiveUser(req, db);
     if (!user) {
-      res.status(401).json({ error: 'Krever innlogging med Plex' });
+      res.status(401).json({ error: msg(req, db, 'signInRequired') });
       return;
     }
     const { tmdbId, type, seasons, is4k } = req.body as {
@@ -540,30 +559,29 @@ async function startServer() {
     const mediaType: MediaType = type === 'series' ? 'series' : 'movie';
     const wants4k = Boolean(is4k);
     if (!tmdbId || !Number.isFinite(Number(tmdbId))) {
-      res.status(400).json({ error: 'Mangler TMDB-id' });
+      res.status(400).json({ error: msg(req, db, 'missingTmdbId') });
       return;
     }
     if (!isTmdbReady(db)) {
-      res.status(503).json({ error: 'TMDB er ikke satt opp i Adminpanelet' });
+      res.status(503).json({ error: msg(req, db, 'tmdbNotSetUp') });
       return;
     }
     const target = serviceFor(mediaType === 'movie' ? 'radarr' : 'sonarr', wants4k);
     if (!isEndpointReady(db.integrations[target])) {
-      res.status(400).json({
-        error: wants4k ? 'Ingen 4K-server er satt opp for denne typen' : 'Ingen server er satt opp for denne typen',
-      });
+      res.status(400).json({ error: msg(req, db, wants4k ? 'no4kServer' : 'noServer') });
       return;
     }
 
     if (!canRequest(user, mediaType, wants4k)) {
-      const what = `${mediaType === 'movie' ? 'filmer' : 'serier'}${wants4k ? ' i 4K' : ''}`;
-      res.status(403).json({ error: `Du har ikke tilgang til å ønske ${what}` });
+      const key: MessageKey =
+        mediaType === 'movie'
+          ? wants4k ? 'noPermissionMovie4k' : 'noPermissionMovie'
+          : wants4k ? 'noPermissionSeries4k' : 'noPermissionSeries';
+      res.status(403).json({ error: msg(req, db, key) });
       return;
     }
     if (quotaRemaining(db, user, mediaType) <= 0) {
-      res.status(429).json({
-        error: `${mediaType === 'movie' ? 'Filmkvoten' : 'Seriekvoten'} er brukt opp for denne perioden`,
-      });
+      res.status(429).json({ error: msg(req, db, mediaType === 'movie' ? 'movieQuotaUsed' : 'seriesQuotaUsed') });
       return;
     }
     const activeSameTitle = db.requests.filter(
@@ -584,12 +602,7 @@ async function startServer() {
         requestedNow.some((n) => r.requestedSeasons!.includes(n))
     );
     if (duplicate) {
-      res.status(409).json({
-        error:
-          mediaType === 'series'
-            ? 'Det finnes allerede et ønske for en eller flere av disse sesongene'
-            : 'Det finnes allerede et ønske for denne tittelen',
-      });
+      res.status(409).json({ error: msg(req, db, mediaType === 'series' ? 'duplicateSeasons' : 'duplicateTitle') });
       return;
     }
 
@@ -597,16 +610,16 @@ async function startServer() {
     try {
       details = await getDetails(db, mediaType, Number(tmdbId), db.settings.defaultLanguage);
     } catch (err) {
-      res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke hente tittel fra TMDB' });
+      res.status(502).json({ error: err instanceof Error ? err.message : msg(req, db, 'tmdbTitleFailed') });
       return;
     }
     if (mediaType === 'series' && !details.tvdbId) {
-      res.status(422).json({ error: 'Serien mangler TVDB-id i TMDB og kan ikke legges til i Sonarr' });
+      res.status(422).json({ error: msg(req, db, 'missingTvdb') });
       return;
     }
     const index = await getLibraryIndex(db);
     if (onServer(index, mediaType, details.tmdbId, details.tvdbId)[wants4k ? '4k' : 'hd'] && mediaType === 'movie') {
-      res.status(409).json({ error: 'Tittelen finnes allerede på serveren' });
+      res.status(409).json({ error: msg(req, db, 'alreadyOnServer') });
       return;
     }
 
@@ -618,7 +631,7 @@ async function startServer() {
       const wanted = validSeasons.length ? validSeasons : (details.seasons || []).map((s) => s.seasonNumber);
       validSeasons = wanted.filter((n) => !onServerSeasons.includes(n));
       if (!validSeasons.length) {
-        res.status(409).json({ error: 'De valgte sesongene finnes allerede på serveren' });
+        res.status(409).json({ error: msg(req, db, 'seasonsOnServer') });
         return;
       }
     }
@@ -649,12 +662,12 @@ async function startServer() {
       mediaId: requestMediaId(record),
       mediaTitle: record.mediaTitle,
       mediaType,
-      message: `Ønsket om ${record.mediaTitle}${wants4k ? ' (4K)' : ''} er sendt og venter på godkjenning.`,
+      message: tr(user.language ?? systemLang(db), 'notifRequestSent', { title: `${record.mediaTitle}${wants4k ? ' (4K)' : ''}` }),
       channels: ['in_app'],
       read: false,
       createdAt: nowIso,
     });
-    appendLog(db, 'info', 'system', `${user.username} ønsket "${record.mediaTitle}"${wants4k ? ' (4K)' : ''}.`);
+    appendLog(db, 'info', 'system', sysMsg(db, 'logRequested', { user: user.username, title: `${record.mediaTitle}${wants4k ? ' (4K)' : ''}` }));
     saveStore(db);
     void sendRequestEmail(db, 'request_created', record);
     res.status(201).json({ request: record, user: publicUser(db, user) });
@@ -679,7 +692,7 @@ async function startServer() {
   function requireAdmin(req: Request, res: Response, db: StoredDatabase): UserAccount | null {
     const user = getEffectiveUser(req, db);
     if (!user || user.role !== 'admin') {
-      res.status(403).json({ error: 'Kun administrator har tilgang' });
+      res.status(403).json({ error: msg(req, db, 'adminOnly') });
       return null;
     }
     return user;
@@ -766,15 +779,17 @@ async function startServer() {
     const body = req.body as Partial<typeof db.settings>;
     if (body.defaultLanguage !== undefined) {
       if (!VALID_LANGS.includes(body.defaultLanguage)) {
-        res.status(400).json({ error: 'Ugyldig språk' });
+        res.status(400).json({ error: msg(req, db, 'invalidLanguage') });
         return;
       }
       db.settings.defaultLanguage = body.defaultLanguage;
+      // E-mail templates that are still a default follow the system language.
+      syncDefaultEmailTemplates(db);
     }
     if (body.guideDaysAhead !== undefined) {
       const days = Math.round(Number(body.guideDaysAhead));
       if (!Number.isFinite(days) || days < 1 || days > 90) {
-        res.status(400).json({ error: 'Antall dager må være mellom 1 og 90' });
+        res.status(400).json({ error: msg(req, db, 'guideDaysRange') });
         return;
       }
       db.settings.guideDaysAhead = days;
@@ -785,7 +800,7 @@ async function startServer() {
     if (body.defaultPermissions) {
       db.settings.defaultPermissions = mergePermissions(db.settings.defaultPermissions, body.defaultPermissions);
     }
-    appendLog(db, 'info', 'system', `Systeminnstillinger oppdatert (språk ${db.settings.defaultLanguage}, guide ${db.settings.guideDaysAhead} dager).`);
+    appendLog(db, 'info', 'system', sysMsg(db, 'logSettingsUpdated', { lang: db.settings.defaultLanguage, days: db.settings.guideDaysAhead }));
     saveStore(db);
     res.json(db.settings);
   });
@@ -816,18 +831,18 @@ async function startServer() {
     if (!requireAdmin(req, res, stored)) return;
     const service = req.params.service as ArrServiceKey;
     if (!ARR_SERVICES.includes(service)) {
-      res.status(400).json({ error: 'Ugyldig tjeneste' });
+      res.status(400).json({ error: msg(req, stored, 'invalidService') });
       return;
     }
     const { db } = withFormValues(stored, service, req.body);
     if (!db.integrations[service].url || !decryptSecret(db.integrations[service].secretEncrypted)) {
-      res.status(400).json({ error: 'Fyll inn URL og API-nøkkel først' });
+      res.status(400).json({ error: msg(req, stored, 'fillUrlAndKey') });
       return;
     }
     try {
       res.json(await getArrOptions(db, service));
     } catch (err) {
-      res.status(502).json({ error: err instanceof Error ? err.message : 'Kunne ikke hente profiler' });
+      res.status(502).json({ error: err instanceof Error ? err.message : msg(req, stored, 'profilesFailed') });
     }
   });
 
@@ -841,7 +856,7 @@ async function startServer() {
     };
     const server = (db.discoveredPlexServers || []).find((s) => s.machineIdentifier === machineIdentifier);
     if (!server) {
-      res.status(404).json({ error: 'Fant ikke valgt Plex-server i oppdaget liste.' });
+      res.status(404).json({ error: msg(req, db, 'plexServerNotFound') });
       return;
     }
 
@@ -861,7 +876,7 @@ async function startServer() {
       db.integrations.plex.secretEncrypted = server.accessTokenEncrypted;
     }
     db.integrations.plex.lastStatus = 'untested';
-    db.integrations.plex.lastMessage = `Valgt Plex-server: ${server.name}`;
+    db.integrations.plex.lastMessage = sysMsg(db, 'plexServerChosen', { name: server.name });
 
     appendLog(db, 'info', 'plex', `Admin selected Plex server "${server.name}" (${chosenUri}).`);
     saveStore(db);
@@ -888,17 +903,17 @@ async function startServer() {
     if (service === 'ntfy') {
       const ok = await dispatchNtfyNotification(
         db,
-        'PlexGuide Testvarsel',
-        'Pushvarsling mellom Linux Docker-backend og Android/ntfy fungerer.',
+        sysMsg(db, 'ntfyTestTitle'),
+        sysMsg(db, 'ntfyTestBody'),
         'default'
       );
       saveStore(db);
-      res.json({ ok, message: ok ? 'Testvarsel sendt til ntfy' : 'Kunne ikke nå ntfy-server' });
+      res.json({ ok, message: msg(req, db, ok ? 'ntfySent' : 'ntfyFailed') });
       return;
     }
 
     if (!SERVICES.includes(service)) {
-      res.status(400).json({ error: 'Ugyldig tjeneste' });
+      res.status(400).json({ error: msg(req, db, 'invalidService') });
       return;
     }
 
@@ -906,7 +921,12 @@ async function startServer() {
     const { db: testDb, unsaved } = withFormValues(db, service, req.body);
     const result = await testServiceConnection(service, testDb);
     const logSource = service === 'plex' || service === 'tmdb' ? service : service.startsWith('sonarr') ? 'sonarr' : 'radarr';
-    appendLog(db, result.ok ? 'info' : 'warn', logSource, `Tilkoblingstest ${service}${unsaved ? ' (ikke lagret)' : ''}: ${result.message}`);
+    appendLog(
+      db,
+      result.ok ? 'info' : 'warn',
+      logSource,
+      sysMsg(db, unsaved ? 'logConnectionTestUnsaved' : 'logConnectionTest', { service, message: result.message })
+    );
     if (!unsaved) {
       const ep = db.integrations[service];
       ep.lastTestedAt = new Date().toISOString();
@@ -943,12 +963,12 @@ async function startServer() {
       value: string | null | undefined,
       current: string | null | undefined,
       allowed: RegExp,
-      label: string
+      errorKey: MessageKey
     ): string | null => {
       if (value === undefined) return current ?? null;
       if (value === null || value === '') return null;
       if (typeof value !== 'string' || !allowed.test(value)) {
-        throw new Error(`${label} må være en bildefil av riktig type`);
+        throw new Error(msg(req, db, errorKey));
       }
       return value;
     };
@@ -956,22 +976,22 @@ async function startServer() {
     let faviconDataUrl: string | null;
     let emailLogoDataUrl: string | null;
     try {
-      logoDataUrl = image(incoming.logoDataUrl, db.branding.logoDataUrl, /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,/, 'Logoen');
+      logoDataUrl = image(incoming.logoDataUrl, db.branding.logoDataUrl, /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,/, 'logoWrongType');
       faviconDataUrl = image(
         incoming.faviconDataUrl,
         db.branding.faviconDataUrl,
         /^data:image\/(x-icon|vnd\.microsoft\.icon|png|svg\+xml);base64,/,
-        'Favicon'
+        'faviconWrongType'
       );
       // E-mail clients do not show SVG, so the e-mail logo must be a bitmap.
       emailLogoDataUrl = image(
         incoming.emailLogoDataUrl,
         db.branding.emailLogoDataUrl,
         /^data:image\/(png|jpe?g|gif);base64,/,
-        'E-postlogoen'
+        'emailLogoWrongType'
       );
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Ugyldig bilde' });
+      res.status(400).json({ error: err instanceof Error ? err.message : msg(req, db, 'invalidImage') });
       return;
     }
 
@@ -1018,11 +1038,11 @@ async function startServer() {
     };
     const reqRecord = db.requests.find((r) => r.id === req.params.id);
     if (!reqRecord) {
-      res.status(404).json({ error: 'Ønsket ble ikke funnet' });
+      res.status(404).json({ error: msg(req, db, 'requestNotFound') });
       return;
     }
     if (!status || !['approved', 'available', 'declined'].includes(status)) {
-      res.status(400).json({ error: 'Ugyldig status' });
+      res.status(400).json({ error: msg(req, db, 'invalidStatus') });
       return;
     }
 
@@ -1032,7 +1052,7 @@ async function startServer() {
 
     if (status === 'approved') {
       if (!isEndpointReady(db.integrations[service])) {
-        res.status(400).json({ error: `${service} er ikke satt opp` });
+        res.status(400).json({ error: msg(req, db, 'serviceNotSetUp', { service }) });
         return;
       }
       try {
@@ -1045,18 +1065,18 @@ async function startServer() {
         reqRecord.statusMessage = undefined;
         createNotificationForRequestEvent(db, reqRecord, targetUser, 'request_approved');
         void sendRequestEmail(db, 'request_approved', reqRecord);
-        appendLog(db, 'info', reqRecord.mediaType === 'movie' ? 'radarr' : 'sonarr', `"${reqRecord.mediaTitle}" lagt til i ${service} og søk startet.`);
+        appendLog(db, 'info', reqRecord.mediaType === 'movie' ? 'radarr' : 'sonarr', sysMsg(db, 'logArrAdded', { title: reqRecord.mediaTitle, service }));
         clearCache('arr:');
         clearCache('guide:');
         clearCache('upcoming:');
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'ukjent feil';
+        const message = err instanceof Error ? err.message : sysMsg(db, 'unknownError');
         reqRecord.status = 'failed';
         reqRecord.statusMessage = message;
         reqRecord.updatedAt = nowIso;
-        appendLog(db, 'error', reqRecord.mediaType === 'movie' ? 'radarr' : 'sonarr', `Kunne ikke legge til "${reqRecord.mediaTitle}" i ${service}: ${message}`);
+        appendLog(db, 'error', reqRecord.mediaType === 'movie' ? 'radarr' : 'sonarr', sysMsg(db, 'logArrAddFailed', { title: reqRecord.mediaTitle, service, message }));
         saveStore(db);
-        res.status(502).json({ error: `Kunne ikke legge til i ${service}: ${message}`, request: reqRecord });
+        res.status(502).json({ error: msg(req, db, 'arrAddFailed', { service, message }), request: reqRecord });
         return;
       }
     } else if (status === 'available') {
@@ -1077,7 +1097,7 @@ async function startServer() {
     if (!requireAdmin(req, res, db)) return;
     const target = db.users.find((u) => u.id === req.params.id);
     if (!target) {
-      res.status(404).json({ error: 'Bruker ikke funnet' });
+      res.status(404).json({ error: msg(req, db, 'userNotFound') });
       return;
     }
     const body = req.body as Partial<UserAccount>;
@@ -1095,7 +1115,7 @@ async function startServer() {
     const db = loadStore();
     if (!requireAdmin(req, res, db)) return;
     db.email = applyEmailPatch(db.email, req.body);
-    appendLog(db, 'info', 'email', `E-postinnstillinger lagret (${db.email.enabled ? 'på' : 'av'}, ${db.email.provider}).`);
+    appendLog(db, 'info', 'email', sysMsg(db, 'logEmailSettingsSaved', { state: sysMsg(db, db.email.enabled ? 'on' : 'off'), provider: db.email.provider }));
     saveStore(db);
     res.json(toPublicEmail(db));
   });
@@ -1117,38 +1137,48 @@ async function startServer() {
     const effective = applyEmailPatch(db.email, settings);
     const recipient = (to || admin.email || '').trim();
     if (!recipient.includes('@')) {
-      res.status(400).json({ ok: false, message: 'Skriv inn en gyldig mottakeradresse' });
+      res.status(400).json({ ok: false, message: msg(req, db, 'invalidRecipient') });
       return;
     }
     try {
+      const lang = systemLang(db);
       const logo = emailLogo(db);
-      let subject = `Testepost fra ${db.branding.appName}`;
-      let text = `${logo ? `${LOGO_TOKEN}\n` : ''}Dette er en test av e-postinnstillingene i ${db.branding.appName}.\n\nFungerer dette, er alt klart.`;
+      let subject = sysMsg(db, 'testEmailSubject', { app: db.branding.appName });
+      let text = `${logo ? '<logo>\n' : ''}${sysMsg(db, 'testEmailText', { app: db.branding.appName })}`;
+      let coverUrl: string | null = null;
       if (event && effective.templates[event]) {
         const sample = db.requests.find((r) => r.id === requestId);
-        const values = sample
-          ? await requestMacroValues(db, sample)
-          : {
-              ...SAMPLE_MACRO_VALUES,
-              logo: logo ? LOGO_TOKEN : '',
-              servernavn: db.branding.serverName || 'Plex',
-              appnavn: db.branding.appName,
-              lenke: effective.publicUrl || SAMPLE_MACRO_VALUES.lenke,
-            };
+        let values: Record<string, string>;
+        if (sample) {
+          values = await requestMacroValues(db, sample);
+          coverUrl = values.poster_url || null;
+        } else {
+          // Example values; the cover is borrowed from the newest wish that has a poster, if any.
+          coverUrl = db.requests.find((r) => /^https?:\/\//.test(r.posterUrl || ''))?.posterUrl || null;
+          const example = sampleMacroValues(lang, db.settings.timeFormat === '12h');
+          values = {
+            ...example,
+            logo: logo ? example.logo : '',
+            cover: coverUrl ? example.cover : '',
+            server_name: db.branding.serverName || 'Plex',
+            app_name: db.branding.appName,
+            link: effective.publicUrl || example.link,
+          };
+        }
         subject = `[Test] ${renderTemplate(effective.templates[event].subject, values).replace(/\s+/g, ' ')}`;
         text = renderTemplate(effective.templates[event].body, values);
+      } else {
+        text = renderTemplate(text, { logo: logo ? sampleMacroValues(lang).logo : '' });
       }
-      await sendEmail(effective, [recipient], subject, text, emailLogo(db));
-      appendLog(db, 'info', 'email', `Testepost sendt til ${recipient}.`);
+      await sendEmail(db, effective, [recipient], subject, text, { cover: coverUrl });
+      appendLog(db, 'info', 'email', sysMsg(db, 'testEmailSent', { to: recipient }));
       saveStore(db);
       // The test uses the form values; real notifications only use what is saved.
-      const warning = db.email.enabled
-        ? ''
-        : ' Merk: varsler om ønsker sendes ikke før «Send e-post» er huket av og innstillingene er lagret.';
-      res.json({ ok: true, message: `Testepost sendt til ${recipient}.${warning}`, warning: Boolean(warning) });
+      const warning = db.email.enabled ? '' : msg(req, db, 'testEmailNotEnabled');
+      res.json({ ok: true, message: `${msg(req, db, 'testEmailSent', { to: recipient })}${warning}`, warning: Boolean(warning) });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Ukjent feil';
-      appendLog(db, 'warn', 'email', `Testepost feilet: ${message}`);
+      const message = err instanceof Error ? err.message : msg(req, db, 'unknownError');
+      appendLog(db, 'warn', 'email', sysMsg(db, 'logTestEmailFailed', { message }));
       saveStore(db);
       res.json({ ok: false, message });
     }
@@ -1159,14 +1189,14 @@ async function startServer() {
     const db = loadStore();
     const source = req.params.source as 'sonarr' | 'radarr' | 'plex';
     if (!['sonarr', 'radarr', 'plex'].includes(source)) {
-      res.status(400).json({ error: 'Ukjent webhook-kilde' });
+      res.status(400).json({ error: msg(req, db, 'unknownWebhook') });
       return;
     }
 
     const configuredSecret = decryptSecret(db.integrations.notifications.webhookSecretEncrypted);
     const providedSecret = req.header('x-webhook-secret') || String(req.query.secret || '');
     if (configuredSecret && !secretsMatch(providedSecret, configuredSecret)) {
-      res.status(401).json({ error: 'Ugyldig webhook-hemmelighet' });
+      res.status(401).json({ error: msg(req, db, 'invalidWebhookSecret') });
       return;
     }
 

@@ -1,5 +1,6 @@
 import type { MediaType, QuotaPeriod, QuotaSetting, RequestPermissions, UserAccount } from '../src/types.ts';
 import type { StoredDatabase } from './store.ts';
+import { EMAIL_WORDS, quotaPhrase } from '../src/utils/emailTemplate.ts';
 
 /** Start of the current calendar period (server local time; set TZ in Docker). */
 export function periodStart(period: QuotaPeriod, now = new Date()): Date {
@@ -49,13 +50,12 @@ export function publicUser(db: StoredDatabase, user: UserAccount): UserAccount {
   return { ...user, movieQuotaUsed: quotaUsed(db, user, 'movie'), tvQuotaUsed: quotaUsed(db, user, 'series') };
 }
 
-const PERIOD_TEXT: Record<QuotaPeriod, string> = { day: 'per dag', week: 'per uke', month: 'per måned', year: 'per år' };
-
-/** Norwegian text used in e-mails, e.g. "2 av 3 per måned" or "ubegrenset". */
+/** Text used in e-mails in the system language, e.g. "2 of 3 per month" or "unlimited". */
 export function quotaText(db: StoredDatabase, user: UserAccount, type: MediaType): string {
+  const lang = db.settings.defaultLanguage;
   const q = quotaFor(user, type);
-  if (q.unlimited) return 'ubegrenset';
-  return `${quotaRemaining(db, user, type)} av ${q.limit} ${PERIOD_TEXT[q.period]}`;
+  if (q.unlimited) return EMAIL_WORDS[lang].unlimited;
+  return quotaPhrase(lang, quotaRemaining(db, user, type), q.limit, q.period);
 }
 
 const PERIODS: QuotaPeriod[] = ['day', 'week', 'month', 'year'];
