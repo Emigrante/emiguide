@@ -24,6 +24,26 @@ It runs as a single Docker container, needs no database, and is available in **E
 
 > **Public beta.** PlexGuide is in daily use, but expect rough edges. Bug reports and ideas are welcome under [Issues](https://github.com/Emigrante/plexguide/issues).
 
+<p align="center">
+  <img src="docs/images/guide.jpg" alt="The guide: what is arriving on the server today, with premieres, finales and availability" width="900">
+</p>
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/wishes.jpg" alt="Wishes waiting for approval, with quotas and notifications"><br><sub><b>Wishes and quotas.</b> Approve or decline wishes; approved titles go straight to Sonarr or Radarr.</sub></td>
+    <td width="50%"><img src="docs/images/language.jpg" alt="Language menu with English, Norwegian, Swedish, Danish and Finnish"><br><sub><b>Five languages.</b> Each user picks their own; the administrator sets the system default.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/admin.jpg" alt="Admin panel with Plex and TMDB settings"><br><sub><b>Admin panel.</b> Connect Plex, TMDB, Sonarr and Radarr, and test before saving.</sub></td>
+    <td width="50%"><img src="docs/images/branding.jpg" alt="Logo and colour palette settings"><br><sub><b>Your own look.</b> Upload a logo and the colour palette follows it.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/email.jpg" alt="E-mail template editor with macros and a preview that includes the poster"><br><sub><b>E-mail templates.</b> Edit every e-mail with macros such as <code>&lt;cover&gt;</code>, with a live preview.</sub></td>
+  </tr>
+</table>
+
 ## Features
 
 **The guide**
