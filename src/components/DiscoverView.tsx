@@ -3,6 +3,7 @@ import { Egg, Gift, Ghost, Heart, Loader2, Search, Star, Sun, X } from 'lucide-r
 import type { DiscoverItem, DiscoverResponse, LanguageCode, MediaType, SeasonalTheme } from '../types';
 import { fill, type TranslationDict } from '../i18n/translations';
 import { POSTER_PLACEHOLDER, resolvePosterSrc } from '../utils/mediaArtwork';
+import { SupportCard } from './SupportCard';
 
 interface DiscoverViewProps {
   language: LanguageCode;
@@ -135,6 +136,8 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
 
   return (
     <div className="space-y-6">
+      <SupportCard t={t} variant="banner" />
+
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">{t.discoverTitle}</h1>

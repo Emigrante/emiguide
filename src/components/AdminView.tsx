@@ -15,7 +15,6 @@ import {
   Users,
   Webhook,
 } from 'lucide-react';
-import { SupportCard } from './SupportCard';
 import type {
   ArrOptions,
   ArrServiceKey,
@@ -390,8 +389,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <span>{t.syncNow}</span>
         </button>
       </div>
-
-      <SupportCard t={t} variant="banner" />
 
       {/* Sub-tabs */}
       <div className="flex items-center gap-2 overflow-x-auto border-b border-white/[0.08] pb-3">
