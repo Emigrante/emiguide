@@ -111,7 +111,7 @@ jobs:
             type=sha,format=short
           labels: |
             org.opencontainers.image.title=PlexGuide
-            org.opencontainers.image.description=TV- og filmguide og ønskeportal for Plex, Sonarr og Radarr
+            org.opencontainers.image.description=TV and movie guide and request portal for Plex, Sonarr and Radarr
             org.opencontainers.image.vendor=Emigrante
             org.opencontainers.image.licenses=MIT
             org.opencontainers.image.version=${{ steps.version.outputs.version }}

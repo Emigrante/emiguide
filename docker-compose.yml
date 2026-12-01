@@ -1,6 +1,6 @@
 # PlexGuide with the ready-made image from GitHub Container Registry.
 # Update:  docker compose pull && docker compose up -d
-# To build from source instead, see "Metode 5" in README.md.
+# To build from source instead, see "Build the image yourself" in README.md.
 services:
   plexguide:
     image: ghcr.io/emigrante/plexguide:${PLEXGUIDE_TAG:-latest}
@@ -12,7 +12,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       TZ: ${TZ:-Europe/Oslo}
-      # Valgfrie miljøvariabler — genereres automatisk per installasjon i /app/data hvis de står tomme
+      # Optional; generated automatically for each installation in /app/data when left empty
       SESSION_SECRET: ${SESSION_SECRET:-}
       PLEX_CLIENT_ID: ${PLEX_CLIENT_ID:-}
       DEMO_SEED: ${DEMO_SEED:-false}
