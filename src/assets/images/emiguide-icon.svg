@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="ei-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d2644"/>
+      <stop offset="1" stop-color="#0a0f1e"/>
+    </linearGradient>
+    <linearGradient id="ei-mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5f4ff"/>
+      <stop offset="0.5" stop-color="#bcb6ff"/>
+      <stop offset="1" stop-color="#6a67f2"/>
+    </linearGradient>
+    <filter id="ei-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <!-- The "E" -->
+    <g id="ei-e">
+      <rect x="70" y="58" width="38" height="140" rx="11"/>
+      <rect x="70" y="58" width="112" height="34" rx="11"/>
+      <rect x="70" y="111" width="80" height="34" rx="11"/>
+      <rect x="70" y="164" width="112" height="34" rx="11"/>
+    </g>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#ei-bg)"/>
+  <rect x="3" y="3" width="250" height="250" rx="53" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="2"/>
+  <!-- Film strip perforations -->
+  <g fill="#ffffff" fill-opacity="0.07">
+    <rect x="24" y="36" width="20" height="14" rx="4"/>
+    <rect x="24" y="66" width="20" height="14" rx="4"/>
+    <rect x="24" y="96" width="20" height="14" rx="4"/>
+    <rect x="24" y="126" width="20" height="14" rx="4"/>
+    <rect x="24" y="156" width="20" height="14" rx="4"/>
+    <rect x="24" y="186" width="20" height="14" rx="4"/>
+    <rect x="212" y="36" width="20" height="14" rx="4"/>
+    <rect x="212" y="66" width="20" height="14" rx="4"/>
+    <rect x="212" y="96" width="20" height="14" rx="4"/>
+    <rect x="212" y="126" width="20" height="14" rx="4"/>
+    <rect x="212" y="156" width="20" height="14" rx="4"/>
+    <rect x="212" y="186" width="20" height="14" rx="4"/>
+  </g>
+  <use href="#ei-e" fill="#7d78ff" opacity="0.55" filter="url(#ei-glow)"/>
+  <use href="#ei-e" fill="url(#ei-mark)"/>
+  <!-- Film reel at the end of the middle bar -->
+  <circle cx="180" cy="128" r="19" fill="none" stroke="url(#ei-mark)" stroke-width="6"/>
+  <g fill="url(#ei-mark)">
+    <circle cx="180" cy="128" r="4"/>
+    <circle cx="180" cy="118" r="3.2"/>
+    <circle cx="180" cy="138" r="3.2"/>
+    <circle cx="170" cy="128" r="3.2"/>
+    <circle cx="190" cy="128" r="3.2"/>
+  </g>
+</svg>

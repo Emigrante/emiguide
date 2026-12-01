@@ -84,7 +84,7 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
 function getSessionUser(req: Request, db: StoredDatabase): UserAccount | null {
   const headerSid = req.header('x-session-id');
   const cookies = parseCookies(req.headers.cookie);
-  const sid = headerSid || cookies['plexguide_sid'];
+  const sid = headerSid || cookies['emiguide_sid'];
   if (!sid) return null;
   const session = db.sessions[sid];
   if (!session) return null;
@@ -102,7 +102,7 @@ function getEffectiveUser(req: Request, db: StoredDatabase): UserAccount | null 
 }
 
 function setSessionCookie(res: Response, sid: string): void {
-  res.cookie('plexguide_sid', sid, {
+  res.cookie('emiguide_sid', sid, {
     httpOnly: true,
     sameSite: 'none',
     secure: true,
@@ -399,12 +399,12 @@ async function startServer() {
     const db = loadStore();
     const headerSid = req.header('x-session-id');
     const cookies = parseCookies(req.headers.cookie);
-    const sid = headerSid || cookies['plexguide_sid'];
+    const sid = headerSid || cookies['emiguide_sid'];
     if (sid && db.sessions[sid]) {
       delete db.sessions[sid];
       saveStore(db);
     }
-    res.clearCookie('plexguide_sid');
+    res.clearCookie('emiguide_sid');
     res.json({ ok: true });
   });
 
@@ -891,7 +891,7 @@ async function startServer() {
     if (db.ownerPlexId && !requireAdmin(req, res, db)) return;
     resetStoreToFreshSetup();
     clearCache();
-    res.clearCookie('plexguide_sid');
+    res.clearCookie('emiguide_sid');
     res.json({ ok: true });
   });
 
@@ -1285,7 +1285,7 @@ async function startServer() {
   }, 10 * 60 * 1000).unref();
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`PlexGuide ${APP_INFO.version}${APP_INFO.commit ? ` (${APP_INFO.commit})` : ''} listening on http://0.0.0.0:${PORT}`);
+    console.log(`EmiGuide ${APP_INFO.version}${APP_INFO.commit ? ` (${APP_INFO.commit})` : ''} listening on http://0.0.0.0:${PORT}`);
   });
 }
 

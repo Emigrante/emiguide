@@ -1,8 +1,8 @@
 # Build the image from this source code instead of pulling it from ghcr.io.
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 services:
-  plexguide:
-    image: plexguide:local
+  emiguide:
+    image: emiguide:local
     build:
       context: .
       dockerfile: Dockerfile

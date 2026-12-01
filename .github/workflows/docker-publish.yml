@@ -98,7 +98,11 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ steps.name.outputs.image }}
+          # The project used to be called PlexGuide. Installs that still pull the old image name keep getting
+          # updates for a while; remove the second line once they have had time to switch to emiguide.
+          images: |
+            ${{ steps.name.outputs.image }}
+            ${{ env.REGISTRY }}/emigrante/plexguide
           tags: |
             type=raw,value=latest
             type=semver,pattern={{version}},value=${{ steps.version.outputs.version }}
@@ -106,7 +110,7 @@ jobs:
             type=semver,pattern={{major}},value=${{ steps.version.outputs.version }}
             type=sha,format=short
           labels: |
-            org.opencontainers.image.title=PlexGuide
+            org.opencontainers.image.title=EmiGuide
             org.opencontainers.image.description=TV and movie guide and request portal for Plex, Sonarr and Radarr
             org.opencontainers.image.vendor=Emigrante
             org.opencontainers.image.licenses=MIT

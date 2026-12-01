@@ -8,7 +8,7 @@ import { ARR_SERVICES, appendLog, isEndpointReady, type StoredDatabase, type Sto
 import { testTmdb } from './tmdb.ts';
 import { tr, trSystem } from './i18n.ts';
 
-const PLEX_PRODUCT = 'PlexGuide';
+const PLEX_PRODUCT = 'EmiGuide';
 
 function getPlexClientId(db: StoredDatabase): string {
   const configured = String(db.integrations.plex.extra?.clientId || '').trim();

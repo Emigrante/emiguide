@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 312" width="1000" height="312">
+  <defs>
+    <linearGradient id="el-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#151c33"/>
+      <stop offset="1" stop-color="#090d19"/>
+    </linearGradient>
+    <linearGradient id="el-iconbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d2644"/>
+      <stop offset="1" stop-color="#0a0f1e"/>
+    </linearGradient>
+    <linearGradient id="el-mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5f4ff"/>
+      <stop offset="0.5" stop-color="#bcb6ff"/>
+      <stop offset="1" stop-color="#6a67f2"/>
+    </linearGradient>
+    <filter id="el-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <g id="el-e">
+      <rect x="70" y="58" width="38" height="140" rx="11"/>
+      <rect x="70" y="58" width="112" height="34" rx="11"/>
+      <rect x="70" y="111" width="80" height="34" rx="11"/>
+      <rect x="70" y="164" width="112" height="34" rx="11"/>
+    </g>
+  </defs>
+  <rect x="1" y="1" width="998" height="310" rx="28" fill="url(#el-bg)" stroke="#ffffff" stroke-opacity="0.1" stroke-width="2"/>
+
+  <!-- Icon (same drawing as emiguide-icon.svg), 220 px square -->
+  <g transform="translate(46 46) scale(0.859375)">
+    <rect width="256" height="256" rx="56" fill="url(#el-iconbg)"/>
+    <rect x="3" y="3" width="250" height="250" rx="53" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="2"/>
+    <g fill="#ffffff" fill-opacity="0.07">
+      <rect x="24" y="36" width="20" height="14" rx="4"/>
+      <rect x="24" y="66" width="20" height="14" rx="4"/>
+      <rect x="24" y="96" width="20" height="14" rx="4"/>
+      <rect x="24" y="126" width="20" height="14" rx="4"/>
+      <rect x="24" y="156" width="20" height="14" rx="4"/>
+      <rect x="24" y="186" width="20" height="14" rx="4"/>
+      <rect x="212" y="36" width="20" height="14" rx="4"/>
+      <rect x="212" y="66" width="20" height="14" rx="4"/>
+      <rect x="212" y="96" width="20" height="14" rx="4"/>
+      <rect x="212" y="126" width="20" height="14" rx="4"/>
+      <rect x="212" y="156" width="20" height="14" rx="4"/>
+      <rect x="212" y="186" width="20" height="14" rx="4"/>
+    </g>
+    <use href="#el-e" fill="#7d78ff" opacity="0.55" filter="url(#el-glow)"/>
+    <use href="#el-e" fill="url(#el-mark)"/>
+    <circle cx="180" cy="128" r="19" fill="none" stroke="url(#el-mark)" stroke-width="6"/>
+    <g fill="url(#el-mark)">
+      <circle cx="180" cy="128" r="4"/>
+      <circle cx="180" cy="118" r="3.2"/>
+      <circle cx="180" cy="138" r="3.2"/>
+      <circle cx="170" cy="128" r="3.2"/>
+      <circle cx="190" cy="128" r="3.2"/>
+    </g>
+  </g>
+
+  <!-- Name, tagline and credit -->
+  <g font-family="'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif">
+    <text x="300" y="158" font-size="112" letter-spacing="-1">
+      <tspan fill="#cfd0f4" font-weight="400">Emi</tspan><tspan fill="#ffffff" font-weight="700">Guide</tspan>
+    </text>
+    <text x="304" y="212" font-size="30" font-weight="600" fill="#aab3cf">TV &amp; Movie Guide and Request System</text>
+    <text x="304" y="262" font-size="22" fill="#6c7590">© Emigrante 2026</text>
+  </g>
+</svg>
