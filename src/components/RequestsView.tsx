@@ -5,6 +5,7 @@ import { formatLocalizedDateTime, type TranslationDict } from '../i18n/translati
 import { resolvePosterSrc } from '../utils/mediaArtwork';
 import { quotaDisplay } from '../utils/quota';
 import { ApproveDialog, type ApproveChoice } from './ApproveDialog';
+import { SupportCard } from './SupportCard';
 
 interface RequestsViewProps {
   requests: MediaRequest[];
@@ -203,38 +204,42 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
           )}
         </div>
 
-        <div className="rounded-xl border border-white/[0.08] bg-[#131924] overflow-hidden">
-          <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3.5">
-            <div className="flex items-center gap-2">
-              <Bell className="h-4 w-4" style={{ color: 'var(--brand-primary)' }} />
-              <h2 className="font-display text-sm font-semibold text-white">{t.notificationsTitle}</h2>
+        <div className="space-y-6">
+          <div className="rounded-xl border border-white/[0.08] bg-[#131924] overflow-hidden">
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3.5">
+              <div className="flex items-center gap-2">
+                <Bell className="h-4 w-4" style={{ color: 'var(--brand-primary)' }} />
+                <h2 className="font-display text-sm font-semibold text-white">{t.notificationsTitle}</h2>
+              </div>
+              {notifications.some((n) => !n.read) && (
+                <button
+                  type="button"
+                  onClick={() => void onMarkAllRead()}
+                  className="text-xs font-medium hover:underline cursor-pointer"
+                  style={{ color: 'var(--brand-primary)' }}
+                >
+                  {t.markAllRead}
+                </button>
+              )}
             </div>
-            {notifications.some((n) => !n.read) && (
-              <button
-                type="button"
-                onClick={() => void onMarkAllRead()}
-                className="text-xs font-medium hover:underline cursor-pointer"
-                style={{ color: 'var(--brand-primary)' }}
-              >
-                {t.markAllRead}
-              </button>
-            )}
-          </div>
-          <div className="divide-y divide-white/[0.06] max-h-[480px] overflow-y-auto">
-            {notifications.length === 0 ? (
-              <p className="py-10 px-4 text-center text-xs text-slate-400">{t.noNotifications}</p>
-            ) : (
-              notifications.map((n) => (
-                <div key={n.id} className={`p-4 space-y-1.5 ${n.read ? 'opacity-65' : 'bg-white/[0.02]'}`}>
-                  <p className="text-xs font-medium text-slate-100 leading-relaxed">{n.message}</p>
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
-                    <span className="font-mono tabular-nums">{formatLocalizedDateTime(n.createdAt, language)}</span>
-                    <span className="font-mono">{n.channels.join(' · ')}</span>
+            <div className="divide-y divide-white/[0.06] max-h-[480px] overflow-y-auto">
+              {notifications.length === 0 ? (
+                <p className="py-10 px-4 text-center text-xs text-slate-400">{t.noNotifications}</p>
+              ) : (
+                notifications.map((n) => (
+                  <div key={n.id} className={`p-4 space-y-1.5 ${n.read ? 'opacity-65' : 'bg-white/[0.02]'}`}>
+                    <p className="text-xs font-medium text-slate-100 leading-relaxed">{n.message}</p>
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span className="font-mono tabular-nums">{formatLocalizedDateTime(n.createdAt, language)}</span>
+                      <span className="font-mono">{n.channels.join(' · ')}</span>
+                    </div>
                   </div>
-                </div>
-              ))
-            )}
+                ))
+              )}
+            </div>
           </div>
+
+          <SupportCard t={t} />
         </div>
       </div>
     </div>

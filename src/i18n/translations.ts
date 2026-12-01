@@ -136,6 +136,10 @@ export interface TranslationDict extends AdminTranslationDict {
   // Requests page
   requestsPageTitle: string;
   requestsPageSubtitle: string;
+  // Buy me a coffee
+  supportTitle: string;
+  supportText: string;
+  supportButton: string;
   notificationsTitle: string;
   markAllRead: string;
   noNotifications: string;
@@ -313,6 +317,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     quotaOf: 'av',
     requestsPageTitle: 'Ønsker & kvoter',
     requestsPageSubtitle: 'Følg status på ønskene dine. Du får varsel når et ønske blir godkjent og når tittelen er klar.',
+    supportTitle: 'Liker du PlexGuide?',
+    supportText: 'PlexGuide er gratis og åpen kildekode, utviklet på fritiden. En kaffe holder utviklingen i gang.',
+    supportButton: 'Spander en kaffe',
     notificationsTitle: 'Varsler',
     markAllRead: 'Merk alle som lest',
     noNotifications: 'Ingen nye varsler ennå.',
@@ -487,6 +494,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     quotaOf: 'av',
     requestsPageTitle: 'Önskemål & kvoter',
     requestsPageSubtitle: 'Följ status på dina önskemål. Du får en avisering när ett önskemål godkänns och när titeln är klar.',
+    supportTitle: 'Gillar du PlexGuide?',
+    supportText: 'PlexGuide är gratis och öppen källkod, utvecklat på fritiden. En kaffe håller utvecklingen igång.',
+    supportButton: 'Bjud på en kaffe',
     notificationsTitle: 'Aviseringar',
     markAllRead: 'Markera alla som lästa',
     noNotifications: 'Inga nya aviseringar ännu.',
@@ -661,6 +671,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     quotaOf: 'af',
     requestsPageTitle: 'Ønsker & kvoter',
     requestsPageSubtitle: 'Følg status på dine ønsker. Du får besked, når et ønske godkendes, og når titlen er klar.',
+    supportTitle: 'Kan du lide PlexGuide?',
+    supportText: 'PlexGuide er gratis og open source, udviklet i fritiden. En kop kaffe holder udviklingen i gang.',
+    supportButton: 'Giv en kop kaffe',
     notificationsTitle: 'Notifikationer',
     markAllRead: 'Markér alle som læst',
     noNotifications: 'Ingen nye notifikationer endnu.',
@@ -835,6 +848,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     quotaOf: '/',
     requestsPageTitle: 'Toiveet & kiintiöt',
     requestsPageSubtitle: 'Seuraa toiveidesi tilaa. Saat ilmoituksen, kun toive hyväksytään ja kun nimike on valmis.',
+    supportTitle: 'Pidätkö PlexGuidesta?',
+    supportText: 'PlexGuide on ilmainen ja avointa lähdekoodia, ja sitä kehitetään vapaa-ajalla. Kahvi pitää kehityksen käynnissä.',
+    supportButton: 'Tarjoa kahvi',
     notificationsTitle: 'Ilmoitukset',
     markAllRead: 'Merkitse kaikki luetuiksi',
     noNotifications: 'Ei uusia ilmoituksia.',
@@ -1009,6 +1025,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     quotaOf: 'of',
     requestsPageTitle: 'Wishes & quotas',
     requestsPageSubtitle: 'Track your wishes. You are notified when a wish is approved and when the title is ready.',
+    supportTitle: 'Enjoying PlexGuide?',
+    supportText: 'PlexGuide is free and open source, built in spare time. A coffee keeps development going.',
+    supportButton: 'Buy me a coffee',
     notificationsTitle: 'Notifications',
     markAllRead: 'Mark all as read',
     noNotifications: 'No new notifications yet.',
