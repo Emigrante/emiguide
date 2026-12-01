@@ -170,7 +170,7 @@ Ingen kloning og ingen bygging. Docker henter det ferdige imaget fra `ghcr.io`.
    `STATUS` skal vise `Up ... (healthy)` etter omtrent 30 sekunder, og loggen `PlexGuide 1.0.0 (abc1234) listening on http://0.0.0.0:3000`.
 6. **Åpne portalen** på `http://<server-ip>:3000` og fortsett med [Førstegangsoppsett](#førstegangsoppsett).
 
-**Bestemt versjon:** `latest` følger `main`. For å låse til en utgitt versjon bruker du for eksempel `ghcr.io/emigrante/plexguide:1.2.0` (eller `:1.2` / `:1` for å få feilrettinger automatisk).
+**Bestemt versjon:** `latest` følger `main`. Hver push til `main` får automatisk et nytt versjonsnummer. For å låse til en versjon bruker du for eksempel `ghcr.io/emigrante/plexguide:1.0.1`, eller `:1.0` / `:1` for å følge en versjonsserie. Se [Versjonsnummer](#versjonsnummer).
 
 ---
 
@@ -604,32 +604,32 @@ git push
 git checkout utvikling
 ```
 
-Hver push til `main` starter GitHub Actions-workflowen **Docker image** (`.github/workflows/docker-publish.yml`). Den bygger imaget for `amd64` og `arm64` og publiserer det som `ghcr.io/emigrante/plexguide:latest`. Byggingen tar noen minutter og kan følges under *Actions* på GitHub. Workflowen kan også startes for hånd derfra (*Run workflow*).
+Hver push til `main` starter GitHub Actions-workflowen **Docker image** (`.github/workflows/docker-publish.yml`). Den gjør dette:
+
+1. **Øker versjonen automatisk.** Siste tall i forrige versjon økes (`v1.0.0` → `v1.0.1` → `v1.0.2` …), og den nye versjonen lagres som en tag på GitHub.
+2. **Bygger imaget** for `amd64` og `arm64`, med versjon, commit og byggedato bakt inn.
+3. **Publiserer** det som `ghcr.io/emigrante/plexguide:latest`, `:1.0.1`, `:1.0` og `:1`.
+
+Byggingen tar noen minutter og kan følges under *Actions* på GitHub. Der kan workflowen også startes for hånd (*Run workflow*). Det bygger dagens versjon på nytt uten å øke nummeret.
 
 ### Versjonsnummer
 
-Versjonen som kjører vises nederst i **Adminpanelet**, for eksempel `PlexGuide v1.0.0 · commit 1a2b3c4 · bygget 1. des. 2026`, og i `/api/health`:
+Versjonen som kjører vises nederst i **Adminpanelet**, for eksempel `PlexGuide v1.0.1 · commit 1a2b3c4 · bygget 1. des. 2026`, og i `/api/health`:
 
 ```bash
 curl http://localhost:3000/api/health
-# {"status":"ok", "version":"1.0.0", "commit":"1a2b3c4", "buildDate":"2026-12-01T00:20:00Z", ...}
+# {"status":"ok", "version":"1.0.1", "commit":"1a2b3c4", "buildDate":"2026-12-01T00:20:00Z", ...}
 ```
 
-Commit-ID-en lenker til endringen på GitHub, så du ser nøyaktig hvilken kode serveren kjører. Bilder bygget fra `main` får versjonen fra `package.json`.
+Commit-ID-en lenker til endringen på GitHub, så du ser nøyaktig hvilken kode serveren kjører.
 
-**Slik lager du en ny versjon:**
+**Større versjonshopp:** Øk `"version"` i `package.json` på `utvikling`, for eksempel `1.1.0` eller `2.0.0`, og slå sammen med `main` som vanlig. Neste push bruker da det nummeret, og deretter fortsetter økningen derfra (`1.1.1`, `1.1.2` …). Et lavere nummer i `package.json` enn siste versjon ignoreres, så versjonen går aldri bakover.
 
-1. Øk `"version"` i `package.json` (for eksempel `1.0.0` → `1.1.0`) på `utvikling`, og commit.
-2. Slå sammen med `main` og push (se over).
-3. Lag og push en tag med samme nummer:
-   ```bash
-   git checkout main
-   git tag v1.1.0
-   git push origin v1.1.0
-   git checkout utvikling
-   ```
+**Egen versjon for hånd:** Du kan også lage en tag selv (`git tag v1.2.0` og `git push origin v1.2.0`). Da brukes den, og `main` får ikke en ekstra automatisk versjon for samme commit.
 
-Da publiseres `ghcr.io/emigrante/plexguide:1.1.0`, `:1.1` og `:1` i tillegg til `latest`. På serveren kan du låse til en versjon med `PLEXGUIDE_TAG=1.1.0` i `.env`.
+**Låse serveren til en versjon:** Sett `PLEXGUIDE_TAG=1.0.1` i `.env` ved siden av `docker-compose.yml`. Med `PLEXGUIDE_TAG=1.0` får du feilrettinger (`1.0.x`) automatisk når du kjører `docker compose pull`, men ikke nye minorversjoner.
+
+> Kjører du fra kildekoden, viser appen versjonen i `package.json` og «kjører fra kildekode» i stedet for byggedato.
 
 ---
 
