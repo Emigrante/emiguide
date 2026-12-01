@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CalendarDays, CheckCircle2, Disc3, Film, MonitorPlay, RefreshCw, Tv, XCircle } from 'lucide-react';
 import type { EpisodeMarker, GuideItem, GuideResponse, LanguageCode, MediaType } from '../types';
-import { fill, formatServerText, localeFor, type TranslationDict } from '../i18n/translations';
+import { clockOptions, fill, formatServerText, localeFor, type TranslationDict } from '../i18n/translations';
 import { POSTER_PLACEHOLDER, resolvePosterSrc } from '../utils/mediaArtwork';
 
 type GuideFilter = 'all' | 'movie' | 'series' | 'series_premiere' | 'season_premiere' | 'finale';
@@ -228,7 +228,7 @@ const GuideRow: React.FC<{
 }> = ({ item, t, locale, onSelect }) => {
   const clickable = Boolean(item.tmdbId);
   const time =
-    item.type === 'series' ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(item.date)) : null;
+    item.type === 'series' ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', ...clockOptions() }).format(new Date(item.date)) : null;
 
   return (
     <button
@@ -291,7 +291,7 @@ const GuideRow: React.FC<{
 const AvailabilityBadge: React.FC<{ item: GuideItem; t: TranslationDict; locale: string }> = ({ item, t, locale }) => {
   if (item.downloaded) {
     const when = item.availableAt
-      ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(
+      ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...clockOptions() }).format(
           new Date(item.availableAt)
         )
       : '';

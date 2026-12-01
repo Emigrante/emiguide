@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import type { EmailEvent, EmailSettingsView, MediaRequest, UserAccount } from '../src/types.ts';
-import { LOGO_TOKEN, renderTemplate, textToHtml, textWithoutLogo } from '../src/utils/emailTemplate.ts';
+import { EMAIL_EVENTS, LOGO_TOKEN, renderTemplate, textToHtml, textWithoutLogo } from '../src/utils/emailTemplate.ts';
 import { arrEpisodes, serviceFor } from './arr.ts';
 import { decryptSecret, encryptSecret, maskSecret } from './crypto.ts';
 import { quotaText } from './quota.ts';
@@ -163,7 +163,11 @@ function locale(db: StoredDatabase): string {
 
 function formatDateTime(db: StoredDatabase, iso?: string | null): string {
   if (!iso) return '';
-  return new Intl.DateTimeFormat(locale(db), { dateStyle: 'long', timeStyle: 'short' }).format(new Date(iso));
+  return new Intl.DateTimeFormat(locale(db), {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    hour12: db.settings.timeFormat === '12h',
+  }).format(new Date(iso));
 }
 
 function formatDate(db: StoredDatabase, iso?: string | null): string {
@@ -276,7 +280,20 @@ export async function requestMacroValues(db: StoredDatabase, req: MediaRequest):
 export async function sendRequestEmail(db: StoredDatabase, event: EmailEvent, req: MediaRequest): Promise<void> {
   const settings = db.email;
   const template = settings.templates[event];
-  if (!settings.enabled || !template?.enabled) return;
+  // Say why nothing was sent, so it can be seen under Adminpanel → Systemlogg.
+  const label = EMAIL_EVENTS.find((e) => e.id === event)?.label || event;
+  if (!settings.enabled || !template?.enabled) {
+    appendLog(
+      db,
+      'info',
+      'email',
+      settings.enabled
+        ? `E-post «${label}» ble ikke sendt: malen er slått av (${req.mediaTitle}).`
+        : `E-post «${label}» ble ikke sendt: «Send e-post» er slått av i Adminpanel → E-post (${req.mediaTitle}).`
+    );
+    saveStore(db);
+    return;
+  }
 
   let to: string[];
   if (event === 'request_created') {
@@ -286,7 +303,7 @@ export async function sendRequestEmail(db: StoredDatabase, event: EmailEvent, re
     to = user?.email ? [user.email] : [];
   }
   if (to.length === 0) {
-    appendLog(db, 'warn', 'email', `Ingen e-postadresse for «${event}» (${req.mediaTitle}); e-post ikke sendt.`);
+    appendLog(db, 'warn', 'email', `Ingen e-postadresse for «${label}» (${req.mediaTitle}); e-post ikke sendt.`);
     saveStore(db);
     return;
   }
@@ -295,9 +312,9 @@ export async function sendRequestEmail(db: StoredDatabase, event: EmailEvent, re
     const values = await requestMacroValues(db, req);
     const subject = renderTemplate(template.subject, values).replace(/\s+/g, ' ');
     await sendEmail(settings, to, subject, renderTemplate(template.body, values), emailLogo(db));
-    appendLog(db, 'info', 'email', `E-post «${event}» sendt til ${to.join(', ')} (${req.mediaTitle}).`);
+    appendLog(db, 'info', 'email', `E-post «${label}» sendt til ${to.join(', ')} (${req.mediaTitle}).`);
   } catch (err) {
-    appendLog(db, 'error', 'email', `E-post «${event}» feilet: ${err instanceof Error ? err.message : err}`);
+    appendLog(db, 'error', 'email', `E-post «${label}» feilet: ${err instanceof Error ? err.message : err}`);
   }
   saveStore(db);
 }

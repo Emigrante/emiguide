@@ -773,6 +773,7 @@ async function startServer() {
       }
       db.settings.guideDaysAhead = days;
     }
+    if (body.timeFormat === '24h' || body.timeFormat === '12h') db.settings.timeFormat = body.timeFormat;
     if (body.defaultMovieQuota) db.settings.defaultMovieQuota = mergeQuota(db.settings.defaultMovieQuota, body.defaultMovieQuota);
     if (body.defaultTvQuota) db.settings.defaultTvQuota = mergeQuota(db.settings.defaultTvQuota, body.defaultTvQuota);
     if (body.defaultPermissions) {
@@ -997,7 +998,16 @@ async function startServer() {
   app.post('/api/admin/requests/:id/status', async (req, res) => {
     const db = loadStore();
     if (!requireAdmin(req, res, db)) return;
-    const { status } = req.body as { status?: RequestStatus };
+    const { status, rootFolder, qualityProfileId } = req.body as {
+      status?: RequestStatus;
+      rootFolder?: string;
+      qualityProfileId?: number;
+    };
+    // Folder and quality picked in the approve dialog (otherwise the admin panel defaults are used).
+    const choice = {
+      rootFolder: typeof rootFolder === 'string' && rootFolder.trim() ? rootFolder.trim() : undefined,
+      qualityProfileId: Number(qualityProfileId) || undefined,
+    };
     const reqRecord = db.requests.find((r) => r.id === req.params.id);
     if (!reqRecord) {
       res.status(404).json({ error: 'Ønsket ble ikke funnet' });
@@ -1020,8 +1030,8 @@ async function startServer() {
       try {
         reqRecord.arrId =
           reqRecord.mediaType === 'movie'
-            ? await addMovie(db, service, reqRecord.tmdbId)
-            : await addSeries(db, service, reqRecord.tvdbId!, reqRecord.requestedSeasons || []);
+            ? await addMovie(db, service, reqRecord.tmdbId, choice)
+            : await addSeries(db, service, reqRecord.tvdbId!, reqRecord.requestedSeasons || [], choice);
         reqRecord.status = 'approved';
         reqRecord.approvedAt = nowIso;
         reqRecord.statusMessage = undefined;
@@ -1123,7 +1133,11 @@ async function startServer() {
       await sendEmail(effective, [recipient], subject, text, emailLogo(db));
       appendLog(db, 'info', 'email', `Testepost sendt til ${recipient}.`);
       saveStore(db);
-      res.json({ ok: true, message: `Testepost sendt til ${recipient}` });
+      // The test uses the form values; real notifications only use what is saved.
+      const warning = db.email.enabled
+        ? ''
+        : ' Merk: varsler om ønsker sendes ikke før «Send e-post» er huket av og innstillingene er lagret.';
+      res.json({ ok: true, message: `Testepost sendt til ${recipient}.${warning}`, warning: Boolean(warning) });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Ukjent feil';
       appendLog(db, 'warn', 'email', `Testepost feilet: ${message}`);

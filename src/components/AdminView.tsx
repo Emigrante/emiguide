@@ -33,7 +33,7 @@ import type {
   SystemSettings,
   UserAccount,
 } from '../types';
-import { SUPPORTED_LANGUAGES, formatServerText, type TranslationDict } from '../i18n/translations';
+import { SUPPORTED_LANGUAGES, clockOptions, formatServerText, type TranslationDict } from '../i18n/translations';
 import { extractPaletteFromImageDataUrl } from '../utils/paletteExtractor';
 import { periodLabel } from '../utils/quota';
 import { EmailSettingsPanel } from './EmailSettingsPanel';
@@ -783,6 +783,31 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
               <p className="mt-2 text-xs text-slate-400">{t.settingsGuideDaysHelp}</p>
             </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-2">{t.settingsTimeFormatLabel}</label>
+              <div className="grid grid-cols-2 gap-2">
+                {(['24h', '12h'] as const).map((format) => (
+                  <label
+                    key={format}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer transition-colors ${
+                      (settingsForm.timeFormat || '24h') === format
+                        ? 'border-[var(--brand-primary)] bg-white/[0.05] text-white'
+                        : 'border-white/[0.08] bg-[#0B0F17] text-slate-300 hover:border-white/20'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="timeFormat"
+                      checked={(settingsForm.timeFormat || '24h') === format}
+                      onChange={() => setSettingsForm((s) => ({ ...s, timeFormat: format }))}
+                      className="accent-[var(--brand-primary)]"
+                    />
+                    <span>{format === '24h' ? t.timeFormat24 : t.timeFormat12}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-5">
@@ -1229,7 +1254,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
             {logs.map((l) => (
               <div key={l.id} className="flex flex-col sm:flex-row sm:items-center gap-2 px-4 py-2.5">
                 <span className="text-slate-500 tabular-nums shrink-0">
-                  {new Date(l.createdAt).toLocaleString()}
+                  {new Date(l.createdAt).toLocaleString(undefined, clockOptions())}
                 </span>
                 <span
                   className={`uppercase font-semibold shrink-0 w-20 ${
@@ -1642,7 +1667,7 @@ const WatermarkCard: React.FC<{
 /** Which version the server is running: version, git commit and build date. */
 const AppVersionFooter: React.FC<{ info: BootstrapPayload['appInfo'] }> = ({ info }) => {
   const built = info.buildDate
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(info.buildDate))
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', ...clockOptions() }).format(new Date(info.buildDate))
     : null;
   return (
     <p className="border-t border-white/[0.08] pt-4 text-center text-xs text-slate-500">

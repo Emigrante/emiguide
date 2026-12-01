@@ -14,7 +14,7 @@ import type {
   SystemSettings,
   UserAccount,
 } from './types';
-import { TRANSLATIONS } from './i18n/translations';
+import { TRANSLATIONS, setTimeFormat } from './i18n/translations';
 import { applyBrandPaletteToDocument } from './utils/paletteExtractor';
 import { TopNav, type ActiveView } from './components/TopNav';
 import { GuideView } from './components/GuideView';
@@ -36,6 +36,7 @@ const LOGGED_OUT_KEY = 'plexguide_logged_out';
 const DEFAULT_SETTINGS: SystemSettings = {
   defaultLanguage: 'no',
   guideDaysAhead: 14,
+  timeFormat: '24h',
   defaultMovieQuota: { limit: 5, period: 'month', unlimited: false },
   defaultTvQuota: { limit: 3, period: 'month', unlimited: false },
   defaultPermissions: { movie: true, movie4k: false, series: true, series4k: false },
@@ -90,6 +91,8 @@ export default function App() {
   // Personal choice > the user's saved choice > the system language set by the admin.
   const language: LanguageCode = personalLanguage ?? currentUser?.language ?? settings.defaultLanguage;
   const t = TRANSLATIONS[language] || TRANSLATIONS.no;
+  // Applied during render so every time shown below uses the chosen 12/24-hour clock.
+  setTimeFormat(settings.timeFormat || '24h');
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -209,11 +212,15 @@ export default function App() {
     void fetchBootstrap();
   };
 
-  const handleUpdateRequestStatus = async (requestId: string, status: 'approved' | 'available' | 'declined') => {
+  const handleUpdateRequestStatus = async (
+    requestId: string,
+    status: 'approved' | 'available' | 'declined',
+    choice?: { rootFolder?: string; qualityProfileId?: number }
+  ) => {
     const res = await fetch(`/api/admin/requests/${requestId}/status`, {
       method: 'POST',
       headers: jsonHeaders(),
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, ...(choice || {}) }),
     });
     const data = (await res.json().catch(() => ({}))) as { error?: string };
     await fetchBootstrap();
@@ -443,6 +450,7 @@ export default function App() {
             t={t}
             onUpdateRequestStatus={handleUpdateRequestStatus}
             onMarkAllRead={handleMarkNotificationsRead}
+            requestHeaders={requestHeaders}
           />
         ) : (
           <AdminView

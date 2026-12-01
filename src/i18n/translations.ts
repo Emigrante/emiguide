@@ -162,6 +162,17 @@ export interface TranslationDict {
   settingsLanguageHelp: string;
   settingsGuideDaysLabel: string;
   settingsGuideDaysHelp: string;
+  settingsTimeFormatLabel: string;
+  timeFormat24: string;
+  timeFormat12: string;
+  approveTitle: string;
+  approveFolder: string;
+  approveQuality: string;
+  approveFree: string;
+  approveFreeOnly: string;
+  approveDefault: string;
+  approveExistingNote: string;
+  approveLowSpace: string;
   settingsQuotaMovies: string;
   settingsQuotaSeries: string;
   settingsQuotaHelp: string;
@@ -317,6 +328,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     settingsLanguageHelp: 'Språket alle ser som standard, også titler på filmer og serier. Brukere kan velge eget språk i toppmenyen.',
     settingsGuideDaysLabel: 'Dager fremover i guiden',
     settingsGuideDaysHelp: 'Hvor mange dager frem i tid forsiden viser (1–90).',
+    settingsTimeFormatLabel: 'Klokke',
+    timeFormat24: '24-timers (21:00)',
+    timeFormat12: '12-timers (9:00 PM)',
+    approveTitle: 'Godkjenn ønske',
+    approveFolder: 'Lagres i mappe',
+    approveQuality: 'Kvalitetsprofil',
+    approveFree: '{free} ledig av {total}',
+    approveFreeOnly: '{free} ledig',
+    approveDefault: 'standard',
+    approveExistingNote: 'Finnes serien allerede på serveren, beholdes mappen den ligger i, og bare de valgte sesongene legges til.',
+    approveLowSpace: 'Lite ledig plass',
     settingsQuotaMovies: 'Standard filmkvote',
     settingsQuotaSeries: 'Standard seriekvote',
     settingsQuotaHelp: 'Gjelder nye brukere. Kvoten for eksisterende brukere endres under Plex-brukere.',
@@ -470,6 +492,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     settingsLanguageHelp: 'Språket alla ser som standard, även titlar på filmer och serier. Användare kan välja eget språk i toppmenyn.',
     settingsGuideDaysLabel: 'Dagar framåt i guiden',
     settingsGuideDaysHelp: 'Hur många dagar framåt startsidan visar (1–90).',
+    settingsTimeFormatLabel: 'Klocka',
+    timeFormat24: '24-timmars (21:00)',
+    timeFormat12: '12-timmars (9:00 PM)',
+    approveTitle: 'Godkänn önskemål',
+    approveFolder: 'Sparas i mapp',
+    approveQuality: 'Kvalitetsprofil',
+    approveFree: '{free} ledigt av {total}',
+    approveFreeOnly: '{free} ledigt',
+    approveDefault: 'standard',
+    approveExistingNote: 'Finns serien redan på servern behålls mappen den ligger i, och bara de valda säsongerna läggs till.',
+    approveLowSpace: 'Lite ledigt utrymme',
     settingsQuotaMovies: 'Standard filmkvot',
     settingsQuotaSeries: 'Standard seriekvot',
     settingsQuotaHelp: 'Gäller nya användare. Kvoten för befintliga användare ändras under Plex-användare.',
@@ -623,6 +656,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     settingsLanguageHelp: 'Sproget alle ser som standard, også titler på film og serier. Brugere kan vælge eget sprog i topmenuen.',
     settingsGuideDaysLabel: 'Dage frem i guiden',
     settingsGuideDaysHelp: 'Hvor mange dage frem forsiden viser (1–90).',
+    settingsTimeFormatLabel: 'Ur',
+    timeFormat24: '24-timers (21:00)',
+    timeFormat12: '12-timers (9:00 PM)',
+    approveTitle: 'Godkend ønske',
+    approveFolder: 'Gemmes i mappe',
+    approveQuality: 'Kvalitetsprofil',
+    approveFree: '{free} ledig af {total}',
+    approveFreeOnly: '{free} ledig',
+    approveDefault: 'standard',
+    approveExistingNote: 'Findes serien allerede på serveren, beholdes mappen den ligger i, og kun de valgte sæsoner tilføjes.',
+    approveLowSpace: 'Lidt ledig plads',
     settingsQuotaMovies: 'Standard filmkvote',
     settingsQuotaSeries: 'Standard seriekvote',
     settingsQuotaHelp: 'Gælder nye brugere. Kvoten for eksisterende brugere ændres under Plex-brugere.',
@@ -776,6 +820,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     settingsLanguageHelp: 'Kieli, jonka kaikki näkevät oletuksena, myös elokuvien ja sarjojen nimissä. Käyttäjät voivat valita oman kielensä ylävalikosta.',
     settingsGuideDaysLabel: 'Päiviä eteenpäin oppaassa',
     settingsGuideDaysHelp: 'Kuinka monta päivää eteenpäin etusivu näyttää (1–90).',
+    settingsTimeFormatLabel: 'Kello',
+    timeFormat24: '24 tuntia (21:00)',
+    timeFormat12: '12 tuntia (9:00 PM)',
+    approveTitle: 'Hyväksy toive',
+    approveFolder: 'Tallennetaan kansioon',
+    approveQuality: 'Laatuprofiili',
+    approveFree: '{free} vapaana / {total}',
+    approveFreeOnly: '{free} vapaana',
+    approveDefault: 'oletus',
+    approveExistingNote: 'Jos sarja on jo palvelimella, se pysyy nykyisessä kansiossaan ja vain valitut kaudet lisätään.',
+    approveLowSpace: 'Vähän vapaata tilaa',
     settingsQuotaMovies: 'Oletuselokuvakiintiö',
     settingsQuotaSeries: 'Oletussarjakiintiö',
     settingsQuotaHelp: 'Koskee uusia käyttäjiä. Nykyisten käyttäjien kiintiötä muutetaan kohdassa Plex-käyttäjät.',
@@ -929,6 +984,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     settingsLanguageHelp: 'The language everyone sees by default, including movie and series titles. Users can pick their own language in the top menu.',
     settingsGuideDaysLabel: 'Days ahead in the guide',
     settingsGuideDaysHelp: 'How many days ahead the front page shows (1–90).',
+    settingsTimeFormatLabel: 'Clock',
+    timeFormat24: '24-hour (21:00)',
+    timeFormat12: '12-hour (9:00 PM)',
+    approveTitle: 'Approve wish',
+    approveFolder: 'Save in folder',
+    approveQuality: 'Quality profile',
+    approveFree: '{free} free of {total}',
+    approveFreeOnly: '{free} free',
+    approveDefault: 'default',
+    approveExistingNote: 'If the series is already on the server, it stays in its current folder and only the chosen seasons are added.',
+    approveLowSpace: 'Low free space',
     settingsQuotaMovies: 'Default movie quota',
     settingsQuotaSeries: 'Default series quota',
     settingsQuotaHelp: 'Applies to new users. Change existing users under Plex Users.',
@@ -948,6 +1014,25 @@ export function localeFor(lang: LanguageCode): string {
   return (SUPPORTED_LANGUAGES.find((l) => l.code === lang) || SUPPORTED_LANGUAGES[0]).locale;
 }
 
+// --- Clock (12/24 h), set from the admin panel ---------------------------------
+
+let use12HourClock = false;
+
+/** Called by the app whenever the system settings load or change. */
+export function setTimeFormat(format: '24h' | '12h'): void {
+  use12HourClock = format === '12h';
+}
+
+/** Pass to every Intl.DateTimeFormat that shows a time, so the chosen clock is used everywhere. */
+export function clockOptions(): { hour12: boolean } {
+  return { hour12: use12HourClock };
+}
+
+/** A time of day, e.g. "21:00" or "9:00 PM". */
+export function formatTime(iso: string, lang: LanguageCode): string {
+  return new Intl.DateTimeFormat(localeFor(lang), { hour: '2-digit', minute: '2-digit', ...clockOptions() }).format(new Date(iso));
+}
+
 export function formatLocalizedDateTime(iso: string | null | undefined, lang: LanguageCode): string {
   if (!iso) return '';
   try {
@@ -957,6 +1042,7 @@ export function formatLocalizedDateTime(iso: string | null | undefined, lang: La
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
+      ...clockOptions(),
     }).format(new Date(iso));
   } catch {
     return iso.slice(0, 16).replace('T', ' ');

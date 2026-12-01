@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Mail, RotateCcw, Send } from 'lucide-react';
+import { AlertTriangle, Loader2, Mail, RotateCcw, Send } from 'lucide-react';
 import type { EmailEvent, EmailSettingsView, EmailTemplate } from '../types';
 import {
   DEFAULT_EMAIL_TEMPLATES,
@@ -69,6 +69,11 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
 
   if (!form || !template) return null;
 
+  // Unsaved changes: anything in the form that differs from what the server has stored.
+  const { password: typedPassword, ...formRest } = form;
+  const { hasPassword: _hp, maskedPassword: _mp, ...savedRest } = email ?? ({} as EmailSettingsView);
+  const dirty = typedPassword.trim() !== '' || JSON.stringify(formRest) !== JSON.stringify(savedRest);
+
   const update = (patch: Partial<EmailForm>) => setForm((f) => (f ? { ...f, ...patch } : f));
   const updateTemplate = (patch: Partial<EmailTemplate>) =>
     setForm((f) => (f ? { ...f, templates: { ...f.templates, [activeEvent]: { ...f.templates[activeEvent], ...patch } } } : f));
@@ -115,6 +120,21 @@ export const EmailSettingsPanel: React.FC<EmailSettingsPanelProps> = ({
 
   return (
     <div className="space-y-6">
+      {!email?.enabled && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+          <span>
+            E-postvarsler er <strong>slått av</strong>, så det sendes ingen e-post om ønsker. Huk av for <strong>Send e-post</strong> og trykk
+            <strong> Lagre e-postinnstillinger</strong>. «Send testepost» virker også uten dette, fordi den bruker det som står i feltene.
+          </span>
+        </div>
+      )}
+      {dirty && (
+        <div className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-4 py-2.5 text-xs text-sky-100">
+          Du har endringer som ikke er lagret. Varsler bruker bare det som er lagret.
+        </div>
+      )}
+
       {/* Server */}
       <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -4,6 +4,7 @@ import type { AppNotification, LanguageCode, MediaRequest, RequestStatus, UserAc
 import { formatLocalizedDateTime, type TranslationDict } from '../i18n/translations';
 import { resolvePosterSrc } from '../utils/mediaArtwork';
 import { quotaDisplay } from '../utils/quota';
+import { ApproveDialog, type ApproveChoice } from './ApproveDialog';
 
 interface RequestsViewProps {
   requests: MediaRequest[];
@@ -11,8 +12,13 @@ interface RequestsViewProps {
   currentUser: UserAccount | null;
   language: LanguageCode;
   t: TranslationDict;
-  onUpdateRequestStatus: (requestId: string, status: Extract<RequestStatus, 'approved' | 'available' | 'declined'>) => Promise<void>;
+  onUpdateRequestStatus: (
+    requestId: string,
+    status: Extract<RequestStatus, 'approved' | 'available' | 'declined'>,
+    choice?: ApproveChoice
+  ) => Promise<void>;
   onMarkAllRead: () => Promise<void>;
+  requestHeaders: () => Record<string, string>;
 }
 
 export const RequestsView: React.FC<RequestsViewProps> = ({
@@ -23,8 +29,11 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
   t,
   onUpdateRequestStatus,
   onMarkAllRead,
+  requestHeaders,
 }) => {
   const [busyId, setBusyId] = useState<string | null>(null);
+  // The wish being approved: approving opens a dialog to pick folder and quality first.
+  const [approving, setApproving] = useState<MediaRequest | null>(null);
   const isAdmin = currentUser?.role === 'admin';
 
   const getStatusLabel = (status: RequestStatus) => {
@@ -44,10 +53,10 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
     }
   };
 
-  const act = async (id: string, status: 'approved' | 'available' | 'declined') => {
+  const act = async (id: string, status: 'approved' | 'available' | 'declined', choice?: ApproveChoice) => {
     setBusyId(id);
     try {
-      await onUpdateRequestStatus(id, status);
+      await onUpdateRequestStatus(id, status, choice);
     } finally {
       setBusyId(null);
     }
@@ -57,7 +66,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
     <button
       type="button"
       disabled={busyId === req.id}
-      onClick={() => void act(req.id, status)}
+      onClick={() => (status === 'approved' ? setApproving(req) : void act(req.id, status))}
       className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer whitespace-nowrap disabled:opacity-50 ${tone}`}
     >
       {busyId === req.id && status === 'approved' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -67,6 +76,20 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
 
   return (
     <div className="space-y-8">
+      {approving && (
+        <ApproveDialog
+          request={approving}
+          language={language}
+          t={t}
+          requestHeaders={requestHeaders}
+          onCancel={() => setApproving(null)}
+          onApprove={async (choice) => {
+            const req = approving;
+            setApproving(null);
+            await act(req.id, 'approved', choice);
+          }}
+        />
+      )}
       <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">{t.requestsPageTitle}</h1>

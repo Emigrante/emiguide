@@ -111,6 +111,8 @@ export interface SystemSettings {
   guideDaysAhead: number;
   defaultMovieQuota: QuotaSetting;
   defaultTvQuota: QuotaSetting;
+  /** Clock used for times in the app and in e-mails. */
+  timeFormat: '24h' | '12h';
   /** Access given to users the first time they sign in. */
   defaultPermissions: RequestPermissions;
 }
@@ -183,7 +185,9 @@ export interface IntegrationsPublicView {
 
 export interface ArrOptions {
   qualityProfiles: Array<{ id: number; name: string }>;
-  rootFolders: Array<{ path: string; freeSpace?: number }>;
+  rootFolders: Array<{ path: string; freeSpace?: number; totalSpace?: number }>;
+  /** What the admin panel has chosen as default (empty = the first one). */
+  defaults?: { qualityProfileId?: number; rootFolder?: string };
 }
 
 export interface OperationalLog {

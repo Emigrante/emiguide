@@ -89,6 +89,7 @@ const STORE_PATH = path.join(DATA_DIR, 'store.json');
 export const DEFAULT_SETTINGS: SystemSettings = {
   defaultLanguage: 'no',
   guideDaysAhead: 14,
+  timeFormat: '24h',
   defaultMovieQuota: { limit: 5, period: 'month', unlimited: false },
   defaultTvQuota: { limit: 3, period: 'month', unlimited: false },
   defaultPermissions: { movie: true, movie4k: false, series: true, series4k: false },

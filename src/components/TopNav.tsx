@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Bell, Globe, LogIn, LogOut, Shield, User as UserIcon } from 'lucide-react';
 import type { AppNotification, BrandingConfig, LanguageCode, UserAccount } from '../types';
-import { SUPPORTED_LANGUAGES, type TranslationDict } from '../i18n/translations';
+import { SUPPORTED_LANGUAGES, clockOptions, type TranslationDict } from '../i18n/translations';
 import { quotaDisplay } from '../utils/quota';
 
 export type ActiveView = 'guide' | 'upcoming' | 'discover' | 'requests' | 'admin';
@@ -231,7 +231,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                         <div key={n.id} className={`px-4 py-3 text-xs ${n.read ? 'opacity-65' : 'bg-white/[0.02]'}`}>
                           <p className="font-medium text-slate-100">{n.message}</p>
                           <p className="mt-1 font-mono text-[11px] text-slate-400 tabular-nums">
-                            {new Date(n.createdAt).toLocaleString()}
+                            {new Date(n.createdAt).toLocaleString(undefined, clockOptions())}
                           </p>
                         </div>
                       ))

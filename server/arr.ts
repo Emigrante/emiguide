@@ -65,24 +65,60 @@ export async function testArr(db: StoredDatabase, service: ArrServiceKey): Promi
   }
 }
 
+/** Disk the root folder lives on: the disk entry with the longest path that the folder starts with. */
+function diskFor(folder: string, disks: Array<{ path: string; totalSpace?: number }>) {
+  const norm = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const f = norm(folder);
+  return disks
+    .filter((d) => {
+      const p = norm(d.path);
+      return p === '' || f === p || f.startsWith(`${p}/`);
+    })
+    .sort((a, b) => b.path.length - a.path.length)[0];
+}
+
 export async function getArrOptions(db: StoredDatabase, service: ArrServiceKey): Promise<ArrOptions> {
   const ep = db.integrations[service];
-  const [profiles, folders] = await Promise.all([
+  const [profiles, folders, disks] = await Promise.all([
     arrFetch<Array<{ id: number; name: string }>>(ep, '/api/v3/qualityprofile'),
     arrFetch<Array<{ path: string; freeSpace?: number }>>(ep, '/api/v3/rootfolder'),
+    // Only used for "free of total"; an older server without it still works.
+    arrFetch<Array<{ path: string; freeSpace?: number; totalSpace?: number }>>(ep, '/api/v3/diskspace').catch(() => []),
   ]);
   return {
     qualityProfiles: profiles.map((p) => ({ id: p.id, name: p.name })),
-    rootFolders: folders.map((f) => ({ path: f.path, freeSpace: f.freeSpace })),
+    rootFolders: folders.map((f) => ({
+      path: f.path,
+      freeSpace: f.freeSpace,
+      totalSpace: diskFor(f.path, disks)?.totalSpace,
+    })),
+    defaults: {
+      qualityProfileId: Number(ep.extra.qualityProfileId) || undefined,
+      rootFolder: String(ep.extra.rootFolder || '') || undefined,
+    },
   };
 }
 
-/** Quality profile and root folder chosen in the admin panel, or the server's first ones. */
-async function resolveAddTarget(db: StoredDatabase, service: ArrServiceKey) {
+export interface AddTargetChoice {
+  rootFolder?: string;
+  qualityProfileId?: number;
+}
+
+/**
+ * Root folder and quality profile for a new title: what the admin picked when approving,
+ * else what is set in the admin panel, else the server's first ones.
+ */
+async function resolveAddTarget(db: StoredDatabase, service: ArrServiceKey, choice: AddTargetChoice = {}) {
   const ep = db.integrations[service];
   const options = await getArrOptions(db, service);
-  const profileId = Number(ep.extra.qualityProfileId) || options.qualityProfiles[0]?.id;
-  const rootFolder = String(ep.extra.rootFolder || '') || options.rootFolders[0]?.path;
+  if (choice.rootFolder && !options.rootFolders.some((f) => f.path === choice.rootFolder)) {
+    throw new Error(`Mappen ${choice.rootFolder} finnes ikke lenger i ${service}`);
+  }
+  if (choice.qualityProfileId && !options.qualityProfiles.some((p) => p.id === choice.qualityProfileId)) {
+    throw new Error(`Kvalitetsprofilen finnes ikke lenger i ${service}`);
+  }
+  const profileId = choice.qualityProfileId || Number(ep.extra.qualityProfileId) || options.qualityProfiles[0]?.id;
+  const rootFolder = choice.rootFolder || String(ep.extra.rootFolder || '') || options.rootFolders[0]?.path;
   if (!profileId) throw new Error('Fant ingen kvalitetsprofil på serveren');
   if (!rootFolder) throw new Error('Fant ingen rotmappe på serveren');
   return { profileId, rootFolder };
@@ -194,7 +230,12 @@ type ArrSeries = Record<string, unknown> & {
   seasons?: Array<{ seasonNumber: number; monitored: boolean }>;
 };
 
-export async function addMovie(db: StoredDatabase, service: ArrServiceKey, tmdbId: number): Promise<number> {
+export async function addMovie(
+  db: StoredDatabase,
+  service: ArrServiceKey,
+  tmdbId: number,
+  choice: AddTargetChoice = {}
+): Promise<number> {
   const ep = db.integrations[service];
   const existing = await arrFetch<ArrMovie[]>(ep, `/api/v3/movie?tmdbId=${tmdbId}`);
   if (existing[0]?.id) {
@@ -210,7 +251,7 @@ export async function addMovie(db: StoredDatabase, service: ArrServiceKey, tmdbI
   }
 
   const lookup = await arrFetch<ArrMovie>(ep, `/api/v3/movie/lookup/tmdb?tmdbId=${tmdbId}`);
-  const { profileId, rootFolder } = await resolveAddTarget(db, service);
+  const { profileId, rootFolder } = await resolveAddTarget(db, service, choice);
   const created = await arrFetch<ArrMovie>(ep, '/api/v3/movie', {
     method: 'POST',
     body: JSON.stringify({
@@ -229,7 +270,8 @@ export async function addSeries(
   db: StoredDatabase,
   service: ArrServiceKey,
   tvdbId: number,
-  seasons: number[]
+  seasons: number[],
+  choice: AddTargetChoice = {}
 ): Promise<number> {
   const ep = db.integrations[service];
   const wanted = (n: number) => (seasons.length ? seasons.includes(n) : n > 0);
@@ -256,7 +298,7 @@ export async function addSeries(
   const results = await arrFetch<ArrSeries[]>(ep, `/api/v3/series/lookup?term=${encodeURIComponent(`tvdb:${tvdbId}`)}`);
   const lookup = results[0];
   if (!lookup) throw new Error(`Fant ikke serien (TVDB ${tvdbId}) i Sonarr`);
-  const { profileId, rootFolder } = await resolveAddTarget(db, service);
+  const { profileId, rootFolder } = await resolveAddTarget(db, service, choice);
 
   // Sonarr v3 requires a language profile; v4 removed them (the endpoint then fails and is skipped).
   let languageProfileId: number | undefined;

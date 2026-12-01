@@ -368,12 +368,12 @@ Data fra eldre versjoner oppgraderes automatisk ved oppstart.
 3. **Velg Plex-server.** Gå til **Adminpanel → Integrasjoner**. Under *Plex Media Server* vises serverne på kontoen din. Velg en adresse (`[Lokal LAN]`, `[Ekstern]` eller `[Relay]`) og klikk **Velg denne**, eller skriv inn URL (for eksempel `http://plex:32400`) og `X-Plex-Token` manuelt.
 4. **Legg inn TMDB-nøkkel.** Lag en gratis konto på [themoviedb.org](https://www.themoviedb.org/signup) og hent nøkkelen under *Innstillinger → API*. Både den korte *API Key* og den lange *API Read Access Token* virker. Lim den inn under **TMDB**, klikk **Test tilkobling**, kryss av for **Aktiv**.
 5. **Koble til Sonarr og Radarr.** Fyll inn URL og API-nøkkel (*Settings → General → Security → API Key*), klikk **Test tilkobling** og **Hent profiler**, og velg kvalitetsprofil og rotmappe (eller la stå på *Automatisk*). Har du egne 4K-servere, legger du dem inn under **Sonarr 4K** og **Radarr 4K** på samme måte. Klikk **Lagre konfigurasjon**.
-6. **Velg språk, guide og standarder.** Under **Adminpanel → Innstillinger** velger du systemspråk, hvor mange dager frem guiden skal vise, og standardkvote og standardtilgang for nye brukere. Kvoter og tilgang per bruker endres under **Plex-brukere**.
+6. **Velg språk, klokke, guide og standarder.** Under **Adminpanel → Innstillinger** velger du systemspråk, 24- eller 12-timers klokke, hvor mange dager frem guiden skal vise, og standardkvote og standardtilgang for nye brukere. Kvoter og tilgang per bruker endres under **Plex-brukere**.
 7. *(Valgfritt)* **Sett opp e-post.** Se [E-postvarsler](#e-postvarsler).
 8. **Tilpass utseendet** under **Logo & Fargepalett**: navn, logo, vannmerke, favicon og e-postlogo.
 9. **Inviter brukere.** Alle med tilgang til Plex-serveren din kan nå åpne samme adresse og logge inn med sin egen Plex-konto.
 
-**Slik fungerer et ønske:** Brukeren åpner **Legg til ønske**, velger en tittel, eventuelt sesonger og 4K, og klikker **Send ønske**. Administrator får e-post (hvis det er satt opp), ser ønsket under **Mine ønsker** og klikker **Godkjenn** eller **Avslå**. Ved godkjenning legges tittelen inn i Sonarr/Radarr og søk startes. Hvis Sonarr/Radarr avviser den, vises feilmeldingen, og ønsket kan prøves igjen. Når filen er lastet ned, blir status **Tilgjengelig**, via webhook eller automatisk sjekk hvert 10. minutt, og brukeren får beskjed.
+**Slik fungerer et ønske:** Brukeren åpner **Legg til ønske**, velger en tittel, eventuelt sesonger og 4K, og klikker **Send ønske**. Administrator får e-post (hvis det er satt opp), ser ønsket under **Mine ønsker** og klikker **Godkjenn** eller **Avslå**. Ved godkjenning åpnes et vindu der du velger mappen tittelen skal lagres i (med ledig plass per mappe, og varsel ved lite plass) og kvalitetsprofil. Tittelen legges da inn i Sonarr/Radarr og søk startes. Hvis Sonarr/Radarr avviser den, vises feilmeldingen, og ønsket kan prøves igjen. Når filen er lastet ned, blir status **Tilgjengelig**, via webhook eller automatisk sjekk hvert 10. minutt, og brukeren får beskjed.
 
 ---
 
@@ -399,6 +399,8 @@ Brukernes adresse er e-postadressen på Plex-kontoen deres.
 Velg **Egen SMTP-server**, og fyll inn server, port, sikkerhet, brukernavn, passord og avsenderadresse. Vanlige kombinasjoner er *STARTTLS* på port 587 og *SSL/TLS* på port 465.
 
 Bruk **Send testepost** for å sjekke innstillingene før du lagrer.
+
+> **Viktig:** Testeposten bruker det som står i feltene, også før du har lagret. Varslene om ønsker sendes derimot bare når **Send e-post** er huket av og du har trykket **Lagre e-postinnstillinger**. E-postfanen viser et varsel så lenge e-post er slått av, og under **Systemlogg** står det hvorfor en e-post eventuelt ikke ble sendt.
 
 ### Maler og makroer
 Emne og innhold for hver e-post kan skrives om. `<logo>` setter inn e-postlogoen som et bilde i e-posten. Uten egen e-postlogo brukes hovedlogoen, så sant den ikke er SVG. Makroer skrives som `<navn>` og byttes ut med verdier for ønsket, for eksempel `<brukernavn>`, `<tittel>`, `<sesonger>`, `<utgivelsesdato>`, `<tilgjengelige_episoder>`, `<neste_episode>` og `<tid_for_neste_episode>`. Hele listen står ved siden av malen, og et klikk setter makroen inn der markøren står.
