@@ -1,0 +1,614 @@
+# PlexGuide documentation
+
+Everything about installing, configuring and running PlexGuide. For a short overview, see the [README](../README.md).
+
+**PlexGuide** is a self-hosted TV and movie guide and request portal for **Plex**, **Sonarr** and **Radarr**, with metadata and localized titles from **TMDB**. It runs in a single Docker container, or directly with Node.js.
+
+The front page shows what is coming to your server over the next days: new episodes, premieres, season and series finales, and digital movie releases. **Upcoming movies** lists movies waiting for a digital release. Under **Add a wish**, users browse popular titles that are not on the server yet and can request them. The administrator approves a wish and it goes straight into Sonarr or Radarr.
+
+The Docker image is built automatically and published to the GitHub Container Registry: **`ghcr.io/emigrante/plexguide`** (`amd64` and `arm64`).
+
+> **Beta:** PlexGuide is in public beta. It is in daily use, but expect rough edges. Please report bugs and ideas under [Issues](https://github.com/Emigrante/plexguide/issues).
+
+---
+
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Installation](#installation)
+  - [Docker Compose (recommended)](#docker-compose-recommended)
+  - [Next to Plex and the \*arrs in an existing `docker-compose.yml`](#next-to-plex-and-the-arrs-in-an-existing-docker-composeyml)
+  - [Docker CLI](#docker-cli)
+  - [Portainer, Unraid or Synology](#portainer-unraid-or-synology)
+  - [Build the image yourself](#build-the-image-yourself)
+  - [Without Docker (Node.js)](#without-docker-nodejs)
+- [Environment variables](#environment-variables)
+- [Storage and data](#storage-and-data)
+- [First-time setup](#first-time-setup)
+- [E-mail notifications](#e-mail-notifications)
+- [Webhooks and push notifications](#webhooks-and-push-notifications)
+- [Reverse proxy and HTTPS](#reverse-proxy-and-https)
+- [Updating, backup and restore](#updating-backup-and-restore)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+- [Versions and releases](#versions-and-releases)
+- [Acknowledgements](#acknowledgements)
+- [License](#license)
+
+---
+
+## Features
+
+**For users**
+- **TV and movie guide on the front page:** New episodes and digital movie releases from Sonarr and Radarr, grouped by day. The guide opens on today; scroll up to see the last two days. How many days ahead it shows is set in the admin panel. Cinema and Blu-ray/DVD dates are left out, since the server downloads digital releases. Every episode and movie is marked with:
+  - **Green** with the date and time it arrived on the server, **red** when it is missing or not out yet
+  - **Series premiere** and **Season premiere** (with their own filters)
+  - **Season finale**, **Series finale** and **Mid-season finale** when known
+  - **4K** when the title is also on a 4K server
+- **Upcoming movies:** Movies in Radarr that will be downloaded once they come out digitally but have no digital release date yet. The cinema date is shown when known. The page also lists movies with a digital date beyond the guide period, and movies that are out digitally but not downloaded yet.
+- **Add a wish:** Popular movies and series that are *not* on the server, filtered by **All**, **Movies** or **Series**. Tap a theme (Christmas, Easter, Halloween, Valentine's Day, summer) for titles for the season, and tap again to turn it off. **Nordic** shows only Norwegian, Swedish and Danish titles and can be combined with themes and search. You can also search for specific titles.
+- **Wishes with season choice and 4K:** Users pick seasons and, if allowed, 4K. Seasons already on the server or already wished for are shown but cannot be picked again.
+- **Five languages:** English, Norwegian, Swedish, Danish and Finnish. Each user can pick their own language; the administrator sets the system language. Titles come from TMDB in this order:
+  1. The official title in the chosen language, e.g. *Full House* → *«Under samme tak»* in Norwegian.
+  2. The original title when the title was made in that language. For Norwegian, Swedish and Danish this also covers original titles in the other Scandinavian languages.
+  3. English.
+
+**For the administrator**
+- **Wishes go straight to Sonarr/Radarr:** Approve under **My wishes**. You choose the folder (with free space per folder), quality profile and tags, and the title is added to Sonarr or Radarr (regular or 4K) and a search is started. The status changes to *Available* by itself when the file has been downloaded.
+- **Quotas and permissions:** Movie and series quota per user, per day, week, month or year, or unlimited. Declined wishes do not count. Choose what each user may wish for (TV series, TV series 4K, movies, movies 4K) and what new users get by default.
+- **Separate 4K servers:** Sonarr 4K and Radarr 4K next to the regular ones.
+- **E-mail notifications:** Through Gmail or your own SMTP server. The administrator is told about new wishes; the person who wished is told when it is approved, declined or available, including when the next episode airs. Templates are editable with macros, including `<logo>` and `<cover>` (the title's poster).
+- **Connection test before saving:** "Test connection" and "Load profiles" use what is typed in the form, before anything is saved.
+- **Your own logo, favicon and colours:** The colour palette is taken from your logo automatically. The logo is shown on the sign-in page and as a faint watermark on every page. You can also upload a favicon and a separate logo for e-mails. Until you upload your own, the PlexGuide logo is used.
+- **Plex sign-in (PIN OAuth):** Users sign in with their own Plex account. The first account to sign in on a new installation becomes the administrator.
+- **Webhooks and push notifications:** Events from Sonarr, Radarr and Plex. In-app notifications and push through **ntfy / UnifiedPush**.
+- **Secure storage:** API keys, passwords and the `X-Plex-Token` are encrypted with **AES-256-GCM**. Plex posters go through an internal proxy, so the token never reaches the browser.
+
+---
+
+## Requirements
+
+**Always:**
+- A **Plex account** and access to a **Plex Media Server**.
+- **Sonarr** (series) and/or **Radarr** (movies). The guide is built from their calendars, and approved wishes are added there. Sonarr v4 is recommended because it marks season and series finales; with Sonarr v3 that information comes from TMDB instead.
+- A free **TMDB API key** from [themoviedb.org](https://www.themoviedb.org/settings/api). It is needed for **Add a wish**, localized titles and the seasonal lists.
+
+**For Docker:**
+- Docker Engine and Docker Compose v2 (`docker --version`, `docker compose version`).
+- The image is available for `amd64` (regular PCs and servers) and `arm64` (Raspberry Pi 4/5, many newer NAS devices).
+
+**Without Docker:**
+- **Node.js 22.18 or newer** and `npm`. The server runs TypeScript directly (`node server.ts`), which older Node versions cannot do.
+
+**Optional:**
+- **Sonarr 4K** and **Radarr 4K** if you keep separate servers for 4K content.
+- **Gmail** or another SMTP server for e-mail notifications.
+- **ntfy** (self-hosted or `https://ntfy.sh`) for push notifications to your phone.
+
+---
+
+## Quick start
+
+```bash
+mkdir -p ~/plexguide/data && cd ~/plexguide
+sudo chown 1000:1000 data
+curl -fsSLO https://raw.githubusercontent.com/Emigrante/plexguide/main/docker-compose.yml
+docker compose up -d
+```
+
+Open `http://<server-ip>:3000` and continue with [First-time setup](#first-time-setup).
+
+---
+
+## Installation
+
+### Docker Compose (recommended)
+
+No cloning and no building: Docker pulls the ready-made image from `ghcr.io`.
+
+1. **Create a folder with a data folder owned by the right user.** The container runs as the user `node` (UID `1000`). If Docker creates the folder itself, it is owned by `root` and PlexGuide cannot save anything.
+   ```bash
+   mkdir -p ~/plexguide/data && cd ~/plexguide
+   sudo chown 1000:1000 data
+   ```
+2. **Create `docker-compose.yml`:**
+   ```yaml
+   services:
+     plexguide:
+       image: ghcr.io/emigrante/plexguide:latest
+       container_name: PlexGuide
+       restart: unless-stopped
+       ports:
+         - "3000:3000"
+       environment:
+         NODE_ENV: production
+         TZ: Europe/London   # your time zone
+       volumes:
+         - ./data:/app/data
+       healthcheck:
+         test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+         interval: 30s
+         timeout: 5s
+         retries: 3
+   ```
+   *(The repository has a matching `docker-compose.yml` that also reads the port, time zone and version from `.env`.)*
+3. **Start the container:**
+   ```bash
+   docker compose up -d
+   ```
+4. **Check that it is running and healthy:**
+   ```bash
+   docker ps --filter name=PlexGuide
+   docker logs -f PlexGuide
+   ```
+   After about 30 seconds `STATUS` should show `Up ... (healthy)`, and the log `PlexGuide 1.1.0 (abc1234) listening on http://0.0.0.0:3000`.
+5. **Open the portal** at `http://<server-ip>:3000` and continue with [First-time setup](#first-time-setup).
+
+**Pinning a version:** `latest` is the newest release. To stay on a version, use e.g. `ghcr.io/emigrante/plexguide:1.1.0`, or `:1.1` / `:1` to follow a release series. See [Versions and releases](#versions-and-releases).
+
+---
+
+### Next to Plex and the \*arrs in an existing `docker-compose.yml`
+
+Use this when Plex, Sonarr and Radarr already run from one `docker-compose.yml`. The containers can then reach each other by name.
+
+1. **Create the data folder** next to your `docker-compose.yml`:
+   ```bash
+   mkdir -p plexguide-data && sudo chown 1000:1000 plexguide-data
+   ```
+2. **Add `plexguide` under `services:`**, on the same network as the other services (here `media_net`):
+   ```yaml
+   services:
+     # ... plex, sonarr, radarr ...
+
+     plexguide:
+       image: ghcr.io/emigrante/plexguide:latest
+       container_name: PlexGuide
+       restart: unless-stopped
+       ports:
+         - "3000:3000"
+       environment:
+         NODE_ENV: production
+         TZ: Europe/London
+       volumes:
+         - ./plexguide-data:/app/data
+       networks:
+         - media_net
+       healthcheck:
+         test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+         interval: 30s
+         timeout: 5s
+         retries: 3
+
+   networks:
+     media_net:
+       driver: bridge
+   ```
+   > `plex`, `sonarr` and `radarr` also need `networks: [media_net]`. If the network already exists, use `external: true` instead of `driver: bridge`.
+3. **Start only PlexGuide:**
+   ```bash
+   docker compose up -d plexguide
+   ```
+4. **Use the internal addresses** in the admin panel:
+
+   | Service | Address |
+   | --- | --- |
+   | Plex | `http://plex:32400` |
+   | Sonarr | `http://sonarr:8989` |
+   | Radarr | `http://radarr:7878` |
+
+   The names must match the service names in your `docker-compose.yml`.
+
+---
+
+### Docker CLI
+
+```bash
+mkdir -p ~/plexguide/data && sudo chown 1000:1000 ~/plexguide/data
+
+docker run -d \
+  --name PlexGuide \
+  --restart unless-stopped \
+  -p 3000:3000 \
+  -e TZ=Europe/London \
+  -v ~/plexguide/data:/app/data \
+  ghcr.io/emigrante/plexguide:latest
+```
+
+Add `--network media_net` if Plex and the \*arrs run on their own Docker network. Follow the log with `docker logs -f PlexGuide`.
+
+---
+
+### Portainer, Unraid or Synology
+
+1. **Create a data folder** owned by UID 1000, e.g. `/volume1/docker/plexguide/data` (Synology) or `/mnt/user/appdata/plexguide` (Unraid):
+   ```bash
+   sudo chown 1000:1000 /volume1/docker/plexguide/data
+   ```
+2. **Create a new stack/project** (Portainer: *Stacks → Add stack → Web editor*; Synology: *Container Manager → Project → Create*) and paste the YAML from [Docker Compose](#docker-compose-recommended). Change `./data` under `volumes` to the folder from step 1.
+3. **Deploy** and open `http://<nas-ip>:3000`.
+
+To update in Portainer, open the stack and choose *Update the stack* with *Re-pull image* switched on.
+
+---
+
+### Build the image yourself
+
+For when you want to change the code or not use ghcr.io.
+
+```bash
+git clone https://github.com/Emigrante/plexguide.git
+cd plexguide
+mkdir -p data && sudo chown 1000:1000 data
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+`docker-compose.build.yml` swaps the ghcr.io image for one built locally (`plexguide:local`). The first build takes a few minutes. Update with `git pull` and the same command.
+
+---
+
+### Without Docker (Node.js)
+
+1. **Check the Node version** (22.18 or newer): `node -v`
+2. **Clone, install and build:**
+   ```bash
+   git clone https://github.com/Emigrante/plexguide.git
+   cd plexguide
+   npm ci
+   npm run build
+   ```
+3. **Start the server in production mode:**
+
+   Linux / macOS:
+   ```bash
+   NODE_ENV=production PORT=3000 TZ=Europe/London npm start
+   ```
+   Windows (PowerShell):
+   ```powershell
+   $env:NODE_ENV = "production"; $env:PORT = "3000"; npm start
+   ```
+   Settings can also go in a `.env` file in the project folder (`cp .env.example .env`); it is read automatically.
+
+   > `NODE_ENV=production` matters. Without it the server starts with demo data and demo users instead of an empty installation.
+
+4. *(Optional, Linux)* **Run it as a `systemd` service.** Create `/etc/systemd/system/plexguide.service`:
+   ```ini
+   [Unit]
+   Description=PlexGuide
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   Type=simple
+   User=plexguide
+   WorkingDirectory=/opt/plexguide
+   Environment=NODE_ENV=production
+   Environment=PORT=3000
+   Environment=TZ=Europe/London
+   ExecStart=/usr/bin/npm start
+   Restart=always
+   RestartSec=5
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+   ```bash
+   sudo useradd --system --home /opt/plexguide plexguide
+   sudo chown -R plexguide:plexguide /opt/plexguide
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now plexguide
+   sudo journalctl -u plexguide -f
+   ```
+
+---
+
+## Environment variables
+
+All are optional. With Docker Compose, put them in a `.env` file next to `docker-compose.yml` (see `.env.example`).
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `3000` | With Compose: the port on the host. Without Docker: the port the server listens on. |
+| `TZ` | `Europe/Oslo` | Time zone for the guide, logs, e-mails and dates. Set it to yours. |
+| `PLEXGUIDE_TAG` | `latest` | Which image version `docker-compose.yml` pulls, e.g. `1.1.0`. |
+| `NODE_ENV` | `production` in Docker | Must be `production` in normal use. Without it a new installation starts with demo data. |
+| `SESSION_SECRET` | *(generated)* | Encryption key for stored API keys and passwords. When empty, a random key is created in `data/.instance-secret`. **If you change it later, stored keys can no longer be read.** |
+| `PLEX_CLIENT_ID` | *(generated)* | Unique `X-Plex-Client-Identifier` for the installation. Generated as a UUID when empty. |
+| `DEMO_SEED` | `false` | `true` gives demo data in production mode too. Only applies to the very first start, when `data/store.json` does not exist. |
+
+---
+
+## Storage and data
+
+All state lives in the data folder: `/app/data` in the container, mounted to `./data` on the host.
+
+| File | Contents |
+| --- | --- |
+| `store.json` | Users, wishes, quotas, encrypted API keys and passwords, e-mail templates, logos, colour palette and settings. |
+| `.instance-secret` | The generated encryption key. **Always back it up together with `store.json`.** Without it, stored keys cannot be decrypted. |
+
+Data from older versions is upgraded automatically at start-up.
+
+---
+
+## First-time setup
+
+1. **Open the portal** at `http://<server-ip>:3000` (or your domain). A new installation is in English. Pick a language in the drop-down on the front page; it becomes the system language when the administrator account is created.
+2. **Sign in with Plex.** Click **Sign in with Plex** and approve in the window that opens. The **first** account to sign in becomes the administrator, with unlimited quota and full access.
+3. **Choose your Plex server.** Go to **Admin → Integrations**. Under *Plex Media Server* you see the servers on your account. Pick an address (`[Local LAN]`, `[Remote]` or `[Relay]`) and click **Use this one**, or enter the URL (e.g. `http://plex:32400`) and `X-Plex-Token` yourself.
+4. **Add your TMDB key.** Create a free account at [themoviedb.org](https://www.themoviedb.org/signup) and get a key under *Settings → API*. Both the short *API Key* and the long *API Read Access Token* work. Paste it under **TMDB**, click **Test connection** and tick **Enabled**.
+5. **Connect Sonarr and Radarr.** Enter the URL and API key (*Settings → General → Security → API Key*), click **Test connection** and **Load profiles**, and choose a quality profile and root folder (or leave them on *Automatic*). If you have separate 4K servers, add them under **Sonarr 4K** and **Radarr 4K** the same way. Click **Save configuration**.
+6. **Choose language, clock, guide and defaults.** Under **Admin → Settings**, set the system language, 24- or 12-hour clock, how many days ahead the guide shows, and the default quota and permissions for new users. Quotas and permissions per user are changed under **Plex Users**.
+7. *(Optional)* **Set up e-mail.** See [E-mail notifications](#e-mail-notifications).
+8. **Make it yours** under **Logo & Palette**: name, logo, watermark, favicon and e-mail logo.
+9. **Invite users.** Everyone with access to your Plex server can now open the same address and sign in with their own Plex account.
+
+**How a wish works:** The user opens **Add a wish**, picks a title, seasons and 4K if wanted, and clicks **Send wish**. The administrator gets an e-mail (if set up), sees the wish under **My wishes** and clicks **Approve** or **Decline**. When approving, a dialog lets you choose the folder (with free space per folder and a warning when space is low), quality profile and any Sonarr/Radarr tags. If the title is already there, the chosen tags are added to the ones it has. The title is then added to Sonarr/Radarr and a search is started. If Sonarr/Radarr rejects it, the error is shown and the wish can be tried again. When the file has been downloaded, the status becomes **Available**, through a webhook or the automatic check every 10 minutes, and the user is notified.
+
+---
+
+## E-mail notifications
+
+E-mail is set up under **Admin → E-mail**. Four kinds of e-mail are sent, and each can be switched on or off:
+
+| Event | Recipient |
+| --- | --- |
+| New wish | The administrator: the addresses in *Administrator recipients*, or every administrator's e-mail address when the field is empty. |
+| Wish approved | The person who made the wish |
+| Wish declined | The person who made the wish |
+| Wish available | The person who made the wish |
+
+A user's address is the e-mail address of their Plex account.
+
+### Gmail
+1. Turn on **2-step verification** for the Google account.
+2. Create an **app password** at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords).
+3. Choose **Gmail** and enter the Gmail address and the app password. Your normal password does not work. The server `smtp.gmail.com:465` is used automatically.
+
+### Your own SMTP server
+Choose **Own SMTP server** and fill in server, port, security, username, password and sender address. Common combinations are *STARTTLS* on port 587 and *SSL/TLS* on port 465.
+
+Use **Send test e-mail** to check the settings before saving.
+
+> **Note:** The test e-mail uses what is in the fields, even before you save. Wish notifications, however, are only sent when **Send e-mail** is ticked and you have pressed **Save e-mail settings**. The E-mail tab shows a warning while e-mail is switched off, and the **System Log** says why an e-mail was not sent.
+
+### Templates and macros
+The subject and content of each e-mail can be edited. Macros are written as `<name>` and replaced with values for the wish, e.g. `<username>`, `<title>`, `<seasons>`, `<release_date>`, `<available_episodes>`, `<next_episode>` and `<next_episode_time>`. The full list is shown next to the template; clicking a macro inserts it at the cursor.
+
+- `<logo>` inserts the e-mail logo. Without a separate e-mail logo, the main logo is used unless it is SVG.
+- `<cover>` inserts the title's poster. It is fetched from TMDB and attached to the e-mail, so it also shows in mail programs that block external images. The default templates include it.
+
+E-mails are written in the system language. Default templates that have not been edited follow the system language when you change it. Every macro also has a Norwegian name (e.g. `<brukernavn>`, `<hvis:…>`), and both names work in every template.
+
+Text can be shown only when a macro has a value:
+
+```
+<if:next_episode>The next episode, <next_episode>, airs <next_episode_time>.</if>
+<ifnot:next_episode>All episodes are out.</ifnot>
+```
+
+For series, `<next_episode>` is empty when all episodes are out, or when the rest of the season is released on the same day. The `<if:…>` block then disappears automatically.
+
+**Send a test of this template** sends the template filled in with example data.
+
+> Dates and times in e-mails follow the server's time zone. Set `TZ` in `.env` or `docker-compose.yml`.
+
+---
+
+## Webhooks and push notifications
+
+Go to **Admin → Webhooks & Push**. The ready-made URLs are shown there, and you can set a **webhook secret** and an **ntfy topic**.
+
+The format is:
+
+```
+http(s)://<your-address>/api/webhooks/<source>
+```
+
+| Source | URL ending | Where to add it |
+| --- | --- | --- |
+| Sonarr | `/api/webhooks/sonarr` | *Settings → Connect → + → Webhook* |
+| Radarr | `/api/webhooks/radarr` | *Settings → Connect → + → Webhook* |
+| Plex | `/api/webhooks/plex` | *Plex → Settings → Webhooks* (requires Plex Pass) |
+
+**The webhook secret is required.** Calls without the right secret are rejected with `401`. A new installation gets a random secret that is never shown, so:
+
+1. Enter your own secret in the **Webhook secret** field and save. You can create a random one with `openssl rand -hex 16`.
+2. Send it with every call, either as the header `x-webhook-secret: <secret>` or by adding `?secret=<secret>` to the URL.
+
+Sonarr/Radarr webhooks move wishes to *Downloading* (`Grab`) and *Available* (`Download`), and the guide is updated right away. Without webhooks the same happens at the automatic check every 10 minutes.
+
+Plex cannot send custom headers, so use `?secret=` there, for example:
+```
+https://media.example.com/api/webhooks/plex?secret=<secret>
+```
+
+The webhook sender must be able to reach PlexGuide. When everything runs on the same Docker network, use `http://PlexGuide:3000/api/webhooks/...` or the service name `http://plexguide:3000/...`.
+
+---
+
+## Reverse proxy and HTTPS
+
+If the portal is used outside your home network, put it behind a reverse proxy with HTTPS.
+
+### Caddy
+```caddyfile
+media.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+### Nginx
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name media.example.com;
+
+    # ssl_certificate and ssl_certificate_key go here (e.g. from Certbot)
+
+    client_max_body_size 10M;   # room for logo uploads
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+### Traefik (labels on the `plexguide` service)
+```yaml
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.plexguide.rule=Host(`media.example.com`)"
+      - "traefik.http.routers.plexguide.entrypoints=websecure"
+      - "traefik.http.routers.plexguide.tls.certresolver=letsencrypt"
+      - "traefik.http.services.plexguide.loadbalancer.server.port=3000"
+```
+
+---
+
+## Updating, backup and restore
+
+### Updating
+
+Docker does not check for new versions by itself: `docker compose up -d` uses the image that is already downloaded. To update, run on the server:
+
+```bash
+cd ~/plexguide
+docker compose pull
+docker compose up -d
+docker image prune -f   # optional: remove old image versions
+```
+Your data in `./data` is kept, and older data is upgraded automatically at start-up. Browsers that still have the old version open load the new one by themselves.
+
+> For automatic updates you can use [Watchtower](https://containrrr.dev/watchtower/). It watches `latest` and replaces the container when a new image is published.
+
+If you build it yourself: `git pull` and `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
+
+Without Docker:
+```bash
+git pull
+npm ci
+npm run build
+sudo systemctl restart plexguide
+```
+
+### Backup
+```bash
+docker compose stop
+tar -czf plexguide-backup-$(date +%F).tar.gz data
+docker compose start
+```
+The archive contains both `store.json` and `.instance-secret`.
+
+### Restore
+```bash
+docker compose down
+tar -xzf plexguide-backup-YYYY-MM-DD.tar.gz
+sudo chown -R 1000:1000 data
+docker compose up -d
+```
+
+### Starting over
+Stop the container, delete the contents of `./data` and start again. The next Plex sign-in becomes the new administrator.
+```bash
+docker compose down
+rm -rf data/* data/.instance-secret
+docker compose up -d
+```
+
+---
+
+## Troubleshooting
+
+| Problem | Solution |
+| --- | --- |
+| `no matching manifest for linux/arm/v7` | The image is built for `amd64` and `arm64`. Older 32-bit ARM (Raspberry Pi 2/3 with a 32-bit OS) is not supported; use a 64-bit OS. |
+| The container keeps restarting, or the log shows `EACCES` | The data folder is owned by `root`. Run `sudo chown -R 1000:1000 data` and `docker compose restart`. |
+| `port is already allocated` / `EADDRINUSE` | Port 3000 is in use. Set `PORT=3001` (or another free port) in `.env` and run `docker compose up -d`. |
+| Cannot reach Plex, Sonarr or Radarr from the container | `localhost` inside the container is the container itself. Use the host's LAN IP (e.g. `http://192.168.1.50:32400`), or put the services on the same Docker network ([see above](#next-to-plex-and-the-arrs-in-an-existing-docker-composeyml)). |
+| The Plex sign-in does not open a window | The browser is blocking pop-ups. Allow pop-ups for the address and try again. |
+| The portal shows demo titles and the user `henrik_admin` | The installation was started without `NODE_ENV=production`, or with `DEMO_SEED=true`. Stop it, empty `data/` and start again with the right setting. |
+| Stored API keys stop working after moving or restoring | `.instance-secret` is missing, or `SESSION_SECRET` was changed. Restore the file from a backup, or enter the keys again. |
+| Webhooks answer `401 Invalid webhook secret` | The secret is missing or wrong. Set your own under **Admin → Webhooks & Push** and send it as described in [Webhooks and push notifications](#webhooks-and-push-notifications). |
+| The server stops with `Could not read or create the encryption key` | The data folder is not writable. Run `sudo chown -R 1000:1000 data` (Docker) or give the service user ownership of the folder. |
+| `npm start` fails with `Unknown file extension ".ts"` | Node is older than 22.18. Upgrade Node. |
+
+Useful commands:
+```bash
+docker logs -f PlexGuide              # live log
+docker ps --filter name=PlexGuide     # status and health
+docker exec -it PlexGuide sh          # shell inside the container
+curl http://localhost:3000/api/health # health check
+```
+
+---
+
+## Development
+
+```bash
+git clone https://github.com/Emigrante/plexguide.git
+cd plexguide
+npm install
+npm run dev
+```
+
+`npm run dev` starts the server with Vite and hot reload on `http://localhost:3000`. In development mode a new installation starts with demo data and a signed-in test user, so you can click around without Plex. The guide shows demo data until Sonarr and Radarr are set up.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server with demo data and hot reload. |
+| `npm run lint` | Type check with TypeScript. |
+| `npm run build` | Builds the web interface into `dist/`. |
+| `npm start` | Starts the server (use `NODE_ENV=production` in production). |
+
+> The development server and production use the same `data/` folder when run from the same directory. Delete `data/` before testing a clean production installation locally.
+
+**Translations** live in `src/i18n/` (the app and admin panel), `server/i18n.ts` (messages from the server) and `src/utils/emailTemplate.ts` (e-mail templates and macros). A new language needs an entry in each of them.
+
+Contributions are welcome. Open an issue first for larger changes, and work against the `utvikling` branch; `main` is what gets released.
+
+---
+
+## Versions and releases
+
+The running version is shown at the bottom of the **admin panel**, e.g. `PlexGuide v1.1.0 · commit 1a2b3c4 · built 1 Dec 2026`, and in `/api/health`:
+
+```bash
+curl http://localhost:3000/api/health
+# {"status":"ok", "version":"1.1.0", "commit":"1a2b3c4", "buildDate":"2026-12-01T00:20:00Z", ...}
+```
+
+The commit links to the change on GitHub, so you can see exactly which code the server runs.
+
+Every push to `main` runs the GitHub Actions workflow **Docker image** (`.github/workflows/docker-publish.yml`), which:
+
+1. **Raises the version automatically.** The last number of the previous version goes up (`v1.1.0` → `v1.1.1` …), and the new version is saved as a tag on GitHub.
+2. **Builds the image** for `amd64` and `arm64`, with version, commit and build date included.
+3. **Publishes** it as `ghcr.io/emigrante/plexguide:latest`, `:1.1.1`, `:1.1` and `:1`.
+
+**Bigger version jumps:** Raise `"version"` in `package.json` (e.g. `1.2.0` or `2.0.0`). The next push to `main` uses that number and continues from there. A lower number than the latest version is ignored, so the version never goes backwards. A tag pushed by hand (`git tag v1.2.0 && git push origin v1.2.0`) is used as is.
+
+**Pinning your server to a version:** Set `PLEXGUIDE_TAG=1.1.0` in `.env` next to `docker-compose.yml`. With `PLEXGUIDE_TAG=1.1` you get bug fixes (`1.1.x`) when you run `docker compose pull`, but not new minor versions.
+
+---
+
+## Acknowledgements
+
+- Metadata, posters and localized titles come from [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+- PlexGuide is an independent project and is not affiliated with or endorsed by Plex, Inc., Sonarr or Radarr.
+
+---
+
+## License
+
+PlexGuide is made by **Emigrante** and licensed under the [MIT License](../LICENSE).
+
+Copyright (c) 2026 Emigrante
