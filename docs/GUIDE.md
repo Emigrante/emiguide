@@ -6,7 +6,7 @@ Everything about installing, configuring and running PlexGuide. For a short over
 
 The front page shows what is coming to your server over the next days: new episodes, premieres, season and series finales, and digital movie releases. **Upcoming movies** lists movies waiting for a digital release. Under **Add a wish**, users browse popular titles that are not on the server yet and can request them. The administrator approves a wish and it goes straight into Sonarr or Radarr.
 
-The Docker image is built automatically and published to the GitHub Container Registry: **`ghcr.io/emigrante/plexguide`** (`amd64` and `arm64`).
+The Docker image is built automatically and published to the GitHub Container Registry: **`ghcr.io/emigrante/plexguide`** (`amd64`/x64).
 
 > **Beta:** PlexGuide is in public beta. It is in daily use, but expect rough edges. Please report bugs and ideas under [Issues](https://github.com/Emigrante/plexguide/issues).
 
@@ -77,7 +77,7 @@ The Docker image is built automatically and published to the GitHub Container Re
 
 **For Docker:**
 - Docker Engine and Docker Compose v2 (`docker --version`, `docker compose version`).
-- The image is available for `amd64` (regular PCs and servers) and `arm64` (Raspberry Pi 4/5, many newer NAS devices).
+- The image is built for `amd64`/x64 only (regular PCs, servers and x64 NAS devices). ARM devices such as Raspberry Pi are not supported.
 
 **Without Docker:**
 - **Node.js 22.18 or newer** and `npm`. The server runs TypeScript directly (`node server.ts`), which older Node versions cannot do.
@@ -530,7 +530,7 @@ docker compose up -d
 
 | Problem | Solution |
 | --- | --- |
-| `no matching manifest for linux/arm/v7` | The image is built for `amd64` and `arm64`. Older 32-bit ARM (Raspberry Pi 2/3 with a 32-bit OS) is not supported; use a 64-bit OS. |
+| `no matching manifest for linux/arm64` (or `linux/arm/v7`) | The image is built for `amd64`/x64 only. ARM devices such as Raspberry Pi are not supported. |
 | The container keeps restarting, or the log shows `EACCES` | The data folder is owned by `root`. Run `sudo chown -R 1000:1000 data` and `docker compose restart`. |
 | `port is already allocated` / `EADDRINUSE` | Port 3000 is in use. Set `PORT=3001` (or another free port) in `.env` and run `docker compose up -d`. |
 | Cannot reach Plex, Sonarr or Radarr from the container | `localhost` inside the container is the container itself. Use the host's LAN IP (e.g. `http://192.168.1.50:32400`), or put the services on the same Docker network ([see above](#next-to-plex-and-the-arrs-in-an-existing-docker-composeyml)). |
@@ -591,7 +591,7 @@ The commit links to the change on GitHub, so you can see exactly which code the 
 Every push to `main` runs the GitHub Actions workflow **Docker image** (`.github/workflows/docker-publish.yml`), which:
 
 1. **Raises the version automatically.** The last number of the previous version goes up (`v1.1.0` → `v1.1.1` …), and the new version is saved as a tag on GitHub.
-2. **Builds the image** for `amd64` and `arm64`, with version, commit and build date included.
+2. **Builds the image** for `amd64`, with version, commit and build date included.
 3. **Publishes** it as `ghcr.io/emigrante/plexguide:latest`, `:1.1.1`, `:1.1` and `:1`.
 
 **Bigger version jumps:** Raise `"version"` in `package.json` (e.g. `1.2.0` or `2.0.0`). The next push to `main` uses that number and continues from there. A lower number than the latest version is ignored, so the version never goes backwards. A tag pushed by hand (`git tag v1.2.0 && git push origin v1.2.0`) is used as is.

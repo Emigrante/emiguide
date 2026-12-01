@@ -11,7 +11,7 @@
   <a href="https://github.com/Emigrante/plexguide/releases"><img src="https://img.shields.io/github/v/tag/Emigrante/plexguide?label=version&sort=semver" alt="Version"></a>
   <a href="https://github.com/Emigrante/plexguide/actions/workflows/docker-publish.yml"><img src="https://github.com/Emigrante/plexguide/actions/workflows/docker-publish.yml/badge.svg" alt="Docker image"></a>
   <a href="https://github.com/Emigrante/plexguide/pkgs/container/plexguide"><img src="https://img.shields.io/badge/ghcr.io-emigrante%2Fplexguide-2496ED?logo=docker&logoColor=white" alt="Docker image on ghcr.io"></a>
-  <img src="https://img.shields.io/badge/platform-amd64%20%7C%20arm64-555" alt="amd64 | arm64">
+  <img src="https://img.shields.io/badge/platform-amd64-555" alt="amd64">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Emigrante/plexguide" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/status-beta-orange" alt="Beta">
 </p>
