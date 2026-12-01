@@ -573,7 +573,7 @@ npm run dev
 
 **Translations** live in `src/i18n/` (the app and admin panel), `server/i18n.ts` (messages from the server) and `src/utils/emailTemplate.ts` (e-mail templates and macros). A new language needs an entry in each of them.
 
-Contributions are welcome. Open an issue first for larger changes, and work against the `utvikling` branch; `main` is what gets released.
+Contributions are welcome. Open an issue first for larger changes, and open pull requests against `main`.
 
 ---
 

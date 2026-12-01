@@ -137,7 +137,7 @@ npm run dev      # http://localhost:3000, with demo data and a signed-in test us
 npm run lint     # type check
 ```
 
-Work against the `utvikling` branch; `main` is what gets released. Translations live in `src/i18n/`, `server/i18n.ts` and `src/utils/emailTemplate.ts`. See [Development](docs/GUIDE.md#development) for more.
+Open pull requests against `main`. Translations live in `src/i18n/`, `server/i18n.ts` and `src/utils/emailTemplate.ts`. See [Development](docs/GUIDE.md#development) for more.
 
 ## Acknowledgements
 
