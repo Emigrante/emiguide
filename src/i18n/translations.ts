@@ -173,6 +173,8 @@ export interface TranslationDict {
   approveDefault: string;
   approveExistingNote: string;
   approveLowSpace: string;
+  approveTags: string;
+  approveNoTags: string;
   settingsQuotaMovies: string;
   settingsQuotaSeries: string;
   settingsQuotaHelp: string;
@@ -339,6 +341,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     approveDefault: 'standard',
     approveExistingNote: 'Finnes serien allerede på serveren, beholdes mappen den ligger i, og bare de valgte sesongene legges til.',
     approveLowSpace: 'Lite ledig plass',
+    approveTags: 'Tagger',
+    approveNoTags: 'Ingen tagger er laget i {app} ennå.',
     settingsQuotaMovies: 'Standard filmkvote',
     settingsQuotaSeries: 'Standard seriekvote',
     settingsQuotaHelp: 'Gjelder nye brukere. Kvoten for eksisterende brukere endres under Plex-brukere.',
@@ -503,6 +507,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     approveDefault: 'standard',
     approveExistingNote: 'Finns serien redan på servern behålls mappen den ligger i, och bara de valda säsongerna läggs till.',
     approveLowSpace: 'Lite ledigt utrymme',
+    approveTags: 'Taggar',
+    approveNoTags: 'Inga taggar har skapats i {app} ännu.',
     settingsQuotaMovies: 'Standard filmkvot',
     settingsQuotaSeries: 'Standard seriekvot',
     settingsQuotaHelp: 'Gäller nya användare. Kvoten för befintliga användare ändras under Plex-användare.',
@@ -667,6 +673,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     approveDefault: 'standard',
     approveExistingNote: 'Findes serien allerede på serveren, beholdes mappen den ligger i, og kun de valgte sæsoner tilføjes.',
     approveLowSpace: 'Lidt ledig plads',
+    approveTags: 'Tags',
+    approveNoTags: 'Der er ikke oprettet tags i {app} endnu.',
     settingsQuotaMovies: 'Standard filmkvote',
     settingsQuotaSeries: 'Standard seriekvote',
     settingsQuotaHelp: 'Gælder nye brugere. Kvoten for eksisterende brugere ændres under Plex-brugere.',
@@ -831,6 +839,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     approveDefault: 'oletus',
     approveExistingNote: 'Jos sarja on jo palvelimella, se pysyy nykyisessä kansiossaan ja vain valitut kaudet lisätään.',
     approveLowSpace: 'Vähän vapaata tilaa',
+    approveTags: 'Tunnisteet',
+    approveNoTags: 'Palvelussa {app} ei ole vielä tunnisteita.',
     settingsQuotaMovies: 'Oletuselokuvakiintiö',
     settingsQuotaSeries: 'Oletussarjakiintiö',
     settingsQuotaHelp: 'Koskee uusia käyttäjiä. Nykyisten käyttäjien kiintiötä muutetaan kohdassa Plex-käyttäjät.',
@@ -995,6 +1005,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     approveDefault: 'default',
     approveExistingNote: 'If the series is already on the server, it stays in its current folder and only the chosen seasons are added.',
     approveLowSpace: 'Low free space',
+    approveTags: 'Tags',
+    approveNoTags: 'No tags have been created in {app} yet.',
     settingsQuotaMovies: 'Default movie quota',
     settingsQuotaSeries: 'Default series quota',
     settingsQuotaHelp: 'Applies to new users. Change existing users under Plex Users.',

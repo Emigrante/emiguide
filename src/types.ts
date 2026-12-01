@@ -186,6 +186,8 @@ export interface IntegrationsPublicView {
 export interface ArrOptions {
   qualityProfiles: Array<{ id: number; name: string }>;
   rootFolders: Array<{ path: string; freeSpace?: number; totalSpace?: number }>;
+  /** Tags defined in Sonarr/Radarr. */
+  tags: Array<{ id: number; label: string }>;
   /** What the admin panel has chosen as default (empty = the first one). */
   defaults?: { qualityProfileId?: number; rootFolder?: string };
 }

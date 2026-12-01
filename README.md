@@ -373,7 +373,7 @@ Data fra eldre versjoner oppgraderes automatisk ved oppstart.
 8. **Tilpass utseendet** under **Logo & Fargepalett**: navn, logo, vannmerke, favicon og e-postlogo.
 9. **Inviter brukere.** Alle med tilgang til Plex-serveren din kan nå åpne samme adresse og logge inn med sin egen Plex-konto.
 
-**Slik fungerer et ønske:** Brukeren åpner **Legg til ønske**, velger en tittel, eventuelt sesonger og 4K, og klikker **Send ønske**. Administrator får e-post (hvis det er satt opp), ser ønsket under **Mine ønsker** og klikker **Godkjenn** eller **Avslå**. Ved godkjenning åpnes et vindu der du velger mappen tittelen skal lagres i (med ledig plass per mappe, og varsel ved lite plass) og kvalitetsprofil. Tittelen legges da inn i Sonarr/Radarr og søk startes. Hvis Sonarr/Radarr avviser den, vises feilmeldingen, og ønsket kan prøves igjen. Når filen er lastet ned, blir status **Tilgjengelig**, via webhook eller automatisk sjekk hvert 10. minutt, og brukeren får beskjed.
+**Slik fungerer et ønske:** Brukeren åpner **Legg til ønske**, velger en tittel, eventuelt sesonger og 4K, og klikker **Send ønske**. Administrator får e-post (hvis det er satt opp), ser ønsket under **Mine ønsker** og klikker **Godkjenn** eller **Avslå**. Ved godkjenning åpnes et vindu der du velger mappen tittelen skal lagres i (med ledig plass per mappe, og varsel ved lite plass), kvalitetsprofil og eventuelle tagger fra Sonarr/Radarr. Finnes tittelen der fra før, legges de valgte taggene til de den allerede har. Tittelen legges da inn i Sonarr/Radarr og søk startes. Hvis Sonarr/Radarr avviser den, vises feilmeldingen, og ønsket kan prøves igjen. Når filen er lastet ned, blir status **Tilgjengelig**, via webhook eller automatisk sjekk hvert 10. minutt, og brukeren får beskjed.
 
 ---
 

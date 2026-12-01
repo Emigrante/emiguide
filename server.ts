@@ -998,15 +998,17 @@ async function startServer() {
   app.post('/api/admin/requests/:id/status', async (req, res) => {
     const db = loadStore();
     if (!requireAdmin(req, res, db)) return;
-    const { status, rootFolder, qualityProfileId } = req.body as {
+    const { status, rootFolder, qualityProfileId, tags } = req.body as {
       status?: RequestStatus;
       rootFolder?: string;
       qualityProfileId?: number;
+      tags?: unknown;
     };
-    // Folder and quality picked in the approve dialog (otherwise the admin panel defaults are used).
+    // Folder, quality and tags picked in the approve dialog (otherwise the admin panel defaults are used).
     const choice = {
       rootFolder: typeof rootFolder === 'string' && rootFolder.trim() ? rootFolder.trim() : undefined,
       qualityProfileId: Number(qualityProfileId) || undefined,
+      tags: Array.isArray(tags) ? tags.map(Number).filter((n) => Number.isInteger(n) && n > 0) : undefined,
     };
     const reqRecord = db.requests.find((r) => r.id === req.params.id);
     if (!reqRecord) {

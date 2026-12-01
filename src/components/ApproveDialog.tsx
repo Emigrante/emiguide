@@ -6,6 +6,7 @@ import { fill, localeFor, type TranslationDict } from '../i18n/translations';
 export interface ApproveChoice {
   rootFolder?: string;
   qualityProfileId?: number;
+  tags?: number[];
 }
 
 /** "1,2 TB" / "850 GB" in the user's language. */
@@ -24,7 +25,7 @@ function formatBytes(bytes: number, lang: LanguageCode): string {
 /** Below this the folder is marked as low on space. */
 const LOW_SPACE_BYTES = 50 * 1024 ** 3;
 
-/** Pick the root folder (with free space) and quality profile before a wish is sent to Sonarr/Radarr. */
+/** Pick the root folder (with free space), quality profile and tags before a wish is sent to Sonarr/Radarr. */
 export const ApproveDialog: React.FC<{
   request: MediaRequest;
   language: LanguageCode;
@@ -38,6 +39,9 @@ export const ApproveDialog: React.FC<{
   const [error, setError] = useState<string | null>(null);
   const [rootFolder, setRootFolder] = useState('');
   const [qualityProfileId, setQualityProfileId] = useState<number | ''>('');
+  const [tags, setTags] = useState<number[]>([]);
+  const toggleTag = (id: number) => setTags((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const appName = request.mediaType === 'movie' ? 'Radarr' : 'Sonarr';
 
   useEffect(() => {
     let cancelled = false;
@@ -162,6 +166,34 @@ export const ApproveDialog: React.FC<{
                 ))}
               </select>
             </div>
+            <div>
+              <p className="mb-1.5 block text-xs text-slate-400">{t.approveTags}</p>
+              {options.tags.length === 0 ? (
+                <p className="text-xs text-slate-500">{fill(t.approveNoTags, { app: appName })}</p>
+              ) : (
+                <div className="flex flex-wrap gap-2" role="group" aria-label={t.approveTags}>
+                  {options.tags.map((tag) => {
+                    const on = tags.includes(tag.id);
+                    return (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggleTag(tag.id)}
+                        className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                          on
+                            ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/15 text-white'
+                            : 'border-white/[0.12] bg-[#0B0F17] text-slate-300 hover:border-white/25'
+                        }`}
+                      >
+                        {on && <Check className="h-3 w-3" />}
+                        {tag.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
             {request.mediaType === 'series' && (
               <p className="text-xs text-slate-400 leading-relaxed">{t.approveExistingNote}</p>
             )}
@@ -179,7 +211,7 @@ export const ApproveDialog: React.FC<{
           <button
             type="button"
             disabled={!options || !rootFolder}
-            onClick={() => void onApprove({ rootFolder, qualityProfileId: qualityProfileId || undefined })}
+            onClick={() => void onApprove({ rootFolder, qualityProfileId: qualityProfileId || undefined, tags })}
             className="inline-flex items-center gap-2 rounded-lg px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-45"
             style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
           >

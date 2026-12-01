@@ -79,11 +79,12 @@ function diskFor(folder: string, disks: Array<{ path: string; totalSpace?: numbe
 
 export async function getArrOptions(db: StoredDatabase, service: ArrServiceKey): Promise<ArrOptions> {
   const ep = db.integrations[service];
-  const [profiles, folders, disks] = await Promise.all([
+  const [profiles, folders, disks, tags] = await Promise.all([
     arrFetch<Array<{ id: number; name: string }>>(ep, '/api/v3/qualityprofile'),
     arrFetch<Array<{ path: string; freeSpace?: number }>>(ep, '/api/v3/rootfolder'),
     // Only used for "free of total"; an older server without it still works.
     arrFetch<Array<{ path: string; freeSpace?: number; totalSpace?: number }>>(ep, '/api/v3/diskspace').catch(() => []),
+    arrFetch<Array<{ id: number; label: string }>>(ep, '/api/v3/tag').catch(() => []),
   ]);
   return {
     qualityProfiles: profiles.map((p) => ({ id: p.id, name: p.name })),
@@ -92,6 +93,7 @@ export async function getArrOptions(db: StoredDatabase, service: ArrServiceKey):
       freeSpace: f.freeSpace,
       totalSpace: diskFor(f.path, disks)?.totalSpace,
     })),
+    tags: tags.map((t) => ({ id: t.id, label: t.label })).sort((a, b) => a.label.localeCompare(b.label)),
     defaults: {
       qualityProfileId: Number(ep.extra.qualityProfileId) || undefined,
       rootFolder: String(ep.extra.rootFolder || '') || undefined,
@@ -102,6 +104,8 @@ export async function getArrOptions(db: StoredDatabase, service: ArrServiceKey):
 export interface AddTargetChoice {
   rootFolder?: string;
   qualityProfileId?: number;
+  /** Sonarr/Radarr tag ids to put on the title. */
+  tags?: number[];
 }
 
 /**
@@ -117,6 +121,8 @@ async function resolveAddTarget(db: StoredDatabase, service: ArrServiceKey, choi
   if (choice.qualityProfileId && !options.qualityProfiles.some((p) => p.id === choice.qualityProfileId)) {
     throw new Error(`Kvalitetsprofilen finnes ikke lenger i ${service}`);
   }
+  const unknownTag = (choice.tags || []).find((id) => !options.tags.some((t) => t.id === id));
+  if (unknownTag !== undefined) throw new Error(`En valgt tagg finnes ikke lenger i ${service}`);
   const profileId = choice.qualityProfileId || Number(ep.extra.qualityProfileId) || options.qualityProfiles[0]?.id;
   const rootFolder = choice.rootFolder || String(ep.extra.rootFolder || '') || options.rootFolders[0]?.path;
   if (!profileId) throw new Error('Fant ingen kvalitetsprofil på serveren');
@@ -223,11 +229,17 @@ export function getLibraryIndex(db: StoredDatabase): Promise<LibraryIndex> {
 
 // --- Adding requested titles ------------------------------------------------
 
-type ArrMovie = Record<string, unknown> & { id?: number; monitored?: boolean };
+/** Existing tags plus the newly chosen ones, without duplicates. */
+function mergeTags(existing: number[] | undefined, added: number[] | undefined): number[] {
+  return [...new Set([...(existing || []), ...(added || [])])];
+}
+
+type ArrMovie = Record<string, unknown> & { id?: number; monitored?: boolean; tags?: number[] };
 type ArrSeries = Record<string, unknown> & {
   id?: number;
   monitored?: boolean;
   seasons?: Array<{ seasonNumber: number; monitored: boolean }>;
+  tags?: number[];
 };
 
 export async function addMovie(
@@ -240,8 +252,12 @@ export async function addMovie(
   const existing = await arrFetch<ArrMovie[]>(ep, `/api/v3/movie?tmdbId=${tmdbId}`);
   if (existing[0]?.id) {
     const movie = existing[0];
-    if (!movie.monitored) {
-      await arrFetch(ep, `/api/v3/movie/${movie.id}`, { method: 'PUT', body: JSON.stringify({ ...movie, monitored: true }) });
+    const tags = mergeTags(movie.tags, choice.tags);
+    if (!movie.monitored || tags.length !== (movie.tags || []).length) {
+      await arrFetch(ep, `/api/v3/movie/${movie.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...movie, monitored: true, tags }),
+      });
     }
     await arrFetch(ep, '/api/v3/command', {
       method: 'POST',
@@ -258,6 +274,7 @@ export async function addMovie(
       ...lookup,
       qualityProfileId: profileId,
       rootFolderPath: rootFolder,
+      tags: choice.tags || [],
       monitored: true,
       minimumAvailability: 'released',
       addOptions: { searchForMovie: true },
@@ -282,6 +299,7 @@ export async function addSeries(
     const updated = {
       ...series,
       monitored: true,
+      tags: mergeTags(series.tags, choice.tags),
       seasons: (series.seasons || []).map((s) => ({ ...s, monitored: s.monitored || wanted(s.seasonNumber) })),
     };
     await arrFetch(ep, `/api/v3/series/${series.id}`, { method: 'PUT', body: JSON.stringify(updated) });
@@ -316,6 +334,7 @@ export async function addSeries(
       qualityProfileId: profileId,
       ...(languageProfileId ? { languageProfileId } : {}),
       rootFolderPath: rootFolder,
+      tags: choice.tags || [],
       seasonFolder: true,
       monitored: true,
       seasons: (lookup.seasons || []).map((s) => ({ ...s, monitored: wanted(s.seasonNumber) })),
