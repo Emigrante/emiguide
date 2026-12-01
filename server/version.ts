@@ -36,3 +36,18 @@ export const APP_INFO: AppInfo = {
   commit: (process.env.APP_COMMIT || '').trim().slice(0, 7) || readGitCommit(),
   buildDate: (process.env.BUILD_DATE || '').trim() || null,
 };
+
+/**
+ * Name of the main script in the built frontend (e.g. "index-B2x9.js"). It changes with every build,
+ * so the browser can compare it with the script it is running and reload when the app was updated.
+ * Null when running with the Vite dev server.
+ */
+export function frontendBuild(): string | null {
+  if (process.env.NODE_ENV !== 'production') return null;
+  try {
+    const html = fs.readFileSync(path.resolve(process.cwd(), 'dist', 'index.html'), 'utf8');
+    return /\/assets\/(index-[\w-]+\.js)/.exec(html)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}

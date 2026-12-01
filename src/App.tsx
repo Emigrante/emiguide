@@ -47,6 +47,23 @@ function storedLanguage(): LanguageCode | null {
   return saved && TRANSLATIONS[saved] ? saved : null;
 }
 
+/**
+ * After an update the server may have a newer frontend than the one this tab loaded (from the browser
+ * cache or a proxy). Compare the server's main script with ours and reload once to get the new app.
+ */
+function reloadIfOutdated(serverBuild: string | null | undefined): boolean {
+  if (!serverBuild) return false;
+  const running = Array.from(document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'))
+    .map((s) => s.src.split('/').pop() || '')
+    .find((name) => name.startsWith('index-'));
+  if (!running || running === serverBuild) return false;
+  const key = 'plexguide-reloaded-for';
+  if (sessionStorage.getItem(key) === serverBuild) return false; // already tried; don't loop
+  sessionStorage.setItem(key, serverBuild);
+  window.location.reload();
+  return true;
+}
+
 export default function App() {
   const [loading, setLoading] = useState(true);
   const [activeView, setActiveView] = useState<ActiveView>('guide');
@@ -136,6 +153,7 @@ export default function App() {
       const res = await fetch('/api/bootstrap', { headers: requestHeaders() });
       if (!res.ok) return;
       const data = (await res.json()) as BootstrapPayload;
+      if (reloadIfOutdated(data.appInfo.frontendBuild)) return;
       setCurrentUser(data.currentUser);
       setOwnerClaimed(data.ownerClaimed);
       setDiscoveredPlexServers(data.discoveredPlexServers || []);
@@ -157,6 +175,13 @@ export default function App() {
 
   useEffect(() => {
     void fetchBootstrap();
+  }, [fetchBootstrap]);
+
+  // Coming back to a tab that was left open: pick up new data, and a new app version if the server was updated.
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === 'visible' && void fetchBootstrap();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [fetchBootstrap]);
 
   const handleChangeLanguage = async (newLang: LanguageCode | null) => {

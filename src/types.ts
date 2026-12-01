@@ -207,7 +207,7 @@ export interface BootstrapPayload {
   branding: BrandingConfig;
   settings: SystemSettings;
   /** Running version, shown in the admin panel. */
-  appInfo: { version: string; commit: string | null; buildDate: string | null };
+  appInfo: { version: string; commit: string | null; buildDate: string | null; frontendBuild?: string | null };
   capabilities: {
     tmdb: boolean;
     sonarr: boolean;

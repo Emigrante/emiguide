@@ -31,7 +31,7 @@ import { applyEmailPatch, emailLogo, requestMacroValues, sendEmail, sendRequestE
 import { canRequest, mergePermissions, mergeQuota, publicUser, quotaRemaining } from './server/quota.ts';
 import { buildGuide } from './server/guide.ts';
 import { buildUpcoming } from './server/upcoming.ts';
-import { APP_INFO } from './server/version.ts';
+import { APP_INFO, frontendBuild } from './server/version.ts';
 import { clearCache } from './server/http.ts';
 import {
   createNotificationForRequestEvent,
@@ -166,6 +166,12 @@ async function startServer() {
     res.send(Buffer.from(match[2], 'base64'));
   });
 
+  // API answers are always fresh; routes that may be cached (images) set their own header afterwards.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
   app.get('/api/bootstrap', (req, res) => {
     const db = loadStore();
     const currentUser = req.query.auto === '0' ? getSessionUser(req, db) : getEffectiveUser(req, db);
@@ -181,7 +187,7 @@ async function startServer() {
       branding: db.branding,
       settings: db.settings,
       capabilities: capabilities(db),
-      appInfo: APP_INFO,
+      appInfo: { ...APP_INFO, frontendBuild: frontendBuild() },
       requests: isAdmin ? db.requests : currentUser ? db.requests.filter((r) => r.userId === currentUser.id) : [],
       notifications: userNotifications,
       users: isAdmin ? db.users.map((u) => publicUser(db, u)) : [],
@@ -1220,8 +1226,21 @@ async function startServer() {
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
+      // Built files in /assets have a content hash in their name and never change, so they can be cached
+      // for good. index.html points at the current ones and must never be cached, or a browser or proxy
+      // keeps showing the old app after an update.
+      app.use(
+        express.static(distDir, {
+          index: false,
+          setHeaders: (res, filePath) => {
+            if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+              res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            }
+          },
+        })
+      );
       app.get('*', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-store, must-revalidate');
         res.sendFile(path.join(distDir, 'index.html'));
       });
     }
