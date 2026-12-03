@@ -12,6 +12,7 @@ import {
   type StreamingProvider,
   type TmdbKind,
 } from '../src/utils/discoverFilters.ts';
+import { traktListIds } from './trakt.ts';
 
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 const IMAGE_BASE = 'https://image.tmdb.org/t/p';
@@ -445,27 +446,73 @@ export async function discoverTitles(
   const genre = findGenre(opts.genre);
   const kinds = wanted.filter((k) => listKinds.includes(k) && (!genre || genreKinds(genre).includes(k)));
   if (kinds.length === 0) return { items: [], page: opts.page, totalPages: 0 };
-  const lists = await Promise.all(kinds.map((k) => fetchList(db, k, opts)));
-  const perKind = lists.map((list, i) => {
-    const type: MediaType = kinds[i] === 'movie' ? 'movie' : 'series';
-    const raw = list.results.filter((r) => !r.adult);
-    return { raw, items: raw.map((r) => toDiscoverItem(r, type, opts.lang)) };
-  });
+  const perKind = await Promise.all(
+    kinds.map((k) => (findList(opts.list)?.trakt ? traktKind(db, k, opts) : tmdbKind(db, k, opts)))
+  );
   // Interleave movie, series, movie, series … so "Alle" shows both from the top.
-  const raw: TmdbListResult[] = [];
+  const raw: Array<TmdbListResult | null> = [];
   const items: DiscoverItem[] = [];
   const longest = Math.max(...perKind.map((p) => p.items.length));
   for (let i = 0; i < longest; i++) {
     for (const p of perKind) {
       if (p.items[i]) {
         items.push(p.items[i]);
-        raw.push(p.raw[i]);
+        raw.push(p.raw ? p.raw[i] : null);
       }
     }
   }
-  await improveTitles(db, items, raw, opts.lang);
-  const totalPages = Math.min(500, Math.max(...lists.map((l) => l.total_pages)));
+  // Trakt titles come from the details lookup and are already in the right language.
+  const fromLists = items.filter((_, i) => raw[i]);
+  await improveTitles(db, fromLists, raw.filter((r): r is TmdbListResult => Boolean(r)), opts.lang);
+  const totalPages = Math.min(500, Math.max(...perKind.map((p) => p.totalPages)));
   return { items, page: opts.page, totalPages };
+}
+
+interface KindPage {
+  /** The TMDB list rows behind `items`, or null when they came from elsewhere (Trakt). */
+  raw: TmdbListResult[] | null;
+  items: DiscoverItem[];
+  totalPages: number;
+}
+
+async function tmdbKind(db: StoredDatabase, kind: TmdbKind, opts: DiscoverOptions): Promise<KindPage> {
+  const list = await fetchList(db, kind, opts);
+  const type: MediaType = kind === 'movie' ? 'movie' : 'series';
+  const raw = list.results.filter((r) => !r.adult);
+  return { raw, items: raw.map((r) => toDiscoverItem(r, type, opts.lang)), totalPages: list.total_pages };
+}
+
+/** A weekly Trakt list, with posters, titles and ratings from TMDB. */
+async function traktKind(db: StoredDatabase, kind: TmdbKind, opts: DiscoverOptions): Promise<KindPage> {
+  const genre = findGenre(opts.genre);
+  const { ids, totalPages } = await traktListIds(db, kind, opts.list === 'trakt_collected' ? 'collected' : 'watched', {
+    page: opts.page,
+    genres: genre?.trakt,
+    // Trakt language codes; Norwegian is "no".
+    languages: opts.nordic ? 'no,sv,da' : genre?.originalLanguage,
+  });
+  const type: MediaType = kind === 'movie' ? 'movie' : 'series';
+  const details = await mapLimit(ids, 6, async (id) => {
+    try {
+      return await getDetails(db, type, id, opts.lang);
+    } catch {
+      return null; // removed from TMDB: skip it
+    }
+  });
+  const items = details
+    .filter((d): d is NonNullable<typeof d> => Boolean(d))
+    .map((d) => ({
+      tmdbId: d.tmdbId,
+      type,
+      title: d.title,
+      originalTitle: d.originalTitle,
+      year: d.year,
+      overview: d.overview,
+      posterUrl: d.posterUrl,
+      backdropUrl: d.backdropUrl,
+      rating: d.rating,
+    }));
+  return { raw: null, items, totalPages };
 }
 
 interface TmdbProvider {

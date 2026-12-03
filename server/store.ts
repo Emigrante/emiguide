@@ -64,6 +64,7 @@ export interface StoredDatabase {
   integrations: {
     plex: StoredIntegrationEndpoint;
     tmdb: StoredIntegrationEndpoint;
+    trakt: StoredIntegrationEndpoint;
     sonarr: StoredIntegrationEndpoint;
     sonarr4k: StoredIntegrationEndpoint;
     radarr: StoredIntegrationEndpoint;
@@ -256,6 +257,7 @@ function createSeedStore(): StoredDatabase {
         clientId: process.env.PLEX_CLIENT_ID || crypto.randomUUID(),
       }),
       tmdb: emptyEndpoint(),
+      trakt: emptyEndpoint(),
       sonarr: emptyEndpoint(),
       sonarr4k: emptyEndpoint(),
       radarr: emptyEndpoint(),
@@ -349,7 +351,7 @@ function migrateStore(raw: Record<string, unknown>): StoredDatabase {
   syncDefaultEmailTemplates(db);
 
   // Integrations: add new endpoints, drop Overseerr (requests now go straight to Sonarr/Radarr).
-  for (const key of ['tmdb', 'sonarr', 'sonarr4k', 'radarr', 'radarr4k'] as const) {
+  for (const key of ['tmdb', 'trakt', 'sonarr', 'sonarr4k', 'radarr', 'radarr4k'] as const) {
     if (!db.integrations[key]) db.integrations[key] = emptyEndpoint();
     // Older versions stored a Norwegian placeholder; the panel now shows its own text.
     if (db.integrations[key].lastMessage === 'Ikke konfigurert') db.integrations[key].lastMessage = '';
@@ -498,6 +500,7 @@ export function toPublicIntegrations(db: StoredDatabase): IntegrationsPublicView
   return {
     plex: mapEndpoint(db.integrations.plex),
     tmdb: mapEndpoint(db.integrations.tmdb),
+    trakt: mapEndpoint(db.integrations.trakt),
     sonarr: mapEndpoint(db.integrations.sonarr),
     sonarr4k: mapEndpoint(db.integrations.sonarr4k),
     radarr: mapEndpoint(db.integrations.radarr),

@@ -53,6 +53,7 @@ The Docker image is built automatically and published to the GitHub Container Re
   - **Streaming service:** only titles on Netflix, HBO Max, Disney+, Prime Video, Viaplay, Apple TV, SkyShowtime and others, including national services such as NRK TV, TV 2 Play, SVT Play, DRTV and Yle Areena. The services shown are those available in the country that matches the chosen language.
   - **Genre:** action, adventure, comedy, drama, crime, thriller, horror, science fiction, fantasy, mystery, romance, family and kids, animation, anime, documentary, reality, history, war, western, music, talk shows and soaps. Genres that only exist for movies or for series are shown only when they fit.
   - **Theme:** **Nordic** (only Norwegian, Swedish and Danish titles) and seasonal themes (Christmas, Easter, Halloween, Valentine's Day, summer).
+  - **Most watched** and **Most downloaded** *(with Trakt)*: what Trakt users watched, and added to their collections, the most this week. Shown when the administrator has added a Trakt Client ID. They can be combined with genre and Nordic.
 
   Tap a genre, service or theme again to turn it off. You can also search for specific titles.
 - **Wishes with season choice and 4K:** Users pick seasons and, if allowed, 4K. Seasons already on the server or already wished for are shown but cannot be picked again.
@@ -63,6 +64,7 @@ The Docker image is built automatically and published to the GitHub Container Re
 
 **For the administrator**
 - **Wishes go straight to Sonarr/Radarr:** The administrator approves under **User wishes**, which shows the other users' wishes with a badge counting those waiting. The administrator's own wishes stay under **My wishes**. You choose the folder (with free space per folder), quality profile and tags, and the title is added to Sonarr or Radarr (regular or 4K) and a search is started. The status changes to *Available* by itself when the file has been downloaded.
+- **What's new:** After an update, the administrator sees a short summary of the news the first time they sign in.
 - **Quotas and permissions:** Movie and series quota per user, per day, week, month or year, or unlimited. Declined wishes do not count. Choose what each user may wish for (TV series, TV series 4K, movies, movies 4K) and what new users get by default.
 - **Separate 4K servers:** Sonarr 4K and Radarr 4K next to the regular ones.
 - **E-mail notifications:** Through Gmail or your own SMTP server. The administrator is told about new wishes; the person who wished is told when it is approved, declined or available, including when the next episode airs. Templates are editable with macros, including `<logo>` and `<cover>` (the title's poster).
@@ -92,6 +94,7 @@ The Docker image is built automatically and published to the GitHub Container Re
 - **Sonarr 4K** and **Radarr 4K** if you keep separate servers for 4K content.
 - **Gmail** or another SMTP server for e-mail notifications.
 - **ntfy** (self-hosted or `https://ntfy.sh`) for push notifications to your phone.
+- A free **Trakt Client ID** for the *Most watched* and *Most downloaded* lists.
 
 ---
 
@@ -149,10 +152,10 @@ No cloning and no building: Docker pulls the ready-made image from `ghcr.io`.
    docker ps --filter name=Guiderr
    docker logs -f Guiderr
    ```
-   After about 30 seconds `STATUS` should show `Up ... (healthy)`, and the log `Guiderr 1.1.0 (abc1234) listening on http://0.0.0.0:3000`.
+   After about 30 seconds `STATUS` should show `Up ... (healthy)`, and the log `Guiderr <version> (<commit>) listening on http://0.0.0.0:3000`.
 5. **Open the portal** at `http://<server-ip>:3000` and continue with [First-time setup](#first-time-setup).
 
-**Pinning a version:** `latest` is the newest release. To stay on a version, use e.g. `ghcr.io/emigrante/guiderr:1.2.0`, or `:1.2` / `:1` to follow a release series. See [Versions and releases](#versions-and-releases).
+Always use `ghcr.io/emigrante/guiderr:latest`. It is the newest release, and `docker compose pull` keeps it current. See [Updating](#updating).
 
 ---
 
@@ -318,7 +321,6 @@ All are optional. With Docker Compose, put them in a `.env` file next to `docker
 | --- | --- | --- |
 | `PORT` | `3000` | With Compose: the port on the host. Without Docker: the port the server listens on. |
 | `TZ` | `Europe/Oslo` | Time zone for the guide, logs, e-mails and dates. Set it to yours. |
-| `GUIDERR_TAG` | `latest` | Which image version `docker-compose.yml` pulls, e.g. `1.1.0`. |
 | `NODE_ENV` | `production` in Docker | Must be `production` in normal use. Without it a new installation starts with demo data. |
 | `SESSION_SECRET` | *(generated)* | Encryption key for stored API keys and passwords. When empty, a random key is created in `data/.instance-secret`. **If you change it later, stored keys can no longer be read.** |
 | `PLEX_CLIENT_ID` | *(generated)* | Unique `X-Plex-Client-Identifier` for the installation. Generated as a UUID when empty. |
@@ -347,9 +349,10 @@ Data from older versions is upgraded automatically at start-up.
 4. **Add your TMDB key.** Create a free account at [themoviedb.org](https://www.themoviedb.org/signup) and get a key under *Settings → API*. Both the short *API Key* and the long *API Read Access Token* work. Paste it under **TMDB**, click **Test connection** and tick **Enabled**.
 5. **Connect Sonarr and Radarr.** Enter the URL and API key (*Settings → General → Security → API Key*), click **Test connection** and **Load profiles**, and choose a quality profile and root folder (or leave them on *Automatic*). If you have separate 4K servers, add them under **Sonarr 4K** and **Radarr 4K** the same way. Click **Save configuration**.
 6. **Choose language, clock, guide and defaults.** Under **Admin → Settings**, set the system language, 24- or 12-hour clock, how many days ahead the guide shows, and the default quota and permissions for new users. Quotas and permissions per user are changed under **Plex Users**.
-7. *(Optional)* **Set up e-mail.** See [E-mail notifications](#e-mail-notifications).
-8. **Make it yours** under **Logo & Palette**: name, logo, watermark, favicon and e-mail logo.
-9. **Invite users.** Everyone with access to your Plex server can now open the same address and sign in with their own Plex account.
+7. *(Optional)* **Add Trakt.** Sign in at [trakt.tv](https://trakt.tv), go to *Settings → Your API Apps → New Application*, give it a name and the Redirect URI `urn:ietf:wg:oauth:2.0:oob`, and save. Paste the **Client ID** under **Trakt** in **Admin → Integrations**, click **Test connection**, tick **Enabled** and save. *Most watched* and *Most downloaded* then show up under **Add a wish**.
+8. *(Optional)* **Set up e-mail.** See [E-mail notifications](#e-mail-notifications).
+9. **Make it yours** under **Logo & Palette**: name, logo, watermark, favicon and e-mail logo.
+10. **Invite users.** Everyone with access to your Plex server can now open the same address and sign in with their own Plex account.
 
 **How a wish works:** The user opens **Add a wish**, picks a title, seasons and 4K if wanted, and clicks **Send wish**. The administrator gets an e-mail (if set up), sees it under **User wishes** (the number on the menu item shows how many are waiting) and clicks **Approve** or **Decline**. When approving, a dialog lets you choose the folder (with free space per folder and a warning when space is low), quality profile and any Sonarr/Radarr tags. If the title is already there, the chosen tags are added to the ones it has. The title is then added to Sonarr/Radarr and a search is started. If Sonarr/Radarr rejects it, the error is shown and the wish can be tried again. When the file has been downloaded, the status becomes **Available**, through a webhook or the automatic check every 10 minutes, and the user is notified.
 
@@ -498,7 +501,7 @@ Your data in `./data` is kept, and older data is upgraded automatically at start
 
 If you build it yourself: `git pull` and `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 
-**Coming from EmiGuide or PlexGuide?** The project is now called Guiderr. To switch: run `docker compose down`, then in `docker-compose.yml` change the image to `ghcr.io/emigrante/guiderr:latest` (and the service and `container_name` if you like), rename `EMIGUIDE_TAG` or `PLEXGUIDE_TAG` to `GUIDERR_TAG` in `.env` if you use it, and run `docker compose pull && docker compose up -d`. Your `./data` folder is used as it is. Coming from EmiGuide you stay signed in; coming from PlexGuide everyone has to sign in again once. The old image names keep getting updates for a while, so there is no rush.
+**Coming from EmiGuide or PlexGuide?** The project is now called Guiderr. To switch: run `docker compose down`, then in `docker-compose.yml` change the image to `ghcr.io/emigrante/guiderr:latest` (and the service and `container_name` if you like), remove `EMIGUIDE_TAG` or `PLEXGUIDE_TAG` from `.env` if it is there (the image is always `:latest` now), and run `docker compose pull && docker compose up -d`. Your `./data` folder is used as it is. Coming from EmiGuide you stay signed in; coming from PlexGuide everyone has to sign in again once. The old image names keep getting updates for a while, so there is no rush.
 
 Without Docker:
 ```bash
@@ -587,24 +590,24 @@ Contributions are welcome. Open an issue first for larger changes, and open pull
 
 ## Versions and releases
 
-The running version is shown at the bottom of the **admin panel**, e.g. `Guiderr v1.1.0 · commit 1a2b3c4 · built 1 Dec 2026`, and in `/api/health`:
+The running version is shown at the bottom of the **admin panel**, e.g. `Guiderr v<version> · commit <commit> · built <date>`, and in `/api/health`:
 
 ```bash
 curl http://localhost:3000/api/health
-# {"status":"ok", "version":"1.1.0", "commit":"1a2b3c4", "buildDate":"2026-12-01T00:20:00Z", ...}
+# {"status":"ok", "version":"<version>", "commit":"<commit>", "buildDate":"<date>", ...}
 ```
 
 The commit links to the change on GitHub, so you can see exactly which code the server runs.
 
 Every push to `main` runs the GitHub Actions workflow **Docker image** (`.github/workflows/docker-publish.yml`), which:
 
-1. **Raises the version automatically.** The last number of the previous version goes up (`v1.1.0` → `v1.1.1` …), and the new version is saved as a tag on GitHub.
+1. **Raises the version automatically.** The last number of the previous version goes up by one, and the new version is saved as a tag on GitHub.
 2. **Builds the image** for `amd64`, with version, commit and build date included.
-3. **Publishes** it as `ghcr.io/emigrante/guiderr:latest`, `:1.2.1`, `:1.2` and `:1`.
+3. **Publishes** it as `ghcr.io/emigrante/guiderr:latest`.
 
-**Bigger version jumps:** Raise `"version"` in `package.json` (e.g. `1.2.0` or `2.0.0`). The next push to `main` uses that number and continues from there. A lower number than the latest version is ignored, so the version never goes backwards. A tag pushed by hand (`git tag v1.2.0 && git push origin v1.2.0`) is used as is.
+**Bigger version jumps:** Raise the minor or major number of `"version"` in `package.json`. The next push to `main` uses that number and continues from there. A lower number than the latest version is ignored, so the version never goes backwards.
 
-**Pinning your server to a version:** Set `GUIDERR_TAG=1.1.0` in `.env` next to `docker-compose.yml`. With `GUIDERR_TAG=1.1` you get bug fixes (`1.1.x`) when you run `docker compose pull`, but not new minor versions.
+**What's new:** Add an entry at the top of `src/changelog.ts` for each new minor version, with a few lines in each language. The administrator sees it in a window the first time they sign in after the update.
 
 ---
 

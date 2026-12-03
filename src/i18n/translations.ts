@@ -154,6 +154,9 @@ export interface TranslationDict extends AdminTranslationDict {
   userRequestsFilterAll: string;
   noUserRequests: string;
   noUserRequestsWaiting: string;
+  whatsNewTitle: string;
+  whatsNewSubtitle: string;
+  whatsNewClose: string;
   statusPending: string;
   statusApproved: string;
   statusDownloading: string;
@@ -342,6 +345,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     userRequestsFilterAll: 'Alle',
     noUserRequests: 'Ingen ønsker fra andre brukere ennå.',
     noUserRequestsWaiting: 'Ingen ønsker venter på deg.',
+    whatsNewTitle: 'Nyheter i Guiderr',
+    whatsNewSubtitle: 'Dette er nytt siden sist du var innom.',
+    whatsNewClose: 'Den er grei',
     statusPending: 'Venter på godkjenning',
     statusApproved: 'Godkjent',
     statusDownloading: 'Laster ned',
@@ -527,6 +533,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     userRequestsFilterAll: 'Alla',
     noUserRequests: 'Inga önskemål från andra användare ännu.',
     noUserRequestsWaiting: 'Inga önskemål väntar på dig.',
+    whatsNewTitle: 'Nyheter i Guiderr',
+    whatsNewSubtitle: 'Det här är nytt sedan du var här senast.',
+    whatsNewClose: 'Uppfattat',
     statusPending: 'Väntar på godkännande',
     statusApproved: 'Godkänd',
     statusDownloading: 'Laddar ner',
@@ -712,6 +721,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     userRequestsFilterAll: 'Alle',
     noUserRequests: 'Ingen ønsker fra andre brugere endnu.',
     noUserRequestsWaiting: 'Ingen ønsker venter på dig.',
+    whatsNewTitle: 'Nyheder i Guiderr',
+    whatsNewSubtitle: 'Det her er nyt, siden du sidst var forbi.',
+    whatsNewClose: 'Forstået',
     statusPending: 'Afventer godkendelse',
     statusApproved: 'Godkendt',
     statusDownloading: 'Downloader',
@@ -897,6 +909,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     userRequestsFilterAll: 'Kaikki',
     noUserRequests: 'Muilta käyttäjiltä ei ole vielä toiveita.',
     noUserRequestsWaiting: 'Mikään toive ei odota sinua.',
+    whatsNewTitle: 'Uutta Guiderrissa',
+    whatsNewSubtitle: 'Nämä ovat uutta edellisen käyntisi jälkeen.',
+    whatsNewClose: 'Selvä',
     statusPending: 'Odottaa hyväksyntää',
     statusApproved: 'Hyväksytty',
     statusDownloading: 'Ladataan',
@@ -1082,6 +1097,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     userRequestsFilterAll: 'All',
     noUserRequests: 'No wishes from other users yet.',
     noUserRequestsWaiting: 'No wishes are waiting for you.',
+    whatsNewTitle: "What's new in Guiderr",
+    whatsNewSubtitle: 'Here is what changed since you were last here.',
+    whatsNewClose: 'Got it',
     statusPending: 'Awaiting approval',
     statusApproved: 'Approved',
     statusDownloading: 'Downloading',

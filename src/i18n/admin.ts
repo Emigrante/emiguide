@@ -32,6 +32,8 @@ export interface AdminTranslationDict {
   adminConnRelay: string;
   adminFetchMyServers: string;
   adminPasteTmdbKey: string;
+  traktHelp: string;
+  adminPasteTraktKey: string;
   adminSonarrTitle: string;
   adminRadarrTitle: string;
   adminDockerInstall: string;
@@ -163,6 +165,8 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     adminConnRelay: '[Relay]',
     adminFetchMyServers: 'Fetch my Plex servers',
     adminPasteTmdbKey: 'Paste TMDB API key',
+    traktHelp: 'Optional. Adds the lists "Most watched" and "Most downloaded" (what Trakt users watched and added to their collections this week) to Add a wish. Create a free API app at trakt.tv → Settings → Your API Apps (Redirect URI: urn:ietf:wg:oauth:2.0:oob) and paste its Client ID.',
+    adminPasteTraktKey: 'Paste Trakt Client ID',
     adminSonarrTitle: 'Sonarr (TV series)',
     adminRadarrTitle: 'Radarr (Movies)',
     adminDockerInstall: 'Universal Docker installation',
@@ -298,6 +302,8 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     adminConnRelay: '[Relay]',
     adminFetchMyServers: 'Hent mine Plex-servere',
     adminPasteTmdbKey: 'Lim inn TMDB API-nøkkel',
+    traktHelp: 'Valgfritt. Gir listene «Mest sett» og «Mest lastet ned» (det Trakt-brukere har sett og lagt til i samlingen sin denne uken) under Legg til ønske. Lag en gratis API-app på trakt.tv → Settings → Your API Apps (Redirect URI: urn:ietf:wg:oauth:2.0:oob) og lim inn Client ID-en.',
+    adminPasteTraktKey: 'Lim inn Trakt Client ID',
     adminSonarrTitle: 'Sonarr (TV-serier)',
     adminRadarrTitle: 'Radarr (Filmer)',
     adminDockerInstall: 'Universell Docker-installasjon',
@@ -431,6 +437,8 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     adminConnRelay: '[Relay]',
     adminFetchMyServers: 'Hämta mina Plex-servrar',
     adminPasteTmdbKey: 'Klistra in TMDB API-nyckel',
+    traktHelp: 'Valfritt. Ger listorna ”Mest sedda” och ”Mest nedladdade” (det Trakt-användare har tittat på och lagt till i sin samling den här veckan) under Lägg till önskemål. Skapa en gratis API-app på trakt.tv → Settings → Your API Apps (Redirect URI: urn:ietf:wg:oauth:2.0:oob) och klistra in dess Client ID.',
+    adminPasteTraktKey: 'Klistra in Trakt Client ID',
     adminSonarrTitle: 'Sonarr (TV-serier)',
     adminRadarrTitle: 'Radarr (Filmer)',
     adminDockerInstall: 'Universell Docker-installation',
@@ -565,6 +573,8 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     adminConnRelay: '[Relay]',
     adminFetchMyServers: 'Hent mine Plex-servere',
     adminPasteTmdbKey: 'Indsæt TMDB API-nøgle',
+    traktHelp: 'Valgfrit. Giver listerne »Mest sete« og »Mest downloadede« (det, Trakt-brugere har set og føjet til deres samling i denne uge) under Tilføj ønske. Opret en gratis API-app på trakt.tv → Settings → Your API Apps (Redirect URI: urn:ietf:wg:oauth:2.0:oob), og indsæt dens Client ID.',
+    adminPasteTraktKey: 'Indsæt Trakt Client ID',
     adminSonarrTitle: 'Sonarr (tv-serier)',
     adminRadarrTitle: 'Radarr (film)',
     adminDockerInstall: 'Universel Docker-installation',
@@ -699,6 +709,8 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     adminConnRelay: '[Relay]',
     adminFetchMyServers: 'Hae Plex-palvelimeni',
     adminPasteTmdbKey: 'Liitä TMDB:n API-avain',
+    traktHelp: 'Valinnainen. Lisää Lisää toive -sivulle listat ”Katsotuimmat” ja ”Ladatuimmat” (mitä Traktin käyttäjät ovat katsoneet ja lisänneet kokoelmaansa tällä viikolla). Luo ilmainen API-sovellus: trakt.tv → Settings → Your API Apps (Redirect URI: urn:ietf:wg:oauth:2.0:oob) ja liitä sen Client ID.',
+    adminPasteTraktKey: 'Liitä Traktin Client ID',
     adminSonarrTitle: 'Sonarr (TV-sarjat)',
     adminRadarrTitle: 'Radarr (elokuvat)',
     adminDockerInstall: 'Yleinen Docker-asennus',

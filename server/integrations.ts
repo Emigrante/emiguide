@@ -6,6 +6,7 @@ import { sendRequestEmail } from './email.ts';
 import { cleanBaseUrl, clearCache, fetchWithTimeout } from './http.ts';
 import { ARR_SERVICES, appendLog, isEndpointReady, type StoredDatabase, type StoredPlexServer } from './store.ts';
 import { testTmdb } from './tmdb.ts';
+import { testTrakt } from './trakt.ts';
 import { tr, trSystem } from './i18n.ts';
 
 const PLEX_PRODUCT = 'Guiderr';
@@ -180,6 +181,10 @@ export async function testServiceConnection(service: ServiceKey, db: StoredDatab
     if (!decryptSecret(db.integrations.tmdb.secretEncrypted)) return { ok: false, message: trSystem('apiKeyMissing') };
     return testTmdb(db);
   }
+  if (service === 'trakt') {
+    if (!decryptSecret(db.integrations.trakt.secretEncrypted)) return { ok: false, message: trSystem('apiKeyMissing') };
+    return testTrakt(db);
+  }
   const ep = db.integrations[service];
   if (!ep.url.trim()) return { ok: false, message: trSystem('urlMissing') };
   if (!decryptSecret(ep.secretEncrypted)) return { ok: false, message: trSystem('apiKeyMissing') };
@@ -312,7 +317,7 @@ export async function runFullIntegrationSync(db: StoredDatabase): Promise<{
   const syncedSources: string[] = [];
   clearCache();
 
-  for (const service of ['plex', 'tmdb', ...ARR_SERVICES] as ServiceKey[]) {
+  for (const service of ['plex', 'tmdb', 'trakt', ...ARR_SERVICES] as ServiceKey[]) {
     const ep = db.integrations[service];
     if (!ep.enabled) continue;
     const result = await testServiceConnection(service, db);

@@ -179,6 +179,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
     if (savedTmdbEnabled !== undefined) setTmdbEnabled(savedTmdbEnabled);
   }, [savedTmdbEnabled]);
 
+  // Trakt (optional lists on "Add a wish")
+  const [traktEnabled, setTraktEnabled] = useState(integrations?.trakt?.enabled ?? false);
+  const [traktKey, setTraktKey] = useState('');
+  const savedTraktEnabled = integrations?.trakt?.enabled;
+  useEffect(() => {
+    if (savedTraktEnabled !== undefined) setTraktEnabled(savedTraktEnabled);
+  }, [savedTraktEnabled]);
+
   // Sonarr / Radarr (regular and 4K)
   const [arrForms, setArrForms] = useState<Record<ArrServiceKey, ArrFormState>>(() => ({
     sonarr: arrFormFrom(integrations?.sonarr),
@@ -276,6 +284,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
           enabled: tmdbEnabled,
           ...(tmdbKey ? { apiKey: tmdbKey } : {}),
         },
+        trakt: {
+          enabled: traktEnabled,
+          ...(traktKey ? { apiKey: traktKey } : {}),
+        },
         ...arrPayload,
         notifications: {
           ntfyUrl,
@@ -289,6 +301,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       });
       setPlexKey('');
       setTmdbKey('');
+      setTraktKey('');
       setFcmKey('');
       setWebhookSecret('');
       notify(t.adminConfigSaved);
@@ -651,6 +664,48 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 onClick={async () => {
                   const res = await onTestService('tmdb', { apiKey: tmdbKey });
                   notify(`TMDB: ${res.message}${res.unsaved ? ` ${t.unsavedTestNote}` : ''}`, res.ok);
+                }}
+                className="rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer"
+              >
+                {t.testConnection}
+              </button>
+            </div>
+
+            {/* Trakt */}
+            <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-display text-base font-semibold text-white">Trakt</h3>
+                  <p className="text-xs text-slate-400">{integrations?.trakt?.lastMessage || t.adminNotTested}</p>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={traktEnabled}
+                    onChange={(e) => setTraktEnabled(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--brand-primary)]"
+                  />
+                  {t.enabledLabel}
+                </label>
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed">{t.traktHelp}</p>
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">
+                  Client ID {integrations?.trakt?.hasSecret ? `(${integrations.trakt.maskedSecret})` : ''}
+                </label>
+                <input
+                  type="password"
+                  value={traktKey}
+                  onChange={(e) => setTraktKey(e.target.value)}
+                  placeholder={integrations?.trakt?.hasSecret ? t.keepKeyPlaceholder : t.adminPasteTraktKey}
+                  className={inputClass}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await onTestService('trakt', { apiKey: traktKey });
+                  notify(`Trakt: ${res.message}${res.unsaved ? ` ${t.unsavedTestNote}` : ''}`, res.ok);
                 }}
                 className="rounded-lg border border-white/[0.12] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.05] cursor-pointer"
               >

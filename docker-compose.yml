@@ -3,7 +3,7 @@
 # To build from source instead, see "Build the image yourself" in README.md.
 services:
   guiderr:
-    image: ghcr.io/emigrante/guiderr:${GUIDERR_TAG:-latest}
+    image: ghcr.io/emigrante/guiderr:latest
     container_name: Guiderr
     restart: unless-stopped
     ports:

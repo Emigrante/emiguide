@@ -24,14 +24,19 @@ interface DiscoverViewProps {
   onSelectTitle: (type: MediaType, tmdbId: number) => void;
   /** Bumped by the parent after a wish is sent so "Ønsket" badges refresh. */
   refreshToken: number;
+  /** Trakt is set up: show its "Most watched" and "Most downloaded" lists. */
+  traktEnabled: boolean;
 }
 
 type TypeFilter = MediaType | 'all';
 
 const kindsFor = (type: TypeFilter): TmdbKind[] => (type === 'all' ? ['movie', 'tv'] : type === 'movie' ? ['movie'] : ['tv']);
-const listFits = (id: DiscoverList, type: TypeFilter, provider: number | null) => {
+const listFits = (id: DiscoverList, type: TypeFilter, provider: number | null, traktEnabled: boolean) => {
   const list = findList(id);
-  return Boolean(list && list.kinds.some((k) => kindsFor(type).includes(k)) && !(provider && list.cinema));
+  if (!list || !list.kinds.some((k) => kindsFor(type).includes(k))) return false;
+  if (list.trakt && !traktEnabled) return false;
+  // Cinema and Trakt lists cannot be narrowed to a streaming service.
+  return !(provider && (list.cinema || list.trakt));
 };
 const genreFits = (id: DiscoverGenre, type: TypeFilter) => {
   const genre = findGenre(id);
@@ -56,7 +61,14 @@ function themeLabel(theme: SeasonalTheme, t: TranslationDict): string {
   }[theme];
 }
 
-export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, requestHeaders, onSelectTitle, refreshToken }) => {
+export const DiscoverView: React.FC<DiscoverViewProps> = ({
+  language,
+  t,
+  requestHeaders,
+  onSelectTitle,
+  refreshToken,
+  traktEnabled,
+}) => {
   // Defaults: movies and series together, and no theme until the user picks one.
   const [type, setType] = useState<TypeFilter>('all');
   const [theme, setTheme] = useState<SeasonalTheme | null>(null);
@@ -145,21 +157,25 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
   /** Switching between movies and series drops a list or genre that does not exist for the new choice. */
   const selectType = (next: TypeFilter) => {
     setType(next);
-    if (!listFits(list, next, provider)) setList('trending');
+    if (!listFits(list, next, provider, traktEnabled)) setList('trending');
     if (genre && !genreFits(genre, next)) setGenre(null);
   };
 
   const selectList = (next: DiscoverList) => {
     setList(next);
-    if (findList(next)?.cinema) setProvider(null); // cinema lists are not about streaming
+    const chosen = findList(next);
+    if (chosen?.cinema || chosen?.trakt) setProvider(null); // not about streaming
+    if (chosen?.trakt) setTheme(null); // Trakt has no seasonal themes
   };
 
   /** Clicking a service turns it on; clicking it again turns it off. */
   const selectProvider = (next: number) => {
     const turnOn = provider !== next;
     setProvider(turnOn ? next : null);
-    if (turnOn && findList(list)?.cinema) setList('trending');
+    if (turnOn && (findList(list)?.cinema || findList(list)?.trakt)) setList('trending');
   };
+
+  const traktList = Boolean(findList(list)?.trakt);
 
   /** Clicking a theme turns it on; clicking it again turns it off (back to popular titles). */
   const selectTheme = (next: SeasonalTheme) => {
@@ -281,11 +297,12 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
               <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#131924]/70 p-4">
                 {filterRow(
                   dt.listsLabel,
-                  DISCOVER_LISTS.filter((l) => listFits(l.id, type, provider)).map((l) =>
+                  DISCOVER_LISTS.filter((l) => listFits(l.id, type, provider, traktEnabled)).map((l) =>
                     chip(l.id, list === l.id, () => selectList(l.id), dt.lists[l.id].label)
                   )
                 )}
                 {providers.length > 0 &&
+                  !traktList &&
                   filterRow(
                     dt.providersLabel,
                     providers.map((p) =>
@@ -311,7 +328,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
                 )}
                 {filterRow(dt.themesLabel, [
                   <React.Fragment key="nordic">{nordicChip}</React.Fragment>,
-                  ...THEMES.map(({ id, Icon }) =>
+                  ...(traktList ? [] : THEMES).map(({ id, Icon }) =>
                     chip(
                       id,
                       activeTheme === id,

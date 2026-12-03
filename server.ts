@@ -62,10 +62,11 @@ import {
 } from './server/store.ts';
 import { discoverTitles, getDetails, isTmdbReady, searchTitles, seasonalThemeFor, streamingProviders } from './server/tmdb.ts';
 import { findGenre, findList } from './src/utils/discoverFilters.ts';
+import { isTraktReady } from './server/trakt.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
-const SERVICES: ServiceKey[] = ['plex', 'tmdb', ...ARR_SERVICES];
+const SERVICES: ServiceKey[] = ['plex', 'tmdb', 'trakt', ...ARR_SERVICES];
 const THEMES: SeasonalTheme[] = ['christmas', 'easter', 'halloween', 'valentine', 'summer'];
 
 function parseCookies(cookieHeader: string | undefined): Record<string, string> {
@@ -129,6 +130,8 @@ function langParam(req: Request, db: StoredDatabase): LanguageCode {
 function capabilities(db: StoredDatabase) {
   return {
     tmdb: isTmdbReady(db),
+    // Trakt lists still need TMDB for posters and titles.
+    trakt: isTmdbReady(db) && isTraktReady(db),
     sonarr: isEndpointReady(db.integrations.sonarr),
     radarr: isEndpointReady(db.integrations.radarr),
     sonarr4k: isEndpointReady(db.integrations.sonarr4k),
@@ -425,6 +428,20 @@ async function startServer() {
     res.json({ language });
   });
 
+  /** The admin closed the "What's new" window: remember the newest version they have seen. */
+  app.post('/api/user/changelog-seen', (req, res) => {
+    const db = loadStore();
+    const user = getSessionUser(req, db);
+    const { version } = req.body as { version?: string };
+    if (!user || typeof version !== 'string' || !/^d+.d+.d+$/.test(version)) {
+      res.status(400).json({ error: msg(req, db, 'invalidRequest') });
+      return;
+    }
+    user.changelogSeen = version;
+    saveStore(db);
+    res.json({ ok: true });
+  });
+
   // --- Guide (front page) ---
   app.get('/api/guide', async (req, res) => {
     const db = loadStore();
@@ -471,7 +488,9 @@ async function startServer() {
     // Only titles originally in Norwegian, Swedish or Danish.
     const nordic = req.query.nordic === '1';
     // Top list, genre and streaming service; unknown values fall back to the weekly trending list.
-    const list = findList(String(req.query.list || ''))?.id || 'trending';
+    const chosenList = findList(String(req.query.list || ''));
+    // Trakt lists only when Trakt is set up.
+    const list = chosenList && (!chosenList.trakt || isTraktReady(db)) ? chosenList.id : 'trending';
     const genre = findGenre(String(req.query.genre || ''))?.id || null;
     const provider = Number(req.query.provider) > 0 ? Math.floor(Number(req.query.provider)) : null;
 
@@ -968,7 +987,8 @@ async function startServer() {
     // Test what is typed in the form; only record the result when it matches the saved settings.
     const { db: testDb, unsaved } = withFormValues(db, service, req.body);
     const result = await testServiceConnection(service, testDb);
-    const logSource = service === 'plex' || service === 'tmdb' ? service : service.startsWith('sonarr') ? 'sonarr' : 'radarr';
+    const logSource =
+      service === 'plex' || service === 'tmdb' || service === 'trakt' ? service : service.startsWith('sonarr') ? 'sonarr' : 'radarr';
     appendLog(
       db,
       result.ok ? 'info' : 'warn',

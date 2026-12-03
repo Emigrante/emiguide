@@ -32,7 +32,10 @@ It runs as a single Docker container, needs no database, and is available in **E
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/wishes.jpg" alt="Wishes waiting for approval, with quotas and notifications"><br><sub><b>Wishes and quotas.</b> Approve or decline wishes; approved titles go straight to Sonarr or Radarr.</sub></td>
+    <td colspan="2"><img src="docs/images/discover.jpg" alt="Add a wish with top lists, streaming services, genres and themes"><br><sub><b>Add a wish.</b> Find titles that are not on the server by top list, streaming service, genre or theme.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/wishes.jpg" alt="User wishes waiting for approval, with a badge in the menu"><br><sub><b>User wishes.</b> Other users' wishes on their own page, with a badge counting those waiting. Approved titles go straight to Sonarr or Radarr.</sub></td>
     <td width="50%"><img src="docs/images/language.jpg" alt="Language menu with English, Norwegian, Swedish, Danish and Finnish"><br><sub><b>Five languages.</b> Each user picks their own; the administrator sets the system default.</sub></td>
   </tr>
   <tr>
@@ -40,7 +43,8 @@ It runs as a single Docker container, needs no database, and is available in **E
     <td width="50%"><img src="docs/images/branding.jpg" alt="Logo and colour palette settings"><br><sub><b>Your own look.</b> Upload a logo and the colour palette follows it.</sub></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/email.jpg" alt="E-mail template editor with macros and a preview that includes the poster"><br><sub><b>E-mail templates.</b> Edit every e-mail with macros such as <code>&lt;cover&gt;</code>, with a live preview.</sub></td>
+    <td width="50%"><img src="docs/images/email.jpg" alt="E-mail template editor with macros and a preview that includes the poster"><br><sub><b>E-mail templates.</b> Edit every e-mail with macros such as <code>&lt;cover&gt;</code>, with a live preview.</sub></td>
+    <td width="50%"><img src="docs/images/whatsnew.jpg" alt="What's new window shown to the administrator after an update"><br><sub><b>What's new.</b> After an update the administrator sees what changed the first time they sign in.</sub></td>
   </tr>
 </table>
 
@@ -53,8 +57,9 @@ It runs as a single Docker container, needs no database, and is available in **E
 - **Upcoming movies:** movies in Radarr that are still waiting for a digital release.
 
 **Wishes**
-- Browse movies and series that are not on your server by top list (trending, top rated, in cinemas now, box office hits, on TV now …), streaming service (Netflix, HBO Max, Disney+, NRK TV …), genre or theme, or search.
+- Browse movies and series that are not on your server by top list (trending, top rated, in cinemas now, box office hits, on TV now, and with Trakt: most watched and most downloaded), streaming service (Netflix, HBO Max, Disney+, NRK TV …), 22 genres or theme, or search.
 - Choose seasons and 4K; seasons already on the server or already wished for are shown but locked.
+- Other users' wishes have their own **User wishes** page for the administrator, with a badge counting those waiting.
 - Approve with folder (showing free space), quality profile and tags, and the title is added to Sonarr or Radarr and searched for. The wish turns *Available* by itself when the download is done.
 - Quotas per user (per day, week, month or year, or unlimited) and per-user permissions for movies, series and 4K.
 
@@ -70,7 +75,7 @@ It runs as a single Docker container, needs no database, and is available in **E
 
 ## Quick start
 
-You need Docker, a Plex server, Sonarr and/or Radarr, and a free [TMDB API key](https://www.themoviedb.org/settings/api).
+You need Docker, a Plex server, Sonarr and/or Radarr, and a free [TMDB API key](https://www.themoviedb.org/settings/api). A free [Trakt](https://trakt.tv/oauth/applications) Client ID is optional.
 
 ```bash
 mkdir -p ~/guiderr/data && cd ~/guiderr
@@ -98,7 +103,7 @@ services:
 Then open `http://<server-ip>:3000`:
 
 1. Pick your language in the drop-down and **sign in with Plex**. The first account becomes the administrator.
-2. In **Admin → Integrations**, choose your Plex server, paste your TMDB key, and connect Sonarr and Radarr.
+2. In **Admin → Integrations**, choose your Plex server, paste your TMDB key, and connect Sonarr and Radarr. Optionally add a free Trakt Client ID for the *Most watched* and *Most downloaded* lists.
 3. Share the address with your users. Everyone with access to your Plex server can sign in.
 
 Running it on Portainer, Unraid or Synology, without Docker, or behind a reverse proxy is covered in the [documentation](docs/GUIDE.md#installation).
@@ -110,7 +115,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Your data in `./data` is kept and upgraded automatically. Pin a version with `ghcr.io/emigrante/guiderr:1.2` (bug fixes only) or an exact tag such as `:1.2.0`.
+Always use the `:latest` image; it is the newest release. Your data in `./data` is kept and upgraded automatically. After an update the administrator sees a short **What's new** window the first time they sign in.
 
 ## Documentation
 

@@ -23,6 +23,8 @@ import { DiscoverView } from './components/DiscoverView';
 import { UpcomingView } from './components/UpcomingView';
 import { TitleDetailModal } from './components/TitleDetailModal';
 import { RequestsView, isWaitingForAdmin } from './components/RequestsView';
+import { WhatsNewModal } from './components/WhatsNewModal';
+import { unseenChangelog, type ChangelogEntry } from './changelog';
 import { AdminView } from './components/AdminView';
 import { AuthModal } from './components/AuthModal';
 import { BrandMark, DEFAULT_ICON, usesDefaultLogo } from './components/BrandMark';
@@ -97,6 +99,7 @@ export default function App() {
   const [appInfo, setAppInfo] = useState<BootstrapPayload['appInfo']>({ version: '', commit: null, buildDate: null });
   const [capabilities, setCapabilities] = useState<BootstrapPayload['capabilities']>({
     tmdb: false,
+    trakt: false,
     sonarr: false,
     radarr: false,
     sonarr4k: false,
@@ -113,6 +116,9 @@ export default function App() {
   const [discoverRefresh, setDiscoverRefresh] = useState(0);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
+  // "What's new" for the admin after an update; checked once per page load.
+  const [whatsNew, setWhatsNew] = useState<ChangelogEntry[]>([]);
+  const whatsNewChecked = useRef(false);
 
   // Personal choice > the user's saved choice > the system language set by the admin.
   const language: LanguageCode = personalLanguage ?? currentUser?.language ?? settings.defaultLanguage;
@@ -415,6 +421,24 @@ export default function App() {
   };
 
   const needsLogin = !loading && !currentUser;
+
+  useEffect(() => {
+    if (whatsNewChecked.current || loading || currentUser?.role !== 'admin' || !appInfo.version) return;
+    whatsNewChecked.current = true;
+    setWhatsNew(unseenChangelog(appInfo.version, currentUser.changelogSeen));
+  }, [loading, currentUser, appInfo.version]);
+
+  const closeWhatsNew = () => {
+    const newest = whatsNew[0]?.version;
+    setWhatsNew([]);
+    if (!newest) return;
+    setCurrentUser((u) => (u ? { ...u, changelogSeen: newest } : u));
+    void fetch('/api/user/changelog-seen', {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify({ version: newest }),
+    });
+  };
   const isAdmin = currentUser?.role === 'admin';
   // The admin sees everyone's wishes from the server: their own under "My wishes", the rest under "User wishes".
   const ownRequests = currentUser ? requests.filter((r) => r.userId === currentUser.id) : [];
@@ -525,6 +549,7 @@ export default function App() {
             requestHeaders={requestHeaders}
             onSelectTitle={(type, tmdbId) => setSelectedTitle({ type, tmdbId })}
             refreshToken={discoverRefresh}
+            traktEnabled={capabilities.trakt}
           />
         ) : activeView === 'requests' || (activeView === 'userRequests' && isAdmin) ? (
           <RequestsView
@@ -600,6 +625,10 @@ export default function App() {
           onDemoLogin={handleDemoLogin}
           onPlexAuthSuccess={(sid) => void handlePlexAuthSuccess(sid)}
         />
+      )}
+
+      {whatsNew.length > 0 && !authModalOpen && (
+        <WhatsNewModal entries={whatsNew} language={language} t={t} onClose={closeWhatsNew} />
       )}
 
       <Watermark branding={branding} />

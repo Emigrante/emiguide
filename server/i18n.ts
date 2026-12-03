@@ -33,6 +33,13 @@ const MESSAGES = {
     da: 'Brugeren har ikke adgang til den konfigurerede Plex-server.',
     fi: 'Käyttäjällä ei ole pääsyä määritettyyn Plex-palvelimeen.',
   },
+  invalidRequest: {
+    en: 'Invalid request',
+    no: 'Ugyldig forespørsel',
+    sv: 'Ogiltig begäran',
+    da: 'Ugyldig forespørgsel',
+    fi: 'Virheellinen pyyntö',
+  },
   invalidLanguage: {
     en: 'Invalid language',
     no: 'Ugyldig språk',
@@ -453,6 +460,20 @@ const MESSAGES = {
     sv: 'TMDB svarade HTTP {status} för {path}',
     da: 'TMDB svarede HTTP {status} for {path}',
     fi: 'TMDB vastasi HTTP {status} osoitteelle {path}',
+  },
+  traktWrongKey: {
+    en: 'Trakt did not accept the Client ID',
+    no: 'Trakt godtok ikke Client ID-en',
+    sv: 'Trakt godtog inte Client ID:t',
+    da: 'Trakt godtog ikke Client ID’et',
+    fi: 'Trakt ei hyväksynyt Client ID:tä',
+  },
+  traktHttp: {
+    en: 'Trakt answered HTTP {status} for {path}',
+    no: 'Trakt svarte HTTP {status} for {path}',
+    sv: 'Trakt svarade HTTP {status} för {path}',
+    da: 'Trakt svarede HTTP {status} for {path}',
+    fi: 'Trakt vastasi HTTP {status} osoitteelle {path}',
   },
   folderGone: {
     en: 'The folder {folder} no longer exists in {service}',

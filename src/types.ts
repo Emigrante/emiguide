@@ -9,7 +9,7 @@ export type RequestStatus = 'pending' | 'approved' | 'downloading' | 'available'
 /** Integrations that are Sonarr/Radarr instances (regular and 4K). */
 export type ArrServiceKey = 'sonarr' | 'sonarr4k' | 'radarr' | 'radarr4k';
 
-export type ServiceKey = 'plex' | 'tmdb' | ArrServiceKey;
+export type ServiceKey = 'plex' | 'tmdb' | 'trakt' | ArrServiceKey;
 
 export type QuotaPeriod = 'day' | 'week' | 'month' | 'year';
 
@@ -45,6 +45,8 @@ export interface UserAccount {
   movieQuotaUsed: number;
   tvQuotaUsed: number;
   lastLoginAt: string;
+  /** Admins: the newest version whose "What's new" window they have closed. */
+  changelogSeen?: string | null;
 }
 
 export interface MediaRequest {
@@ -166,6 +168,7 @@ export interface DiscoveredPlexServer {
 export interface IntegrationsPublicView {
   plex: ServiceEndpointView;
   tmdb: ServiceEndpointView;
+  trakt: ServiceEndpointView;
   sonarr: ServiceEndpointView;
   sonarr4k: ServiceEndpointView;
   radarr: ServiceEndpointView;
@@ -195,7 +198,7 @@ export interface ArrOptions {
 export interface OperationalLog {
   id: string;
   level: 'info' | 'warn' | 'error';
-  source: 'plex' | 'tmdb' | 'sonarr' | 'radarr' | 'ntfy' | 'email' | 'auth' | 'system';
+  source: 'plex' | 'tmdb' | 'trakt' | 'sonarr' | 'radarr' | 'ntfy' | 'email' | 'auth' | 'system';
   message: string;
   createdAt: string;
 }
@@ -210,6 +213,8 @@ export interface BootstrapPayload {
   appInfo: { version: string; commit: string | null; buildDate: string | null; frontendBuild?: string | null };
   capabilities: {
     tmdb: boolean;
+    /** Trakt lists (most watched / most collected) on "Add a wish". */
+    trakt: boolean;
     sonarr: boolean;
     radarr: boolean;
     sonarr4k: boolean;
