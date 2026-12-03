@@ -7,7 +7,12 @@ import { quotaDisplay } from '../utils/quota';
 import { ApproveDialog, type ApproveChoice } from './ApproveDialog';
 import { SupportCard } from './SupportCard';
 
+/** Wishes that wait for the admin: not handled yet, or failed in Sonarr/Radarr. */
+export const isWaitingForAdmin = (r: MediaRequest) => r.status === 'pending' || r.status === 'failed';
+
 interface RequestsViewProps {
+  /** own: the signed-in user's wishes. others: admin only, the wishes of everyone else. */
+  mode: 'own' | 'others';
   requests: MediaRequest[];
   notifications: AppNotification[];
   currentUser: UserAccount | null;
@@ -23,6 +28,7 @@ interface RequestsViewProps {
 }
 
 export const RequestsView: React.FC<RequestsViewProps> = ({
+  mode,
   requests,
   notifications,
   currentUser,
@@ -36,6 +42,11 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
   // The wish being approved: approving opens a dialog to pick folder and quality first.
   const [approving, setApproving] = useState<MediaRequest | null>(null);
   const isAdmin = currentUser?.role === 'admin';
+  const isOthers = mode === 'others';
+  const waitingCount = requests.filter(isWaitingForAdmin).length;
+  // Users' wishes open on those waiting for the admin, when there are any.
+  const [filter, setFilter] = useState<'waiting' | 'all'>(() => (isOthers && waitingCount > 0 ? 'waiting' : 'all'));
+  const shown = isOthers && filter === 'waiting' ? requests.filter(isWaitingForAdmin) : requests;
 
   const getStatusLabel = (status: RequestStatus) => {
     switch (status) {
@@ -93,11 +104,39 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
       )}
       <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">{t.requestsPageTitle}</h1>
-          <p className="mt-1.5 text-sm text-slate-400 max-w-2xl">{t.requestsPageSubtitle}</p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
+            {isOthers ? t.userRequestsPageTitle : t.requestsPageTitle}
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-400 max-w-2xl">
+            {isOthers ? t.userRequestsPageSubtitle : t.requestsPageSubtitle}
+          </p>
         </div>
 
-        {currentUser && (
+        {isOthers && (
+          <div className="flex gap-1 rounded-xl border border-white/[0.08] bg-[#131924] p-1 shrink-0" role="tablist">
+            {(
+              [
+                ['waiting', t.userRequestsFilterWaiting, waitingCount],
+                ['all', t.userRequestsFilterAll, requests.length],
+              ] as const
+            ).map(([id, label, count]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={filter === id}
+                onClick={() => setFilter(id)}
+                className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  filter === id ? 'bg-white/[0.08] text-white' : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                {label} <span className="ml-1 font-mono tabular-nums text-slate-400">{count}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {currentUser && !isOthers && (
           <div className="grid grid-cols-2 gap-4 rounded-xl border border-white/[0.08] bg-[#131924] px-5 py-3.5 shrink-0">
             {(['movie', 'series'] as const).map((type) => {
               const q = quotaDisplay(currentUser, type, t);
@@ -116,11 +155,13 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 rounded-xl border border-white/[0.08] bg-[#131924] overflow-hidden">
-          {requests.length === 0 ? (
-            <div className="py-14 text-center text-sm text-slate-400">{t.noRequests}</div>
+          {shown.length === 0 ? (
+            <div className="py-14 text-center text-sm text-slate-400">
+              {!isOthers ? t.noRequests : filter === 'waiting' ? t.noUserRequestsWaiting : t.noUserRequests}
+            </div>
           ) : (
             <div className="divide-y divide-white/[0.06]">
-              {requests.map((req) => {
+              {shown.map((req) => {
                 const { label, color, Icon } = getStatusLabel(req.status);
                 return (
                   <div
@@ -153,10 +194,10 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
                               </span>
                             </>
                           )}
-                          {isAdmin && (
+                          {isOthers && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span>{req.username}</span>
+                              <span className="text-slate-300">{req.username}</span>
                             </>
                           )}
                         </div>

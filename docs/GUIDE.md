@@ -56,7 +56,7 @@ The Docker image is built automatically and published to the GitHub Container Re
   3. English.
 
 **For the administrator**
-- **Wishes go straight to Sonarr/Radarr:** Approve under **My wishes**. You choose the folder (with free space per folder), quality profile and tags, and the title is added to Sonarr or Radarr (regular or 4K) and a search is started. The status changes to *Available* by itself when the file has been downloaded.
+- **Wishes go straight to Sonarr/Radarr:** The administrator approves under **User wishes**, which shows the other users' wishes with a badge counting those waiting. The administrator's own wishes stay under **My wishes**. You choose the folder (with free space per folder), quality profile and tags, and the title is added to Sonarr or Radarr (regular or 4K) and a search is started. The status changes to *Available* by itself when the file has been downloaded.
 - **Quotas and permissions:** Movie and series quota per user, per day, week, month or year, or unlimited. Declined wishes do not count. Choose what each user may wish for (TV series, TV series 4K, movies, movies 4K) and what new users get by default.
 - **Separate 4K servers:** Sonarr 4K and Radarr 4K next to the regular ones.
 - **E-mail notifications:** Through Gmail or your own SMTP server. The administrator is told about new wishes; the person who wished is told when it is approved, declined or available, including when the next episode airs. Templates are editable with macros, including `<logo>` and `<cover>` (the title's poster).
@@ -345,7 +345,7 @@ Data from older versions is upgraded automatically at start-up.
 8. **Make it yours** under **Logo & Palette**: name, logo, watermark, favicon and e-mail logo.
 9. **Invite users.** Everyone with access to your Plex server can now open the same address and sign in with their own Plex account.
 
-**How a wish works:** The user opens **Add a wish**, picks a title, seasons and 4K if wanted, and clicks **Send wish**. The administrator gets an e-mail (if set up), sees the wish under **My wishes** and clicks **Approve** or **Decline**. When approving, a dialog lets you choose the folder (with free space per folder and a warning when space is low), quality profile and any Sonarr/Radarr tags. If the title is already there, the chosen tags are added to the ones it has. The title is then added to Sonarr/Radarr and a search is started. If Sonarr/Radarr rejects it, the error is shown and the wish can be tried again. When the file has been downloaded, the status becomes **Available**, through a webhook or the automatic check every 10 minutes, and the user is notified.
+**How a wish works:** The user opens **Add a wish**, picks a title, seasons and 4K if wanted, and clicks **Send wish**. The administrator gets an e-mail (if set up), sees it under **User wishes** (the number on the menu item shows how many are waiting) and clicks **Approve** or **Decline**. When approving, a dialog lets you choose the folder (with free space per folder and a warning when space is low), quality profile and any Sonarr/Radarr tags. If the title is already there, the chosen tags are added to the ones it has. The title is then added to Sonarr/Radarr and a search is started. If Sonarr/Radarr rejects it, the error is shown and the wish can be tried again. When the file has been downloaded, the status becomes **Available**, through a webhook or the automatic check every 10 minutes, and the user is notified.
 
 ---
 

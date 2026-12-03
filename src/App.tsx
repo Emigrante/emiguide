@@ -22,7 +22,7 @@ import { GuideView } from './components/GuideView';
 import { DiscoverView } from './components/DiscoverView';
 import { UpcomingView } from './components/UpcomingView';
 import { TitleDetailModal } from './components/TitleDetailModal';
-import { RequestsView } from './components/RequestsView';
+import { RequestsView, isWaitingForAdmin } from './components/RequestsView';
 import { AdminView } from './components/AdminView';
 import { AuthModal } from './components/AuthModal';
 import { BrandMark, DEFAULT_ICON, usesDefaultLogo } from './components/BrandMark';
@@ -188,6 +188,26 @@ export default function App() {
     void fetchBootstrap();
   }, [fetchBootstrap]);
 
+  // While signed in and the tab is visible, fetch wishes and notifications every minute so the
+  // menu badges (new wishes for the admin, the bell) stay current without a page reload.
+  const signedIn = Boolean(currentUser);
+  useEffect(() => {
+    if (!signedIn) return;
+    const timer = window.setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const res = await fetch('/api/requests', { headers: requestHeaders() });
+        if (!res.ok) return;
+        const data = (await res.json()) as { requests: MediaRequest[]; notifications: AppNotification[] };
+        setRequests(data.requests);
+        setNotifications(data.notifications);
+      } catch {
+        // Offline for a moment: try again on the next tick.
+      }
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [signedIn, requestHeaders]);
+
   // Coming back to a tab that was left open: pick up new data, and a new app version if the server was updated.
   useEffect(() => {
     const onVisible = () => document.visibilityState === 'visible' && void fetchBootstrap();
@@ -220,7 +240,7 @@ export default function App() {
       localStorage.setItem(SESSION_STORAGE_KEY, data.sessionId);
       localStorage.removeItem(LOGGED_OUT_KEY);
       await fetchBootstrap();
-      if (role !== 'admin' && activeView === 'admin') setActiveView('guide');
+      if (role !== 'admin' && (activeView === 'admin' || activeView === 'userRequests')) setActiveView('guide');
     }
   };
 
@@ -241,7 +261,7 @@ export default function App() {
     localStorage.removeItem(SESSION_STORAGE_KEY);
     localStorage.setItem(LOGGED_OUT_KEY, '1');
     setCurrentUser(null);
-    if (activeView === 'admin') setActiveView('guide');
+    if (activeView === 'admin' || activeView === 'userRequests') setActiveView('guide');
     await fetchBootstrap();
   };
 
@@ -395,6 +415,11 @@ export default function App() {
   };
 
   const needsLogin = !loading && !currentUser;
+  const isAdmin = currentUser?.role === 'admin';
+  // The admin sees everyone's wishes from the server: their own under "My wishes", the rest under "User wishes".
+  const ownRequests = currentUser ? requests.filter((r) => r.userId === currentUser.id) : [];
+  const otherRequests = isAdmin ? requests.filter((r) => r.userId !== currentUser.id) : [];
+  const userRequestsWaiting = otherRequests.filter(isWaitingForAdmin).length;
 
   return (
     <div className="min-h-screen bg-[#0B0F17] text-slate-100 flex flex-col">
@@ -403,6 +428,7 @@ export default function App() {
         activeView={activeView}
         onSelectView={setActiveView}
         currentUser={currentUser}
+        userRequestsWaiting={userRequestsWaiting}
         language={language}
         personalLanguage={personalLanguage}
         systemLanguage={settings.defaultLanguage}
@@ -500,9 +526,11 @@ export default function App() {
             onSelectTitle={(type, tmdbId) => setSelectedTitle({ type, tmdbId })}
             refreshToken={discoverRefresh}
           />
-        ) : activeView === 'requests' ? (
+        ) : activeView === 'requests' || (activeView === 'userRequests' && isAdmin) ? (
           <RequestsView
-            requests={requests}
+            key={activeView}
+            mode={activeView === 'requests' ? 'own' : 'others'}
+            requests={activeView === 'requests' ? ownRequests : otherRequests}
             notifications={notifications}
             currentUser={currentUser}
             language={language}

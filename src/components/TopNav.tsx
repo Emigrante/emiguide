@@ -5,13 +5,15 @@ import { SUPPORTED_LANGUAGES, clockOptions, type TranslationDict } from '../i18n
 import { quotaDisplay } from '../utils/quota';
 import { BrandMark } from './BrandMark';
 
-export type ActiveView = 'guide' | 'upcoming' | 'discover' | 'requests' | 'admin';
+export type ActiveView = 'guide' | 'upcoming' | 'discover' | 'requests' | 'userRequests' | 'admin';
 
 interface TopNavProps {
   branding: BrandingConfig;
   activeView: ActiveView;
   onSelectView: (view: ActiveView) => void;
   currentUser: UserAccount | null;
+  /** Admin only: other users' wishes waiting for the admin (pending or failed), shown as a badge. */
+  userRequestsWaiting: number;
   /** Language in effect right now. */
   language: LanguageCode;
   /** The user's own choice, or null when following the system language. */
@@ -30,6 +32,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   activeView,
   onSelectView,
   currentUser,
+  userRequestsWaiting,
   language,
   personalLanguage,
   systemLanguage,
@@ -62,13 +65,31 @@ export const TopNav: React.FC<TopNavProps> = ({
 
   const systemLangLabel = SUPPORTED_LANGUAGES.find((l) => l.code === systemLanguage)?.label || systemLanguage;
 
-  const navItems: Array<{ id: ActiveView; label: string; adminOnly?: boolean }> = [
+  const isAdmin = currentUser?.role === 'admin';
+  const navItems: Array<{ id: ActiveView; label: string; badge?: number }> = [
     { id: 'guide', label: t.navGuide },
     { id: 'upcoming', label: t.navUpcoming },
     { id: 'discover', label: t.navDiscover },
     { id: 'requests', label: t.navRequests },
-    ...(currentUser?.role === 'admin' ? [{ id: 'admin' as ActiveView, label: t.navAdmin, adminOnly: true }] : []),
+    ...(isAdmin
+      ? [
+          { id: 'userRequests' as ActiveView, label: t.navUserRequests, badge: userRequestsWaiting },
+          { id: 'admin' as ActiveView, label: t.navAdmin },
+        ]
+      : []),
   ];
+
+  /** Count on a menu item, only when there is something waiting. */
+  const navBadge = (count?: number) =>
+    count ? (
+      <span
+        className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 align-[1px] font-mono text-[10px] font-bold tabular-nums"
+        style={{ backgroundColor: 'var(--brand-primary)', color: 'var(--brand-contrast)' }}
+        aria-label={t.userRequestsWaitingLabel.replace('{count}', String(count))}
+      >
+        {count}
+      </span>
+    ) : null;
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#0B0F17]/95 backdrop-blur-md">
@@ -99,6 +120,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 }`}
               >
                 {item.label}
+                {navBadge(item.badge)}
                 {isActive && (
                   <span
                     className="absolute inset-x-0 -bottom-[17px] h-[2px]"
@@ -325,6 +347,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               style={isActive ? { borderBottomColor: 'var(--brand-primary)' } : undefined}
             >
               {item.label}
+              {navBadge(item.badge)}
             </button>
           );
         })}

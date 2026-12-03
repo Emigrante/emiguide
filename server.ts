@@ -543,6 +543,21 @@ async function startServer() {
   });
 
   // --- Requests ---
+  /** Wishes and notifications only (same rules as /api/bootstrap), polled so the menu badges stay current. */
+  app.get('/api/requests', (req, res) => {
+    const db = loadStore();
+    const user = getEffectiveUser(req, db);
+    if (!user) {
+      res.status(401).json({ error: msg(req, db, 'signInRequired') });
+      return;
+    }
+    const isAdmin = user.role === 'admin';
+    res.json({
+      requests: isAdmin ? db.requests : db.requests.filter((r) => r.userId === user.id),
+      notifications: db.notifications.filter((n) => n.userId === user.id || isAdmin),
+    });
+  });
+
   app.post('/api/requests', async (req, res) => {
     const db = loadStore();
     const user = getEffectiveUser(req, db);

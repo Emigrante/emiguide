@@ -21,6 +21,10 @@ export interface TranslationDict extends AdminTranslationDict {
   navGuide: string;
   navDiscover: string;
   navRequests: string;
+  /** Admin menu: the wishes of everyone else. */
+  navUserRequests: string;
+  /** Screen-reader text for the badge; {count} is replaced. */
+  userRequestsWaitingLabel: string;
   navAdmin: string;
   signInPlex: string;
   signOut: string;
@@ -144,6 +148,12 @@ export interface TranslationDict extends AdminTranslationDict {
   markAllRead: string;
   noNotifications: string;
   noRequests: string;
+  userRequestsPageTitle: string;
+  userRequestsPageSubtitle: string;
+  userRequestsFilterWaiting: string;
+  userRequestsFilterAll: string;
+  noUserRequests: string;
+  noUserRequestsWaiting: string;
   statusPending: string;
   statusApproved: string;
   statusDownloading: string;
@@ -208,6 +218,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     navGuide: 'Guide',
     navDiscover: 'Legg til ønske',
     navRequests: 'Mine ønsker',
+    navUserRequests: 'Brukerønsker',
+    userRequestsWaitingLabel: '{count} ønsker venter på deg',
     navAdmin: 'Adminpanel',
     signInPlex: 'Logg inn med Plex',
     signOut: 'Logg ut',
@@ -324,6 +336,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     markAllRead: 'Merk alle som lest',
     noNotifications: 'Ingen nye varsler ennå.',
     noRequests: 'Ingen ønsker registrert.',
+    userRequestsPageTitle: 'Brukernes ønsker',
+    userRequestsPageSubtitle: 'Ønsker fra de andre brukerne. Godkjenn eller avslå dem her. Tallet i menyen viser hvor mange som venter på deg.',
+    userRequestsFilterWaiting: 'Venter på deg',
+    userRequestsFilterAll: 'Alle',
+    noUserRequests: 'Ingen ønsker fra andre brukere ennå.',
+    noUserRequestsWaiting: 'Ingen ønsker venter på deg.',
     statusPending: 'Venter på godkjenning',
     statusApproved: 'Godkjent',
     statusDownloading: 'Laster ned',
@@ -385,6 +403,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     navGuide: 'Guide',
     navDiscover: 'Lägg till önskemål',
     navRequests: 'Mina önskemål',
+    navUserRequests: 'Användarnas önskemål',
+    userRequestsWaitingLabel: '{count} önskemål väntar på dig',
     navAdmin: 'Adminpanel',
     signInPlex: 'Logga in med Plex',
     signOut: 'Logga ut',
@@ -501,6 +521,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     markAllRead: 'Markera alla som lästa',
     noNotifications: 'Inga nya aviseringar ännu.',
     noRequests: 'Inga önskemål registrerade.',
+    userRequestsPageTitle: 'Användarnas önskemål',
+    userRequestsPageSubtitle: 'Önskemål från de andra användarna. Godkänn eller avslå dem här. Siffran i menyn visar hur många som väntar på dig.',
+    userRequestsFilterWaiting: 'Väntar på dig',
+    userRequestsFilterAll: 'Alla',
+    noUserRequests: 'Inga önskemål från andra användare ännu.',
+    noUserRequestsWaiting: 'Inga önskemål väntar på dig.',
     statusPending: 'Väntar på godkännande',
     statusApproved: 'Godkänd',
     statusDownloading: 'Laddar ner',
@@ -562,6 +588,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     navGuide: 'Guide',
     navDiscover: 'Tilføj ønske',
     navRequests: 'Mine ønsker',
+    navUserRequests: 'Brugerønsker',
+    userRequestsWaitingLabel: '{count} ønsker venter på dig',
     navAdmin: 'Adminpanel',
     signInPlex: 'Log ind med Plex',
     signOut: 'Log ud',
@@ -678,6 +706,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     markAllRead: 'Markér alle som læst',
     noNotifications: 'Ingen nye notifikationer endnu.',
     noRequests: 'Ingen ønsker registreret.',
+    userRequestsPageTitle: 'Brugernes ønsker',
+    userRequestsPageSubtitle: 'Ønsker fra de andre brugere. Godkend eller afvis dem her. Tallet i menuen viser, hvor mange der venter på dig.',
+    userRequestsFilterWaiting: 'Venter på dig',
+    userRequestsFilterAll: 'Alle',
+    noUserRequests: 'Ingen ønsker fra andre brugere endnu.',
+    noUserRequestsWaiting: 'Ingen ønsker venter på dig.',
     statusPending: 'Afventer godkendelse',
     statusApproved: 'Godkendt',
     statusDownloading: 'Downloader',
@@ -739,6 +773,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     navGuide: 'Opas',
     navDiscover: 'Lisää toive',
     navRequests: 'Omat toiveet',
+    navUserRequests: 'Käyttäjien toiveet',
+    userRequestsWaitingLabel: '{count} toivetta odottaa sinua',
     navAdmin: 'Hallintapaneeli',
     signInPlex: 'Kirjaudu Plexillä',
     signOut: 'Kirjaudu ulos',
@@ -855,6 +891,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     markAllRead: 'Merkitse kaikki luetuiksi',
     noNotifications: 'Ei uusia ilmoituksia.',
     noRequests: 'Ei toiveita.',
+    userRequestsPageTitle: 'Käyttäjien toiveet',
+    userRequestsPageSubtitle: 'Muiden käyttäjien toiveet. Hyväksy tai hylkää ne täällä. Valikon numero kertoo, montako toivetta odottaa sinua.',
+    userRequestsFilterWaiting: 'Odottaa sinua',
+    userRequestsFilterAll: 'Kaikki',
+    noUserRequests: 'Muilta käyttäjiltä ei ole vielä toiveita.',
+    noUserRequestsWaiting: 'Mikään toive ei odota sinua.',
     statusPending: 'Odottaa hyväksyntää',
     statusApproved: 'Hyväksytty',
     statusDownloading: 'Ladataan',
@@ -916,6 +958,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     navGuide: 'Guide',
     navDiscover: 'Add a wish',
     navRequests: 'My wishes',
+    navUserRequests: 'User wishes',
+    userRequestsWaitingLabel: '{count} wishes waiting for you',
     navAdmin: 'Admin',
     signInPlex: 'Sign in with Plex',
     signOut: 'Sign out',
@@ -1032,6 +1076,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     markAllRead: 'Mark all as read',
     noNotifications: 'No new notifications yet.',
     noRequests: 'No wishes yet.',
+    userRequestsPageTitle: 'User wishes',
+    userRequestsPageSubtitle: 'Wishes from your other users. Approve or decline them here. The number in the menu shows how many are waiting for you.',
+    userRequestsFilterWaiting: 'Waiting for you',
+    userRequestsFilterAll: 'All',
+    noUserRequests: 'No wishes from other users yet.',
+    noUserRequestsWaiting: 'No wishes are waiting for you.',
     statusPending: 'Awaiting approval',
     statusApproved: 'Approved',
     statusDownloading: 'Downloading',
