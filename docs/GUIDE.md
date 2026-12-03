@@ -1,14 +1,14 @@
-# EmiGuide documentation
+# Guiderr documentation
 
-Everything about installing, configuring and running EmiGuide. For a short overview, see the [README](../README.md).
+Everything about installing, configuring and running Guiderr. For a short overview, see the [README](../README.md).
 
-**EmiGuide** is a self-hosted TV and movie guide and request portal for **Plex**, **Sonarr** and **Radarr**, with metadata and localized titles from **TMDB**. It runs in a single Docker container, or directly with Node.js.
+**Guiderr** is a self-hosted TV and movie guide and request portal for **Plex**, **Sonarr** and **Radarr**, with metadata and localized titles from **TMDB**. It runs in a single Docker container, or directly with Node.js.
 
 The front page shows what is coming to your server over the next days: new episodes, premieres, season and series finales, and digital movie releases. **Upcoming movies** lists movies waiting for a digital release. Under **Add a wish**, users browse popular titles that are not on the server yet and can request them. The administrator approves a wish and it goes straight into Sonarr or Radarr.
 
-The Docker image is built automatically and published to the GitHub Container Registry: **`ghcr.io/emigrante/emiguide`** (`amd64`/x64).
+The Docker image is built automatically and published to the GitHub Container Registry: **`ghcr.io/emigrante/guiderr`** (`amd64`/x64).
 
-> **Beta:** EmiGuide is in public beta. It is in daily use, but expect rough edges. Please report bugs and ideas under [Issues](https://github.com/Emigrante/emiguide/issues).
+> **Beta:** Guiderr is in public beta. It is in daily use, but expect rough edges. Please report bugs and ideas under [Issues](https://github.com/Emigrante/guiderr/issues).
 
 ---
 
@@ -61,7 +61,7 @@ The Docker image is built automatically and published to the GitHub Container Re
 - **Separate 4K servers:** Sonarr 4K and Radarr 4K next to the regular ones.
 - **E-mail notifications:** Through Gmail or your own SMTP server. The administrator is told about new wishes; the person who wished is told when it is approved, declined or available, including when the next episode airs. Templates are editable with macros, including `<logo>` and `<cover>` (the title's poster).
 - **Connection test before saving:** "Test connection" and "Load profiles" use what is typed in the form, before anything is saved.
-- **Your own logo, favicon and colours:** The colour palette is taken from your logo automatically. The logo is shown on the sign-in page and as a faint watermark on every page. You can also upload a favicon and a separate logo for e-mails. Until you upload your own, the EmiGuide logo is used.
+- **Your own logo, favicon and colours:** The colour palette is taken from your logo automatically. The logo is shown on the sign-in page and as a faint watermark on every page. You can also upload a favicon and a separate logo for e-mails. Until you upload your own, the Guiderr logo is used.
 - **Plex sign-in (PIN OAuth):** Users sign in with their own Plex account. The first account to sign in on a new installation becomes the administrator.
 - **Webhooks and push notifications:** Events from Sonarr, Radarr and Plex. In-app notifications and push through **ntfy / UnifiedPush**.
 - **Secure storage:** API keys, passwords and the `X-Plex-Token` are encrypted with **AES-256-GCM**. Plex posters go through an internal proxy, so the token never reaches the browser.
@@ -92,9 +92,9 @@ The Docker image is built automatically and published to the GitHub Container Re
 ## Quick start
 
 ```bash
-mkdir -p ~/emiguide/data && cd ~/emiguide
+mkdir -p ~/guiderr/data && cd ~/guiderr
 sudo chown 1000:1000 data
-curl -fsSLO https://raw.githubusercontent.com/Emigrante/emiguide/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/Emigrante/guiderr/main/docker-compose.yml
 docker compose up -d
 ```
 
@@ -108,17 +108,17 @@ Open `http://<server-ip>:3000` and continue with [First-time setup](#first-time-
 
 No cloning and no building: Docker pulls the ready-made image from `ghcr.io`.
 
-1. **Create a folder with a data folder owned by the right user.** The container runs as the user `node` (UID `1000`). If Docker creates the folder itself, it is owned by `root` and EmiGuide cannot save anything.
+1. **Create a folder with a data folder owned by the right user.** The container runs as the user `node` (UID `1000`). If Docker creates the folder itself, it is owned by `root` and Guiderr cannot save anything.
    ```bash
-   mkdir -p ~/emiguide/data && cd ~/emiguide
+   mkdir -p ~/guiderr/data && cd ~/guiderr
    sudo chown 1000:1000 data
    ```
 2. **Create `docker-compose.yml`:**
    ```yaml
    services:
-     emiguide:
-       image: ghcr.io/emigrante/emiguide:latest
-       container_name: EmiGuide
+     guiderr:
+       image: ghcr.io/emigrante/guiderr:latest
+       container_name: Guiderr
        restart: unless-stopped
        ports:
          - "3000:3000"
@@ -140,13 +140,13 @@ No cloning and no building: Docker pulls the ready-made image from `ghcr.io`.
    ```
 4. **Check that it is running and healthy:**
    ```bash
-   docker ps --filter name=EmiGuide
-   docker logs -f EmiGuide
+   docker ps --filter name=Guiderr
+   docker logs -f Guiderr
    ```
-   After about 30 seconds `STATUS` should show `Up ... (healthy)`, and the log `EmiGuide 1.1.0 (abc1234) listening on http://0.0.0.0:3000`.
+   After about 30 seconds `STATUS` should show `Up ... (healthy)`, and the log `Guiderr 1.1.0 (abc1234) listening on http://0.0.0.0:3000`.
 5. **Open the portal** at `http://<server-ip>:3000` and continue with [First-time setup](#first-time-setup).
 
-**Pinning a version:** `latest` is the newest release. To stay on a version, use e.g. `ghcr.io/emigrante/emiguide:1.2.0`, or `:1.2` / `:1` to follow a release series. See [Versions and releases](#versions-and-releases).
+**Pinning a version:** `latest` is the newest release. To stay on a version, use e.g. `ghcr.io/emigrante/guiderr:1.2.0`, or `:1.2` / `:1` to follow a release series. See [Versions and releases](#versions-and-releases).
 
 ---
 
@@ -156,16 +156,16 @@ Use this when Plex, Sonarr and Radarr already run from one `docker-compose.yml`.
 
 1. **Create the data folder** next to your `docker-compose.yml`:
    ```bash
-   mkdir -p emiguide-data && sudo chown 1000:1000 emiguide-data
+   mkdir -p guiderr-data && sudo chown 1000:1000 guiderr-data
    ```
-2. **Add `emiguide` under `services:`**, on the same network as the other services (here `media_net`):
+2. **Add `guiderr` under `services:`**, on the same network as the other services (here `media_net`):
    ```yaml
    services:
      # ... plex, sonarr, radarr ...
 
-     emiguide:
-       image: ghcr.io/emigrante/emiguide:latest
-       container_name: EmiGuide
+     guiderr:
+       image: ghcr.io/emigrante/guiderr:latest
+       container_name: Guiderr
        restart: unless-stopped
        ports:
          - "3000:3000"
@@ -173,7 +173,7 @@ Use this when Plex, Sonarr and Radarr already run from one `docker-compose.yml`.
          NODE_ENV: production
          TZ: Europe/London
        volumes:
-         - ./emiguide-data:/app/data
+         - ./guiderr-data:/app/data
        networks:
          - media_net
        healthcheck:
@@ -187,9 +187,9 @@ Use this when Plex, Sonarr and Radarr already run from one `docker-compose.yml`.
        driver: bridge
    ```
    > `plex`, `sonarr` and `radarr` also need `networks: [media_net]`. If the network already exists, use `external: true` instead of `driver: bridge`.
-3. **Start only EmiGuide:**
+3. **Start only Guiderr:**
    ```bash
-   docker compose up -d emiguide
+   docker compose up -d guiderr
    ```
 4. **Use the internal addresses** in the admin panel:
 
@@ -206,26 +206,26 @@ Use this when Plex, Sonarr and Radarr already run from one `docker-compose.yml`.
 ### Docker CLI
 
 ```bash
-mkdir -p ~/emiguide/data && sudo chown 1000:1000 ~/emiguide/data
+mkdir -p ~/guiderr/data && sudo chown 1000:1000 ~/guiderr/data
 
 docker run -d \
-  --name EmiGuide \
+  --name Guiderr \
   --restart unless-stopped \
   -p 3000:3000 \
   -e TZ=Europe/London \
-  -v ~/emiguide/data:/app/data \
-  ghcr.io/emigrante/emiguide:latest
+  -v ~/guiderr/data:/app/data \
+  ghcr.io/emigrante/guiderr:latest
 ```
 
-Add `--network media_net` if Plex and the \*arrs run on their own Docker network. Follow the log with `docker logs -f EmiGuide`.
+Add `--network media_net` if Plex and the \*arrs run on their own Docker network. Follow the log with `docker logs -f Guiderr`.
 
 ---
 
 ### Portainer, Unraid or Synology
 
-1. **Create a data folder** owned by UID 1000, e.g. `/volume1/docker/emiguide/data` (Synology) or `/mnt/user/appdata/emiguide` (Unraid):
+1. **Create a data folder** owned by UID 1000, e.g. `/volume1/docker/guiderr/data` (Synology) or `/mnt/user/appdata/guiderr` (Unraid):
    ```bash
-   sudo chown 1000:1000 /volume1/docker/emiguide/data
+   sudo chown 1000:1000 /volume1/docker/guiderr/data
    ```
 2. **Create a new stack/project** (Portainer: *Stacks → Add stack → Web editor*; Synology: *Container Manager → Project → Create*) and paste the YAML from [Docker Compose](#docker-compose-recommended). Change `./data` under `volumes` to the folder from step 1.
 3. **Deploy** and open `http://<nas-ip>:3000`.
@@ -239,13 +239,13 @@ To update in Portainer, open the stack and choose *Update the stack* with *Re-pu
 For when you want to change the code or not use ghcr.io.
 
 ```bash
-git clone https://github.com/Emigrante/emiguide.git
-cd emiguide
+git clone https://github.com/Emigrante/guiderr.git
+cd guiderr
 mkdir -p data && sudo chown 1000:1000 data
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
-`docker-compose.build.yml` swaps the ghcr.io image for one built locally (`emiguide:local`). The first build takes a few minutes. Update with `git pull` and the same command.
+`docker-compose.build.yml` swaps the ghcr.io image for one built locally (`guiderr:local`). The first build takes a few minutes. Update with `git pull` and the same command.
 
 ---
 
@@ -254,8 +254,8 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 1. **Check the Node version** (22.18 or newer): `node -v`
 2. **Clone, install and build:**
    ```bash
-   git clone https://github.com/Emigrante/emiguide.git
-   cd emiguide
+   git clone https://github.com/Emigrante/guiderr.git
+   cd guiderr
    npm ci
    npm run build
    ```
@@ -273,17 +273,17 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
    > `NODE_ENV=production` matters. Without it the server starts with demo data and demo users instead of an empty installation.
 
-4. *(Optional, Linux)* **Run it as a `systemd` service.** Create `/etc/systemd/system/emiguide.service`:
+4. *(Optional, Linux)* **Run it as a `systemd` service.** Create `/etc/systemd/system/guiderr.service`:
    ```ini
    [Unit]
-   Description=EmiGuide
+   Description=Guiderr
    After=network-online.target
    Wants=network-online.target
 
    [Service]
    Type=simple
-   User=emiguide
-   WorkingDirectory=/opt/emiguide
+   User=guiderr
+   WorkingDirectory=/opt/guiderr
    Environment=NODE_ENV=production
    Environment=PORT=3000
    Environment=TZ=Europe/London
@@ -295,11 +295,11 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
    WantedBy=multi-user.target
    ```
    ```bash
-   sudo useradd --system --home /opt/emiguide emiguide
-   sudo chown -R emiguide:emiguide /opt/emiguide
+   sudo useradd --system --home /opt/guiderr guiderr
+   sudo chown -R guiderr:guiderr /opt/guiderr
    sudo systemctl daemon-reload
-   sudo systemctl enable --now emiguide
-   sudo journalctl -u emiguide -f
+   sudo systemctl enable --now guiderr
+   sudo journalctl -u guiderr -f
    ```
 
 ---
@@ -312,7 +312,7 @@ All are optional. With Docker Compose, put them in a `.env` file next to `docker
 | --- | --- | --- |
 | `PORT` | `3000` | With Compose: the port on the host. Without Docker: the port the server listens on. |
 | `TZ` | `Europe/Oslo` | Time zone for the guide, logs, e-mails and dates. Set it to yours. |
-| `EMIGUIDE_TAG` | `latest` | Which image version `docker-compose.yml` pulls, e.g. `1.1.0`. |
+| `GUIDERR_TAG` | `latest` | Which image version `docker-compose.yml` pulls, e.g. `1.1.0`. |
 | `NODE_ENV` | `production` in Docker | Must be `production` in normal use. Without it a new installation starts with demo data. |
 | `SESSION_SECRET` | *(generated)* | Encryption key for stored API keys and passwords. When empty, a random key is created in `data/.instance-secret`. **If you change it later, stored keys can no longer be read.** |
 | `PLEX_CLIENT_ID` | *(generated)* | Unique `X-Plex-Client-Identifier` for the installation. Generated as a UUID when empty. |
@@ -425,7 +425,7 @@ Plex cannot send custom headers, so use `?secret=` there, for example:
 https://media.example.com/api/webhooks/plex?secret=<secret>
 ```
 
-The webhook sender must be able to reach EmiGuide. When everything runs on the same Docker network, use `http://EmiGuide:3000/api/webhooks/...` or the service name `http://emiguide:3000/...`.
+The webhook sender must be able to reach Guiderr. When everything runs on the same Docker network, use `http://Guiderr:3000/api/webhooks/...` or the service name `http://guiderr:3000/...`.
 
 ---
 
@@ -462,14 +462,14 @@ server {
 }
 ```
 
-### Traefik (labels on the `emiguide` service)
+### Traefik (labels on the `guiderr` service)
 ```yaml
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.emiguide.rule=Host(`media.example.com`)"
-      - "traefik.http.routers.emiguide.entrypoints=websecure"
-      - "traefik.http.routers.emiguide.tls.certresolver=letsencrypt"
-      - "traefik.http.services.emiguide.loadbalancer.server.port=3000"
+      - "traefik.http.routers.guiderr.rule=Host(`media.example.com`)"
+      - "traefik.http.routers.guiderr.entrypoints=websecure"
+      - "traefik.http.routers.guiderr.tls.certresolver=letsencrypt"
+      - "traefik.http.services.guiderr.loadbalancer.server.port=3000"
 ```
 
 ---
@@ -481,7 +481,7 @@ server {
 Docker does not check for new versions by itself: `docker compose up -d` uses the image that is already downloaded. To update, run on the server:
 
 ```bash
-cd ~/emiguide
+cd ~/guiderr
 docker compose pull
 docker compose up -d
 docker image prune -f   # optional: remove old image versions
@@ -492,20 +492,20 @@ Your data in `./data` is kept, and older data is upgraded automatically at start
 
 If you build it yourself: `git pull` and `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 
-**Coming from PlexGuide (version 1.1.8 or older)?** The project is now called EmiGuide. To switch: run `docker compose down`, then in `docker-compose.yml` change the image to `ghcr.io/emigrante/emiguide:latest` (and the service and `container_name` if you like), rename `PLEXGUIDE_TAG` to `EMIGUIDE_TAG` in `.env` if you use it, and run `docker compose pull && docker compose up -d`. Your `./data` folder is used as it is. Everyone has to sign in again once after the update. The old image name keeps getting updates for a while, so there is no rush.
+**Coming from EmiGuide or PlexGuide?** The project is now called Guiderr. To switch: run `docker compose down`, then in `docker-compose.yml` change the image to `ghcr.io/emigrante/guiderr:latest` (and the service and `container_name` if you like), rename `EMIGUIDE_TAG` or `PLEXGUIDE_TAG` to `GUIDERR_TAG` in `.env` if you use it, and run `docker compose pull && docker compose up -d`. Your `./data` folder is used as it is. Coming from EmiGuide you stay signed in; coming from PlexGuide everyone has to sign in again once. The old image names keep getting updates for a while, so there is no rush.
 
 Without Docker:
 ```bash
 git pull
 npm ci
 npm run build
-sudo systemctl restart emiguide
+sudo systemctl restart guiderr
 ```
 
 ### Backup
 ```bash
 docker compose stop
-tar -czf emiguide-backup-$(date +%F).tar.gz data
+tar -czf guiderr-backup-$(date +%F).tar.gz data
 docker compose start
 ```
 The archive contains both `store.json` and `.instance-secret`.
@@ -513,7 +513,7 @@ The archive contains both `store.json` and `.instance-secret`.
 ### Restore
 ```bash
 docker compose down
-tar -xzf emiguide-backup-YYYY-MM-DD.tar.gz
+tar -xzf guiderr-backup-YYYY-MM-DD.tar.gz
 sudo chown -R 1000:1000 data
 docker compose up -d
 ```
@@ -545,9 +545,9 @@ docker compose up -d
 
 Useful commands:
 ```bash
-docker logs -f EmiGuide              # live log
-docker ps --filter name=EmiGuide     # status and health
-docker exec -it EmiGuide sh          # shell inside the container
+docker logs -f Guiderr              # live log
+docker ps --filter name=Guiderr     # status and health
+docker exec -it Guiderr sh          # shell inside the container
 curl http://localhost:3000/api/health # health check
 ```
 
@@ -556,8 +556,8 @@ curl http://localhost:3000/api/health # health check
 ## Development
 
 ```bash
-git clone https://github.com/Emigrante/emiguide.git
-cd emiguide
+git clone https://github.com/Emigrante/guiderr.git
+cd guiderr
 npm install
 npm run dev
 ```
@@ -581,7 +581,7 @@ Contributions are welcome. Open an issue first for larger changes, and open pull
 
 ## Versions and releases
 
-The running version is shown at the bottom of the **admin panel**, e.g. `EmiGuide v1.1.0 · commit 1a2b3c4 · built 1 Dec 2026`, and in `/api/health`:
+The running version is shown at the bottom of the **admin panel**, e.g. `Guiderr v1.1.0 · commit 1a2b3c4 · built 1 Dec 2026`, and in `/api/health`:
 
 ```bash
 curl http://localhost:3000/api/health
@@ -594,23 +594,23 @@ Every push to `main` runs the GitHub Actions workflow **Docker image** (`.github
 
 1. **Raises the version automatically.** The last number of the previous version goes up (`v1.1.0` → `v1.1.1` …), and the new version is saved as a tag on GitHub.
 2. **Builds the image** for `amd64`, with version, commit and build date included.
-3. **Publishes** it as `ghcr.io/emigrante/emiguide:latest`, `:1.2.1`, `:1.2` and `:1`.
+3. **Publishes** it as `ghcr.io/emigrante/guiderr:latest`, `:1.2.1`, `:1.2` and `:1`.
 
 **Bigger version jumps:** Raise `"version"` in `package.json` (e.g. `1.2.0` or `2.0.0`). The next push to `main` uses that number and continues from there. A lower number than the latest version is ignored, so the version never goes backwards. A tag pushed by hand (`git tag v1.2.0 && git push origin v1.2.0`) is used as is.
 
-**Pinning your server to a version:** Set `EMIGUIDE_TAG=1.1.0` in `.env` next to `docker-compose.yml`. With `EMIGUIDE_TAG=1.1` you get bug fixes (`1.1.x`) when you run `docker compose pull`, but not new minor versions.
+**Pinning your server to a version:** Set `GUIDERR_TAG=1.1.0` in `.env` next to `docker-compose.yml`. With `GUIDERR_TAG=1.1` you get bug fixes (`1.1.x`) when you run `docker compose pull`, but not new minor versions.
 
 ---
 
 ## Acknowledgements
 
 - Metadata, posters and localized titles come from [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
-- EmiGuide is an independent project and is not affiliated with or endorsed by Plex, Inc., Sonarr or Radarr.
+- Guiderr is an independent project and is not affiliated with or endorsed by Plex, Inc., Sonarr or Radarr.
 
 ---
 
 ## License
 
-EmiGuide is made by **Emigrante** and licensed under the [MIT License](../LICENSE).
+Guiderr is made by **Emigrante** and licensed under the [MIT License](../LICENSE).
 
 Copyright (c) 2026 Emigrante

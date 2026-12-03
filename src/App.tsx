@@ -29,10 +29,18 @@ import { BrandMark, DEFAULT_ICON, usesDefaultLogo } from './components/BrandMark
 import { Watermark } from './components/Watermark';
 import { Notice, makeNotice, type NoticeMessage } from './components/Notice';
 
-const SESSION_STORAGE_KEY = 'emiguide_session_id';
+const SESSION_STORAGE_KEY = 'guiderr_session_id';
 /** Personal language override chosen in the top menu. Absent = follow the system language. */
-const LANG_STORAGE_KEY = 'emiguide_language';
-const LOGGED_OUT_KEY = 'emiguide_logged_out';
+const LANG_STORAGE_KEY = 'guiderr_language';
+const LOGGED_OUT_KEY = 'guiderr_logged_out';
+
+// The app used to be called EmiGuide: carry the old keys over so nobody has to sign in again.
+for (const key of [SESSION_STORAGE_KEY, LANG_STORAGE_KEY, LOGGED_OUT_KEY]) {
+  const oldKey = key.replace('guiderr_', 'emiguide_');
+  const oldValue = localStorage.getItem(oldKey);
+  if (oldValue !== null && localStorage.getItem(key) === null) localStorage.setItem(key, oldValue);
+  localStorage.removeItem(oldKey);
+}
 
 const DEFAULT_SETTINGS: SystemSettings = {
   defaultLanguage: 'en',
@@ -58,7 +66,7 @@ function reloadIfOutdated(serverBuild: string | null | undefined): boolean {
     .map((s) => s.src.split('/').pop() || '')
     .find((name) => name.startsWith('index-'));
   if (!running || running === serverBuild) return false;
-  const key = 'emiguide-reloaded-for';
+  const key = 'guiderr-reloaded-for';
   if (sessionStorage.getItem(key) === serverBuild) return false; // already tried; don't loop
   sessionStorage.setItem(key, serverBuild);
   window.location.reload();
@@ -74,7 +82,7 @@ export default function App() {
   const [ownerClaimed, setOwnerClaimed] = useState<boolean>(true);
   const [discoveredPlexServers, setDiscoveredPlexServers] = useState<DiscoveredPlexServer[]>([]);
   const [branding, setBranding] = useState<BrandingConfig>({
-    appName: 'EmiGuide',
+    appName: 'Guiderr',
     logoDataUrl: null,
     palette: {
       primary: '#E5A00D',
@@ -117,7 +125,7 @@ export default function App() {
   }, [language]);
 
   // Browser tab icon: the uploaded favicon (served by the server at /favicon.ico), refreshed when it changes,
-  // or the built-in EmiGuide icon when none is uploaded.
+  // or the built-in Guiderr icon when none is uploaded.
   useEffect(() => {
     let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (!link) {

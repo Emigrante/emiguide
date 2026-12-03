@@ -123,8 +123,8 @@ function explainError(db: StoredDatabase, err: unknown, e: StoredEmailSettings):
   return message;
 }
 
-const LOGO_CID = 'logo@emiguide';
-const COVER_CID = 'cover@emiguide';
+const LOGO_CID = 'logo@guiderr';
+const COVER_CID = 'cover@guiderr';
 
 /** Logo for the <logo> macro: the e-mail logo, else the main logo unless it is SVG (not shown by mail clients). */
 export function emailLogo(db: StoredDatabase): string | null {

@@ -1,10 +1,10 @@
-# EmiGuide with the ready-made image from GitHub Container Registry.
+# Guiderr with the ready-made image from GitHub Container Registry.
 # Update:  docker compose pull && docker compose up -d
 # To build from source instead, see "Build the image yourself" in README.md.
 services:
-  emiguide:
-    image: ghcr.io/emigrante/emiguide:${EMIGUIDE_TAG:-latest}
-    container_name: EmiGuide
+  guiderr:
+    image: ghcr.io/emigrante/guiderr:${GUIDERR_TAG:-latest}
+    container_name: Guiderr
     restart: unless-stopped
     ports:
       - "${PORT:-3000}:3000"

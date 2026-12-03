@@ -16,16 +16,17 @@
     <filter id="el-glow" x="-30%" y="-30%" width="160%" height="160%">
       <feGaussianBlur stdDeviation="9"/>
     </filter>
-    <g id="el-e">
+    <g id="el-g">
       <rect x="70" y="58" width="38" height="140" rx="11"/>
-      <rect x="70" y="58" width="112" height="34" rx="11"/>
-      <rect x="70" y="111" width="80" height="34" rx="11"/>
+      <rect x="70" y="58" width="80" height="34" rx="11"/>
       <rect x="70" y="164" width="112" height="34" rx="11"/>
+      <rect x="148" y="114" width="34" height="84" rx="11"/>
+      <rect x="118" y="114" width="64" height="34" rx="11"/>
     </g>
   </defs>
   <rect x="1" y="1" width="998" height="310" rx="28" fill="url(#el-bg)" stroke="#ffffff" stroke-opacity="0.1" stroke-width="2"/>
 
-  <!-- Icon (same drawing as emiguide-icon.svg), 220 px square -->
+  <!-- Icon (same drawing as guiderr-icon.svg), 220 px square -->
   <g transform="translate(46 46) scale(0.859375)">
     <rect width="256" height="256" rx="56" fill="url(#el-iconbg)"/>
     <rect x="3" y="3" width="250" height="250" rx="53" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="2"/>
@@ -43,22 +44,22 @@
       <rect x="212" y="156" width="20" height="14" rx="4"/>
       <rect x="212" y="186" width="20" height="14" rx="4"/>
     </g>
-    <use href="#el-e" fill="#7d78ff" opacity="0.55" filter="url(#el-glow)"/>
-    <use href="#el-e" fill="url(#el-mark)"/>
-    <circle cx="180" cy="128" r="19" fill="none" stroke="url(#el-mark)" stroke-width="6"/>
+    <use href="#el-g" fill="#7d78ff" opacity="0.55" filter="url(#el-glow)"/>
+    <use href="#el-g" fill="url(#el-mark)"/>
+    <circle cx="180" cy="75" r="19" fill="none" stroke="url(#el-mark)" stroke-width="6"/>
     <g fill="url(#el-mark)">
-      <circle cx="180" cy="128" r="4"/>
-      <circle cx="180" cy="118" r="3.2"/>
-      <circle cx="180" cy="138" r="3.2"/>
-      <circle cx="170" cy="128" r="3.2"/>
-      <circle cx="190" cy="128" r="3.2"/>
+      <circle cx="180" cy="75" r="4"/>
+      <circle cx="180" cy="65" r="3.2"/>
+      <circle cx="180" cy="85" r="3.2"/>
+      <circle cx="170" cy="75" r="3.2"/>
+      <circle cx="190" cy="75" r="3.2"/>
     </g>
   </g>
 
   <!-- Name, tagline and credit -->
   <g font-family="'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif">
     <text x="300" y="158" font-size="112" letter-spacing="-1">
-      <tspan fill="#cfd0f4" font-weight="400">Emi</tspan><tspan fill="#ffffff" font-weight="700">Guide</tspan>
+      <tspan fill="#ffffff" font-weight="700">Guide</tspan><tspan fill="#bcb6ff" font-weight="700">rr</tspan>
     </text>
     <text x="304" y="212" font-size="30" font-weight="600" fill="#aab3cf">TV &amp; Movie Guide and Request System</text>
     <text x="304" y="262" font-size="22" fill="#6c7590">© Emigrante 2026</text>

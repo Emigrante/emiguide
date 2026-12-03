@@ -12,12 +12,13 @@
     <filter id="ei-glow" x="-30%" y="-30%" width="160%" height="160%">
       <feGaussianBlur stdDeviation="9"/>
     </filter>
-    <!-- The "E" -->
-    <g id="ei-e">
+    <!-- The "G" -->
+    <g id="ei-g">
       <rect x="70" y="58" width="38" height="140" rx="11"/>
-      <rect x="70" y="58" width="112" height="34" rx="11"/>
-      <rect x="70" y="111" width="80" height="34" rx="11"/>
+      <rect x="70" y="58" width="80" height="34" rx="11"/>
       <rect x="70" y="164" width="112" height="34" rx="11"/>
+      <rect x="148" y="114" width="34" height="84" rx="11"/>
+      <rect x="118" y="114" width="64" height="34" rx="11"/>
     </g>
   </defs>
   <rect width="256" height="256" rx="56" fill="url(#ei-bg)"/>
@@ -37,15 +38,15 @@
     <rect x="212" y="156" width="20" height="14" rx="4"/>
     <rect x="212" y="186" width="20" height="14" rx="4"/>
   </g>
-  <use href="#ei-e" fill="#7d78ff" opacity="0.55" filter="url(#ei-glow)"/>
-  <use href="#ei-e" fill="url(#ei-mark)"/>
-  <!-- Film reel at the end of the middle bar -->
-  <circle cx="180" cy="128" r="19" fill="none" stroke="url(#ei-mark)" stroke-width="6"/>
+  <use href="#ei-g" fill="#7d78ff" opacity="0.55" filter="url(#ei-glow)"/>
+  <use href="#ei-g" fill="url(#ei-mark)"/>
+  <!-- Film reel at the end of the top bar -->
+  <circle cx="180" cy="75" r="19" fill="none" stroke="url(#ei-mark)" stroke-width="6"/>
   <g fill="url(#ei-mark)">
-    <circle cx="180" cy="128" r="4"/>
-    <circle cx="180" cy="118" r="3.2"/>
-    <circle cx="180" cy="138" r="3.2"/>
-    <circle cx="170" cy="128" r="3.2"/>
-    <circle cx="190" cy="128" r="3.2"/>
+    <circle cx="180" cy="75" r="4"/>
+    <circle cx="180" cy="65" r="3.2"/>
+    <circle cx="180" cy="85" r="3.2"/>
+    <circle cx="170" cy="75" r="3.2"/>
+    <circle cx="190" cy="75" r="3.2"/>
   </g>
 </svg>

@@ -1,19 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import type { BrandingConfig } from '../types';
-import defaultLogo from '../assets/images/emiguide-logo.svg';
-import defaultIcon from '../assets/images/emiguide-icon.svg';
+import defaultLogo from '../assets/images/guiderr-logo.svg';
+import defaultIcon from '../assets/images/guiderr-icon.svg';
 
-/** The EmiGuide logo shown until the admin uploads their own (wide banner with the name). */
+/** The Guiderr logo shown until the admin uploads their own (wide banner with the name). */
 export const DEFAULT_LOGO = defaultLogo;
-/** The square EmiGuide icon: used where only a small square fits, and as the default browser tab icon. */
+/** The square Guiderr icon: used where only a small square fits, and as the default browser tab icon. */
 export const DEFAULT_ICON = defaultIcon;
 
-/** The logo to show: the uploaded one, or the built-in EmiGuide logo. */
+/** The logo to show: the uploaded one, or the built-in Guiderr logo. */
 export function logoFor(branding: BrandingConfig, shape: 'wide' | 'square' = 'wide'): string {
   return branding.logoDataUrl || (shape === 'square' ? DEFAULT_ICON : DEFAULT_LOGO);
 }
 
-/** True while no own logo is uploaded; the built-in logo already shows the name "EmiGuide". */
+/** True while no own logo is uploaded; the built-in logo already shows the name "Guiderr". */
 export function usesDefaultLogo(branding: BrandingConfig): boolean {
   return !branding.logoDataUrl;
 }
@@ -76,7 +76,7 @@ export function trimTransparentEdges(src: string): Promise<string> {
   return result;
 }
 
-/** The uploaded logo, or the built-in EmiGuide logo (the square icon in small spots) when none is set. */
+/** The uploaded logo, or the built-in Guiderr logo (the square icon in small spots) when none is set. */
 export const BrandMark: React.FC<{ branding: BrandingConfig; size?: 'sm' | 'lg' }> = ({ branding, size = 'sm' }) => {
   const logo = logoFor(branding, size === 'sm' ? 'square' : 'wide');
   const [display, setDisplay] = useState<string | null>(null);

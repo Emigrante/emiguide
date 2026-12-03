@@ -35,11 +35,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Image names on ghcr.io must be lowercase.
-      - name: Image name
-        id: name
-        run: echo "image=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-
       - name: Version
         id: version
         run: |
@@ -98,10 +93,11 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          # The project used to be called PlexGuide. Installs that still pull the old image name keep getting
-          # updates for a while; remove the second line once they have had time to switch to emiguide.
+          # The project used to be called PlexGuide and then EmiGuide. Installs that still pull an old image
+          # name keep getting updates for a while; remove those lines once they have had time to switch.
           images: |
-            ${{ steps.name.outputs.image }}
+            ${{ env.REGISTRY }}/emigrante/guiderr
+            ${{ env.REGISTRY }}/emigrante/emiguide
             ${{ env.REGISTRY }}/emigrante/plexguide
           tags: |
             type=raw,value=latest
@@ -110,7 +106,7 @@ jobs:
             type=semver,pattern={{major}},value=${{ steps.version.outputs.version }}
             type=sha,format=short
           labels: |
-            org.opencontainers.image.title=EmiGuide
+            org.opencontainers.image.title=Guiderr
             org.opencontainers.image.description=TV and movie guide and request portal for Plex, Sonarr and Radarr
             org.opencontainers.image.vendor=Emigrante
             org.opencontainers.image.licenses=MIT

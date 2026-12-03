@@ -216,7 +216,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   // Notifications & Webhooks
   const [ntfyUrl, setNtfyUrl] = useState(integrations?.notifications.ntfyUrl || 'https://ntfy.sh');
-  const [ntfyTopic, setNtfyTopic] = useState(integrations?.notifications.ntfyTopic || 'emiguide-alerts');
+  const [ntfyTopic, setNtfyTopic] = useState(integrations?.notifications.ntfyTopic || 'guiderr-alerts');
   const [fcmEnabled, setFcmEnabled] = useState(integrations?.notifications.fcmEnabled ?? false);
   const [fcmKey, setFcmKey] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
@@ -341,10 +341,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
     };
     setPreviewLogo(null);
     setPreviewPalette(defaultPalette);
-    setAppName('EmiGuide');
+    setAppName('Guiderr');
     setServerName('Plex');
     await onSaveBranding({
-      appName: 'EmiGuide',
+      appName: 'Guiderr',
       serverName: 'Plex',
       logoDataUrl: null,
       palette: defaultPalette,
@@ -513,7 +513,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       type="button"
                       onClick={() =>
                         setPlexClientId(
-                          typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `emiguide-${Date.now()}`
+                          typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `guiderr-${Date.now()}`
                         )
                       }
                       className="rounded-lg border border-white/[0.12] px-3 text-xs font-medium text-slate-200 hover:bg-white/[0.05] whitespace-nowrap cursor-pointer"
@@ -946,8 +946,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     className="h-20 w-20 object-contain rounded-lg mb-3"
                   />
                 ) : (
-                  // No own logo yet: show the built-in EmiGuide logo that is in use.
-                  <img src={DEFAULT_LOGO} alt="EmiGuide" className="h-20 max-w-full object-contain mb-3" />
+                  // No own logo yet: show the built-in Guiderr logo that is in use.
+                  <img src={DEFAULT_LOGO} alt="Guiderr" className="h-20 max-w-full object-contain mb-3" />
                 )}
                 <span className="text-xs font-medium text-slate-200">{t.uploadLogo}</span>
                 <input
@@ -1689,12 +1689,12 @@ const AppVersionFooter: React.FC<{ info: BootstrapPayload['appInfo']; t: Transla
     : null;
   return (
     <p className="border-t border-white/[0.08] pt-4 text-center text-xs text-slate-500">
-      EmiGuide <span className="font-mono text-slate-300">v{info.version}</span>
+      Guiderr <span className="font-mono text-slate-300">v{info.version}</span>
       {info.commit && (
         <>
           {' · commit '}
           <a
-            href={`https://github.com/Emigrante/emiguide/commit/${info.commit}`}
+            href={`https://github.com/Emigrante/guiderr/commit/${info.commit}`}
             target="_blank"
             rel="noreferrer"
             className="font-mono text-slate-400 hover:text-slate-200 hover:underline"

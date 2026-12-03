@@ -109,7 +109,7 @@ export function defaultEmailSettings(lang: LanguageCode = DEFAULT_SETTINGS.defau
     security: 'starttls',
     username: '',
     passwordEncrypted: '',
-    fromName: 'EmiGuide',
+    fromName: 'Guiderr',
     fromAddress: '',
     adminRecipients: '',
     publicUrl: '',
@@ -164,7 +164,7 @@ function createSeedStore(): StoredDatabase {
       id: 'usr-admin',
       plexId: 'plex-1001',
       username: 'henrik_admin',
-      email: 'admin@emiguide.local',
+      email: 'admin@guiderr.local',
       avatarInitials: 'HA',
       role: 'admin',
       hasPlexServerAccess: true,
@@ -180,7 +180,7 @@ function createSeedStore(): StoredDatabase {
       id: 'usr-standard',
       plexId: 'plex-2042',
       username: 'astrid_plex',
-      email: 'astrid@emiguide.local',
+      email: 'astrid@guiderr.local',
       avatarInitials: 'AP',
       role: 'user',
       hasPlexServerAccess: true,
@@ -236,7 +236,7 @@ function createSeedStore(): StoredDatabase {
     discoveredPlexServers: [],
     users: defaultUsers,
     branding: {
-      appName: 'EmiGuide',
+      appName: 'Guiderr',
       serverName: 'Plex',
       logoDataUrl: null,
       palette: {
@@ -262,7 +262,7 @@ function createSeedStore(): StoredDatabase {
       radarr4k: emptyEndpoint(),
       notifications: {
         ntfyUrl: 'https://ntfy.sh',
-        ntfyTopic: 'emiguide-alerts',
+        ntfyTopic: 'guiderr-alerts',
         fcmEnabled: false,
         fcmServerKeyEncrypted: '',
         webhookSecretEncrypted: encryptSecret(generateToken(16)),
@@ -278,7 +278,7 @@ function createSeedStore(): StoredDatabase {
         id: 'log-init',
         level: 'info',
         source: 'system',
-        message: 'EmiGuide backend initialized with local encrypted secret store.',
+        message: 'Guiderr backend initialized with local encrypted secret store.',
         createdAt: hoursAgo(24),
       },
     ],
@@ -296,7 +296,7 @@ function createCleanProductionStore(): StoredDatabase {
       id: 'log-init',
       level: 'info',
       source: 'system',
-      message: 'EmiGuide initialized — ready for first Plex administrator sign-in.',
+      message: 'Guiderr initialized — ready for first Plex administrator sign-in.',
       createdAt: new Date().toISOString(),
     },
   ];
@@ -364,11 +364,11 @@ function migrateStore(raw: Record<string, unknown>): StoredDatabase {
     db.branding.serverName = String(db.integrations.plex.extra.serverName || 'Plex');
   }
 
-  // The app was renamed to EmiGuide; installs still using the old default name get the new one.
-  // Names the admin chose themselves are left alone.
-  const OLD_DEFAULT_NAME = 'PlexGuide';
-  if (db.branding.appName === OLD_DEFAULT_NAME) db.branding.appName = 'EmiGuide';
-  if (db.email.fromName === OLD_DEFAULT_NAME) db.email.fromName = 'EmiGuide';
+  // The app was renamed (PlexGuide -> EmiGuide -> Guiderr); installs still using an old default name
+  // get the new one. Names the admin chose themselves are left alone.
+  const OLD_DEFAULT_NAMES = ['PlexGuide', 'EmiGuide'];
+  if (OLD_DEFAULT_NAMES.includes(db.branding.appName)) db.branding.appName = 'Guiderr';
+  if (OLD_DEFAULT_NAMES.includes(db.email.fromName)) db.email.fromName = 'Guiderr';
 
   // Users: languages that are no longer offered fall back to the system language.
   for (const u of db.users) {

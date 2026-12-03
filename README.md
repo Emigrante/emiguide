@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/assets/images/emiguide-logo.svg" alt="EmiGuide" width="520">
+  <img src="src/assets/images/guiderr-logo.svg" alt="Guiderr" width="520">
 </p>
 
 <p align="center">
@@ -8,21 +8,21 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Emigrante/emiguide/releases"><img src="https://img.shields.io/github/v/tag/Emigrante/emiguide?label=version&sort=semver" alt="Version"></a>
-  <a href="https://github.com/Emigrante/emiguide/actions/workflows/docker-publish.yml"><img src="https://github.com/Emigrante/emiguide/actions/workflows/docker-publish.yml/badge.svg" alt="Docker image"></a>
-  <a href="https://github.com/Emigrante/emiguide/pkgs/container/emiguide"><img src="https://img.shields.io/badge/ghcr.io-emigrante%2Femiguide-2496ED?logo=docker&logoColor=white" alt="Docker image on ghcr.io"></a>
+  <a href="https://github.com/Emigrante/guiderr/releases"><img src="https://img.shields.io/github/v/tag/Emigrante/guiderr?label=version&sort=semver" alt="Version"></a>
+  <a href="https://github.com/Emigrante/guiderr/actions/workflows/docker-publish.yml"><img src="https://github.com/Emigrante/guiderr/actions/workflows/docker-publish.yml/badge.svg" alt="Docker image"></a>
+  <a href="https://github.com/Emigrante/guiderr/pkgs/container/guiderr"><img src="https://img.shields.io/badge/ghcr.io-emigrante%2Fguiderr-2496ED?logo=docker&logoColor=white" alt="Docker image on ghcr.io"></a>
   <img src="https://img.shields.io/badge/platform-amd64-555" alt="amd64">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Emigrante/emiguide" alt="MIT License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Emigrante/guiderr" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/status-beta-orange" alt="Beta">
 </p>
 
 ---
 
-EmiGuide is a self-hosted web app that sits next to **Plex**, **Sonarr** and **Radarr**. Its front page is a guide to what is arriving on your server over the coming days: new episodes, premieres, finales and digital movie releases. Your users sign in with their Plex account, browse popular titles that are not on the server yet, and send a wish. You approve it, and it goes straight into Sonarr or Radarr.
+Guiderr is a self-hosted web app that sits next to **Plex**, **Sonarr** and **Radarr**. Its front page is a guide to what is arriving on your server over the coming days: new episodes, premieres, finales and digital movie releases. Your users sign in with their Plex account, browse popular titles that are not on the server yet, and send a wish. You approve it, and it goes straight into Sonarr or Radarr.
 
 It runs as a single Docker container, needs no database, and is available in **English, Norwegian, Swedish, Danish and Finnish**.
 
-> **Public beta.** EmiGuide is in daily use, but expect rough edges. Bug reports and ideas are welcome under [Issues](https://github.com/Emigrante/emiguide/issues).
+> **Public beta.** Guiderr is in daily use, but expect rough edges. Bug reports and ideas are welcome under [Issues](https://github.com/Emigrante/guiderr/issues).
 
 <p align="center">
   <img src="docs/images/guide.jpg" alt="The guide: what is arriving on the server today, with premieres, finales and availability" width="900">
@@ -73,9 +73,9 @@ It runs as a single Docker container, needs no database, and is available in **E
 You need Docker, a Plex server, Sonarr and/or Radarr, and a free [TMDB API key](https://www.themoviedb.org/settings/api).
 
 ```bash
-mkdir -p ~/emiguide/data && cd ~/emiguide
+mkdir -p ~/guiderr/data && cd ~/guiderr
 sudo chown 1000:1000 data          # the container runs as UID 1000
-curl -fsSLO https://raw.githubusercontent.com/Emigrante/emiguide/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/Emigrante/guiderr/main/docker-compose.yml
 docker compose up -d
 ```
 
@@ -83,9 +83,9 @@ Or add it to your own `docker-compose.yml`:
 
 ```yaml
 services:
-  emiguide:
-    image: ghcr.io/emigrante/emiguide:latest
-    container_name: EmiGuide
+  guiderr:
+    image: ghcr.io/emigrante/guiderr:latest
+    container_name: Guiderr
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -110,7 +110,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Your data in `./data` is kept and upgraded automatically. Pin a version with `ghcr.io/emigrante/emiguide:1.2` (bug fixes only) or an exact tag such as `:1.2.0`.
+Your data in `./data` is kept and upgraded automatically. Pin a version with `ghcr.io/emigrante/guiderr:1.2` (bug fixes only) or an exact tag such as `:1.2.0`.
 
 ## Documentation
 
@@ -130,8 +130,8 @@ The full guide is in [docs/GUIDE.md](docs/GUIDE.md):
 Issues and pull requests are welcome. For larger changes, please open an issue first.
 
 ```bash
-git clone https://github.com/Emigrante/emiguide.git
-cd emiguide
+git clone https://github.com/Emigrante/guiderr.git
+cd guiderr
 npm install
 npm run dev      # http://localhost:3000, with demo data and a signed-in test user
 npm run lint     # type check
@@ -143,11 +143,11 @@ Open pull requests against `main`. Translations live in `src/i18n/`, `server/i18
 
 Metadata, posters and localized titles come from [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
 
-EmiGuide is an independent project and is not affiliated with or endorsed by Plex, Inc., Sonarr or Radarr.
+Guiderr is an independent project and is not affiliated with or endorsed by Plex, Inc., Sonarr or Radarr.
 
 ## Support the Project
 
-If you enjoy EmiGuide and want to support further development, feel free to buy me a coffee!
+If you enjoy Guiderr and want to support further development, feel free to buy me a coffee!
 
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/emiman)
 

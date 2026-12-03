@@ -894,7 +894,7 @@ export function sampleMacroValues(lang: LanguageCode, hour12 = false): Record<st
     quota_left: quotaPhrase(lang, 2, 3, 'month'),
     pending_requests: '2',
     server_name: 'Plex',
-    app_name: 'EmiGuide',
+    app_name: 'Guiderr',
     link: 'https://media.example.com',
     tmdb_link: 'https://www.themoviedb.org/tv/4313',
     poster_url: 'https://image.tmdb.org/t/p/w342/example.jpg',
