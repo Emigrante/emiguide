@@ -602,6 +602,7 @@ Every push to `main` runs the GitHub Actions workflow **Docker image** (`.github
 1. **Raises the version automatically.** The last number of the previous version goes up by one, and the new version is saved as a tag on GitHub.
 2. **Builds the image** for `amd64`, with version, commit and build date included.
 3. **Publishes** it as `ghcr.io/emigrante/guiderr:latest`.
+4. **Creates a release** on GitHub, *Guiderr X.Y.Z*, with the What's new text for the version and the changes since the previous one. The notes are made by `scripts/release-notes.ts`.
 
 **Bigger version jumps:** Raise the minor or major number of `"version"` in `package.json`. The next push to `main` uses that number and continues from there. A lower number than the latest version is ignored, so the version never goes backwards.
 

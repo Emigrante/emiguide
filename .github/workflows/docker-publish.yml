@@ -8,6 +8,9 @@
 #                    the next push to main then uses that number.
 #   tag vX.Y.Z    -> published as :latest (manual releases)
 #   manual run    -> rebuilds the current version without raising it
+#
+# After the image is published, a GitHub release "Guiderr X.Y.Z" is created for the version (unless it exists),
+# with the What's new entry from src/changelog.ts and the commits since the previous version.
 name: Docker image
 
 on:
@@ -119,3 +122,25 @@ jobs:
             BUILD_DATE=${{ steps.version.outputs.date }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Set up Node.js
+        if: steps.version.outputs.skip != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: GitHub release
+        if: steps.version.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="v${VERSION}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists."
+            exit 0
+          fi
+          previous="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | grep -B1 -x "$tag" | head -1)"
+          [ "$previous" = "$tag" ] && previous=""
+          node scripts/release-notes.ts "$VERSION" $previous > release-notes.md
+          gh release create "$tag" --title "Guiderr ${VERSION}" --notes-file release-notes.md --verify-tag --latest
