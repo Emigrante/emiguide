@@ -435,7 +435,7 @@ async function startServer() {
     const db = loadStore();
     const user = getSessionUser(req, db);
     const { version } = req.body as { version?: string };
-    if (!user || typeof version !== 'string' || !/^d+.d+.d+$/.test(version)) {
+    if (!user || typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) {
       res.status(400).json({ error: msg(req, db, 'invalidRequest') });
       return;
     }
