@@ -36,14 +36,6 @@ const SESSION_STORAGE_KEY = 'guiderr_session_id';
 const LANG_STORAGE_KEY = 'guiderr_language';
 const LOGGED_OUT_KEY = 'guiderr_logged_out';
 
-// The app used to be called EmiGuide: carry the old keys over so nobody has to sign in again.
-for (const key of [SESSION_STORAGE_KEY, LANG_STORAGE_KEY, LOGGED_OUT_KEY]) {
-  const oldKey = key.replace('guiderr_', 'emiguide_');
-  const oldValue = localStorage.getItem(oldKey);
-  if (oldValue !== null && localStorage.getItem(key) === null) localStorage.setItem(key, oldValue);
-  localStorage.removeItem(oldKey);
-}
-
 const DEFAULT_SETTINGS: SystemSettings = {
   defaultLanguage: 'en',
   guideDaysAhead: 14,

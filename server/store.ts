@@ -366,12 +366,6 @@ function migrateStore(raw: Record<string, unknown>): StoredDatabase {
     db.branding.serverName = String(db.integrations.plex.extra.serverName || 'Plex');
   }
 
-  // The app was renamed (PlexGuide -> EmiGuide -> Guiderr); installs still using an old default name
-  // get the new one. Names the admin chose themselves are left alone.
-  const OLD_DEFAULT_NAMES = ['PlexGuide', 'EmiGuide'];
-  if (OLD_DEFAULT_NAMES.includes(db.branding.appName)) db.branding.appName = 'Guiderr';
-  if (OLD_DEFAULT_NAMES.includes(db.email.fromName)) db.email.fromName = 'Guiderr';
-
   // Users: languages that are no longer offered fall back to the system language.
   for (const u of db.users) {
     if (u.language && !VALID_LANGS.includes(u.language)) u.language = null;

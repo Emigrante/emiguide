@@ -18,7 +18,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-12-03',
     items: {
       no: [
-        '**Nytt navn: Guiderr.** Appen het tidligere EmiGuide og har fått ny logo. Docker-imaget heter nå **ghcr.io/emigrante/guiderr:latest**. Bytt til det i docker-compose.yml. Det gamle navnet får oppdateringer en stund til.',
+        '**Nytt navn og ny logo: Guiderr.** Docker-imaget er **ghcr.io/emigrante/guiderr:latest**.',
         '**Brukerønsker:** Et eget menypunkt for admin med ønskene fra de andre brukerne. Et merke viser hvor mange som venter på deg. Under **Mine ønsker** ligger nå bare dine egne.',
         '**Topplister under Legg til ønske:** Trender nå, Mest populære, Best vurdert, På kino nå, Mest sett på kino og Går på TV nå.',
         '**Strømmetjenester og sjangre:** Filtrer på Netflix, HBO Max, Disney+, NRK TV, TV 2 Play og flere, og på 22 sjangre som action, drama, reality og anime.',
@@ -27,7 +27,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         'Ønsker, merker og varsler oppdateres av seg selv hvert minutt.',
       ],
       sv: [
-        '**Nytt namn: Guiderr.** Appen hette tidigare EmiGuide och har fått en ny logotyp. Docker-avbilden heter nu **ghcr.io/emigrante/guiderr:latest**. Byt till den i docker-compose.yml. Det gamla namnet får uppdateringar ett tag till.',
+        '**Nytt namn och ny logotyp: Guiderr.** Docker-avbilden är **ghcr.io/emigrante/guiderr:latest**.',
         '**Användarnas önskemål:** En egen menypunkt för admin med de andra användarnas önskemål. En bricka visar hur många som väntar på dig. Under **Mina önskemål** finns nu bara dina egna.',
         '**Topplistor under Lägg till önskemål:** Trendar nu, Mest populära, Bäst betyg, På bio nu, Mest sedda på bio och Går på tv nu.',
         '**Streamingtjänster och genrer:** Filtrera på Netflix, HBO Max, Disney+, SVT Play, TV4 Play med flera, och på 22 genrer som action, drama, reality och anime.',
@@ -36,7 +36,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         'Önskemål, brickor och aviseringar uppdateras av sig själva varje minut.',
       ],
       da: [
-        '**Nyt navn: Guiderr.** Appen hed tidligere EmiGuide og har fået et nyt logo. Docker-imaget hedder nu **ghcr.io/emigrante/guiderr:latest**. Skift til det i docker-compose.yml. Det gamle navn får opdateringer et stykke tid endnu.',
+        '**Nyt navn og nyt logo: Guiderr.** Docker-imaget er **ghcr.io/emigrante/guiderr:latest**.',
         '**Brugerønsker:** Et særskilt menupunkt for admin med de andre brugeres ønsker. Et mærke viser, hvor mange der venter på dig. Under **Mine ønsker** ligger nu kun dine egne.',
         '**Toplister under Tilføj ønske:** Trender nu, Mest populære, Bedst bedømt, I biografen nu, Mest sete i biografen og Kører på tv nu.',
         '**Streamingtjenester og genrer:** Filtrér på Netflix, HBO Max, Disney+, DRTV og flere, og på 22 genrer som action, drama, reality og anime.',
@@ -45,7 +45,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         'Ønsker, mærker og notifikationer opdateres af sig selv hvert minut.',
       ],
       fi: [
-        '**Uusi nimi: Guiderr.** Sovelluksen nimi oli aiemmin EmiGuide, ja sillä on uusi logo. Docker-levykuvan nimi on nyt **ghcr.io/emigrante/guiderr:latest**. Vaihda se docker-compose.yml-tiedostoon. Vanha nimi saa päivityksiä vielä jonkin aikaa.',
+        '**Uusi nimi ja uusi logo: Guiderr.** Docker-levykuva on **ghcr.io/emigrante/guiderr:latest**.',
         '**Käyttäjien toiveet:** Oma valikkokohta ylläpitäjälle muiden käyttäjien toiveista. Merkki näyttää, montako toivetta odottaa sinua. **Omat toiveet** -kohdassa ovat nyt vain omasi.',
         '**Listat Lisää toive -sivulla:** Nyt pinnalla, Suosituimmat, Parhaiksi arvioidut, Elokuvateattereissa nyt, Katsotuimmat elokuvateattereissa ja Nyt televisiossa.',
         '**Suoratoistopalvelut ja lajityypit:** Rajaa Netflixin, HBO Maxin, Disney+:n, Yle Areenan ja muiden mukaan sekä 22 lajityypin, kuten toiminnan, draaman, tosi-tv:n ja animen, mukaan.',
@@ -54,7 +54,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         'Toiveet, merkit ja ilmoitukset päivittyvät itsestään minuutin välein.',
       ],
       en: [
-        '**New name: Guiderr.** The app used to be called EmiGuide and has a new logo. The Docker image is now **ghcr.io/emigrante/guiderr:latest**. Switch to it in docker-compose.yml. The old name keeps getting updates for a while.',
+        '**New name and new logo: Guiderr.** The Docker image is **ghcr.io/emigrante/guiderr:latest**.',
         '**User wishes:** A menu item of its own for the admin with the other users\' wishes. A badge shows how many are waiting for you. **My wishes** now holds only your own.',
         '**Top lists on Add a wish:** Trending, Most popular, Top rated, In cinemas now, Box office hits and On TV now.',
         '**Streaming services and genres:** Filter on Netflix, HBO Max, Disney+, Prime Video and more, and on 22 genres such as action, drama, reality and anime.',

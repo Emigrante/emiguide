@@ -1,10 +1,12 @@
 # Builds the Docker image and publishes it to GitHub Container Registry (ghcr.io).
 #
-#   push to main  -> next version is tagged automatically (v1.0.0 -> v1.0.1 …) and published as
-#                    :latest, :1.0.1, :1.0, :1 and :sha-xxxxxxx
-#                    To jump to a new minor/major version, raise "version" in package.json
-#                    (e.g. 1.1.0); the next push to main then uses that number.
-#   tag v1.2.3    -> published as :1.2.3, :1.2, :1 and :latest (manual releases)
+# The image is only ever published as ghcr.io/emigrante/guiderr:latest. The version number lives in the
+# git tag and inside the image (shown in the admin panel and /api/health), not in the image tag.
+#
+#   push to main  -> the next version is tagged automatically (last number + 1) and published as :latest.
+#                    To jump to a new minor/major version, raise "version" in package.json;
+#                    the next push to main then uses that number.
+#   tag vX.Y.Z    -> published as :latest (manual releases)
 #   manual run    -> rebuilds the current version without raising it
 name: Docker image
 
@@ -93,18 +95,8 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          # The project used to be called PlexGuide and then EmiGuide. Installs that still pull an old image
-          # name keep getting updates for a while; remove those lines once they have had time to switch.
-          images: |
-            ${{ env.REGISTRY }}/emigrante/guiderr
-            ${{ env.REGISTRY }}/emigrante/emiguide
-            ${{ env.REGISTRY }}/emigrante/plexguide
-          tags: |
-            type=raw,value=latest
-            type=semver,pattern={{version}},value=${{ steps.version.outputs.version }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.version }}
-            type=semver,pattern={{major}},value=${{ steps.version.outputs.version }}
-            type=sha,format=short
+          images: ${{ env.REGISTRY }}/emigrante/guiderr
+          tags: type=raw,value=latest
           labels: |
             org.opencontainers.image.title=Guiderr
             org.opencontainers.image.description=TV and movie guide and request portal for Plex, Sonarr and Radarr

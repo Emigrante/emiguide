@@ -501,8 +501,6 @@ Your data in `./data` is kept, and older data is upgraded automatically at start
 
 If you build it yourself: `git pull` and `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 
-**Coming from EmiGuide or PlexGuide?** The project is now called Guiderr. To switch: run `docker compose down`, then in `docker-compose.yml` change the image to `ghcr.io/emigrante/guiderr:latest` (and the service and `container_name` if you like), remove `EMIGUIDE_TAG` or `PLEXGUIDE_TAG` from `.env` if it is there (the image is always `:latest` now), and run `docker compose pull && docker compose up -d`. Your `./data` folder is used as it is. Coming from EmiGuide you stay signed in; coming from PlexGuide everyone has to sign in again once. The old image names keep getting updates for a while, so there is no rush.
-
 Without Docker:
 ```bash
 git pull
