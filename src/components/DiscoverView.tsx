@@ -4,6 +4,18 @@ import type { DiscoverItem, DiscoverResponse, LanguageCode, MediaType, SeasonalT
 import { fill, type TranslationDict } from '../i18n/translations';
 import { POSTER_PLACEHOLDER, resolvePosterSrc } from '../utils/mediaArtwork';
 import { SupportCard } from './SupportCard';
+import { DISCOVER_TEXTS } from '../i18n/discover';
+import {
+  DISCOVER_GENRES,
+  DISCOVER_LISTS,
+  findGenre,
+  findList,
+  genreKinds,
+  type DiscoverGenre,
+  type DiscoverList,
+  type StreamingProvider,
+  type TmdbKind,
+} from '../utils/discoverFilters';
 
 interface DiscoverViewProps {
   language: LanguageCode;
@@ -15,6 +27,16 @@ interface DiscoverViewProps {
 }
 
 type TypeFilter = MediaType | 'all';
+
+const kindsFor = (type: TypeFilter): TmdbKind[] => (type === 'all' ? ['movie', 'tv'] : type === 'movie' ? ['movie'] : ['tv']);
+const listFits = (id: DiscoverList, type: TypeFilter, provider: number | null) => {
+  const list = findList(id);
+  return Boolean(list && list.kinds.some((k) => kindsFor(type).includes(k)) && !(provider && list.cinema));
+};
+const genreFits = (id: DiscoverGenre, type: TypeFilter) => {
+  const genre = findGenre(id);
+  return Boolean(genre && genreKinds(genre).some((k) => kindsFor(type).includes(k)));
+};
 
 const THEMES: Array<{ id: SeasonalTheme; Icon: React.FC<{ className?: string }> }> = [
   { id: 'christmas', Icon: Gift },
@@ -40,6 +62,12 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
   const [theme, setTheme] = useState<SeasonalTheme | null>(null);
   // Only Norwegian, Swedish and Danish titles; can be combined with a theme.
   const [nordic, setNordic] = useState(false);
+  // Top list, genre and streaming service; all can be combined (except cinema lists with a streaming service).
+  const [list, setList] = useState<DiscoverList>('trending');
+  const [genre, setGenre] = useState<DiscoverGenre | null>(null);
+  const [provider, setProvider] = useState<number | null>(null);
+  const [providers, setProviders] = useState<StreamingProvider[]>([]);
+  const dt = DISCOVER_TEXTS[language] || DISCOVER_TEXTS.en;
   const [queryInput, setQueryInput] = useState('');
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<DiscoverItem[]>([]);
@@ -67,6 +95,9 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
         page: String(pageToLoad),
         type,
         theme: themeParam,
+        list,
+        ...(genre ? { genre } : {}),
+        ...(provider ? { provider: String(provider) } : {}),
         ...(nordic ? { nordic: '1' } : {}),
         ...(query ? { q: query } : {}),
       });
@@ -92,7 +123,43 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
   useEffect(() => {
     void fetchPage(1, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language, type, themeParam, nordic, query, refreshToken]);
+  }, [language, type, themeParam, nordic, list, genre, provider, query, refreshToken]);
+
+  // Streaming services in the user's country (depends on the language, which decides the country).
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/discover/providers?lang=${language}`, { headers: requestHeaders() })
+      .then((res) => (res.ok ? res.json() : { providers: [] }))
+      .then((body: { providers?: StreamingProvider[] }) => {
+        if (cancelled) return;
+        setProviders(body.providers || []);
+        // The chosen service may not exist in the new country.
+        setProvider((current) => (current && !(body.providers || []).some((p) => p.id === current) ? null : current));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [language, requestHeaders]);
+
+  /** Switching between movies and series drops a list or genre that does not exist for the new choice. */
+  const selectType = (next: TypeFilter) => {
+    setType(next);
+    if (!listFits(list, next, provider)) setList('trending');
+    if (genre && !genreFits(genre, next)) setGenre(null);
+  };
+
+  const selectList = (next: DiscoverList) => {
+    setList(next);
+    if (findList(next)?.cinema) setProvider(null); // cinema lists are not about streaming
+  };
+
+  /** Clicking a service turns it on; clicking it again turns it off. */
+  const selectProvider = (next: number) => {
+    const turnOn = provider !== next;
+    setProvider(turnOn ? next : null);
+    if (turnOn && findList(list)?.cinema) setList('trending');
+  };
 
   /** Clicking a theme turns it on; clicking it again turns it off (back to popular titles). */
   const selectTheme = (next: SeasonalTheme) => {
@@ -101,6 +168,35 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
 
   const activeTheme = theme;
   const searching = query !== '';
+
+  /** A round filter button; active ones get the brand colour border. */
+  const chip = (key: string, active: boolean, onClick: () => void, content: React.ReactNode, removable = false) => (
+    <button
+      key={key}
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+        active ? 'border-[var(--brand-primary)] bg-white/[0.06] text-white' : 'border-white/[0.1] text-slate-400 hover:text-slate-200'
+      }`}
+    >
+      {content}
+      {active && removable && <X className="h-3 w-3 text-slate-400" />}
+    </button>
+  );
+
+  /** One labelled line of filters. */
+  const filterRow = (label: string, children: React.ReactNode) => (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
+      <span className="shrink-0 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:w-36">{label}</span>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+
+  const providerName = providers.find((p) => p.id === provider)?.name;
+  const filterHint = [dt.lists[list].hint, providerName ? fill(dt.providerHint, { provider: providerName }) : '']
+    .filter(Boolean)
+    .join(' ');
 
   const nordicChip = (
     <button
@@ -123,7 +219,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
         <button
           key={tp}
           type="button"
-          onClick={() => setType(tp)}
+          onClick={() => selectType(tp)}
           className={`rounded-md px-3.5 py-1.5 text-xs font-medium cursor-pointer ${
             type === tp ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'
           }`}
@@ -180,29 +276,56 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({ language, t, request
               {typeToggle}
             </div>
           ) : (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-2">
-                {nordicChip}
-                <span className="mx-1 h-5 w-px bg-white/[0.1]" aria-hidden="true" />
-                {THEMES.map(({ id, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={activeTheme === id}
-                    onClick={() => selectTheme(id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                      activeTheme === id
-                        ? 'border-[var(--brand-primary)] bg-white/[0.06] text-white'
-                        : 'border-white/[0.1] text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {themeLabel(id, t)}
-                    {activeTheme === id && <X className="h-3 w-3 text-slate-400" />}
-                  </button>
-                ))}
-              </div>
+            <div className="space-y-3">
               {typeToggle}
+              <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#131924]/70 p-4">
+                {filterRow(
+                  dt.listsLabel,
+                  DISCOVER_LISTS.filter((l) => listFits(l.id, type, provider)).map((l) =>
+                    chip(l.id, list === l.id, () => selectList(l.id), dt.lists[l.id].label)
+                  )
+                )}
+                {providers.length > 0 &&
+                  filterRow(
+                    dt.providersLabel,
+                    providers.map((p) =>
+                      chip(
+                        String(p.id),
+                        provider === p.id,
+                        () => selectProvider(p.id),
+                        <>
+                          {p.logoUrl && (
+                            <img src={p.logoUrl} alt="" referrerPolicy="no-referrer" className="h-4 w-4 rounded-[4px]" />
+                          )}
+                          {p.name}
+                        </>,
+                        true
+                      )
+                    )
+                  )}
+                {filterRow(
+                  dt.genresLabel,
+                  DISCOVER_GENRES.filter((g) => genreFits(g.id, type)).map((g) =>
+                    chip(g.id, genre === g.id, () => setGenre((current) => (current === g.id ? null : g.id)), dt.genres[g.id], true)
+                  )
+                )}
+                {filterRow(dt.themesLabel, [
+                  <React.Fragment key="nordic">{nordicChip}</React.Fragment>,
+                  ...THEMES.map(({ id, Icon }) =>
+                    chip(
+                      id,
+                      activeTheme === id,
+                      () => selectTheme(id),
+                      <>
+                        <Icon className="h-3.5 w-3.5" />
+                        {themeLabel(id, t)}
+                      </>,
+                      true
+                    )
+                  ),
+                ])}
+              </div>
+              <p className="text-xs text-slate-400">{filterHint}</p>
             </div>
           )}
 

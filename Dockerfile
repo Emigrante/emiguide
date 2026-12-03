@@ -26,6 +26,7 @@ COPY --from=builder /app/server.ts ./server.ts
 # Shared code the server imports from src/ (types and the e-mail template engine).
 COPY --from=builder /app/src/types.ts ./src/types.ts
 COPY --from=builder /app/src/utils/emailTemplate.ts ./src/utils/emailTemplate.ts
+COPY --from=builder /app/src/utils/discoverFilters.ts ./src/utils/discoverFilters.ts
 
 RUN mkdir -p /app/data && chown -R node:node /app
 USER node

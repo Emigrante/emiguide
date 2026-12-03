@@ -3,6 +3,15 @@ import { decryptSecret } from './crypto.ts';
 import { HttpError, cached, fetchWithTimeout, mapLimit } from './http.ts';
 import { isEndpointReady, type StoredDatabase } from './store.ts';
 import { trSystem } from './i18n.ts';
+import {
+  findGenre,
+  findList,
+  genreKinds,
+  type DiscoverGenre,
+  type DiscoverList,
+  type StreamingProvider,
+  type TmdbKind,
+} from '../src/utils/discoverFilters.ts';
 
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 const IMAGE_BASE = 'https://image.tmdb.org/t/p';
@@ -16,6 +25,15 @@ const TMDB_LANGUAGE: Record<LanguageCode, string> = {
   da: 'da-DK',
   fi: 'fi-FI',
   en: 'en-US',
+};
+
+/** Country for cinema listings and streaming services, per UI language. */
+const TMDB_REGION: Record<LanguageCode, string> = {
+  no: 'NO',
+  sv: 'SE',
+  da: 'DK',
+  fi: 'FI',
+  en: 'US',
 };
 
 /** ISO 639-1 codes to look for in TMDB translations, best match first. Norwegian exists as both "no" and "nb". */
@@ -323,42 +341,111 @@ function resolveKeywordId(db: StoredDatabase, theme: SeasonalTheme): Promise<num
 /** Original languages counted as Nordic: Norwegian, Swedish and Danish. */
 export const NORDIC_LANGUAGES = ['no', 'nb', 'nn', 'sv', 'da'];
 
-function fetchList(
-  db: StoredDatabase,
-  kind: 'movie' | 'tv',
-  theme: SeasonalTheme | null,
-  page: number,
-  lang: LanguageCode,
-  nordic: boolean
-): Promise<TmdbList> {
-  const language = TMDB_LANGUAGE[lang];
-  const key = `tmdb:list:${kind}:${theme || 'general'}:${nordic ? 'nordic' : 'all'}:${page}:${lang}`;
+export interface DiscoverOptions {
+  type: MediaType | 'all';
+  theme: SeasonalTheme | null;
+  page: number;
+  lang: LanguageCode;
+  nordic?: boolean;
+  list?: DiscoverList;
+  genre?: DiscoverGenre | null;
+  /** TMDB id of a streaming service: only titles included in its subscription in the user's country. */
+  provider?: number | null;
+}
+
+const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+const daysFromNow = (days: number) => isoDate(new Date(Date.now() + days * DAY));
+
+function fetchList(db: StoredDatabase, kind: TmdbKind, o: DiscoverOptions): Promise<TmdbList> {
+  const language = TMDB_LANGUAGE[o.lang];
+  const region = TMDB_REGION[o.lang];
+  const list = o.list || 'trending';
+  const genre = findGenre(o.genre);
+  const provider = o.provider || null;
+  const key = [
+    'tmdb:list',
+    kind,
+    list,
+    genre?.id || '-',
+    provider || '-',
+    o.theme || 'general',
+    o.nordic ? 'nordic' : 'all',
+    o.page,
+    o.lang,
+  ].join(':');
   return cached(key, 3 * HOUR, async () => {
-    const keywordId = theme ? await resolveKeywordId(db, theme) : null;
-    if (keywordId || nordic) {
-      return tmdbFetch<TmdbList>(db, `/discover/${kind}`, {
-        ...(keywordId ? { with_keywords: keywordId } : {}),
-        // TMDB treats "|" as OR.
-        ...(nordic ? { with_original_language: 'no|sv|da' } : {}),
-        sort_by: 'popularity.desc',
-        include_adult: 'false',
-        // Nordic titles have far fewer votes; keep the bar low so they are not filtered away.
-        'vote_count.gte': nordic ? 2 : 10,
-        page,
-        language,
-      });
+    const keywordId = o.theme ? await resolveKeywordId(db, o.theme) : null;
+    const filtered = Boolean(keywordId || o.nordic || genre || provider);
+    // The weekly trending list cannot be filtered; with a filter, sort by popularity instead.
+    if (list === 'trending' && !filtered) {
+      return tmdbFetch<TmdbList>(db, `/trending/${kind}/week`, { page: o.page, language });
     }
-    return tmdbFetch<TmdbList>(db, `/trending/${kind}/week`, { page, language });
+    // TMDB treats "|" as OR.
+    const originalLanguage = o.nordic ? 'no|sv|da' : genre?.originalLanguage;
+    // Nordic titles have far fewer votes; keep the bar low so they are not filtered away.
+    const minVotes = o.nordic ? 2 : 10;
+    const params: Record<string, string | number | undefined> = {
+      include_adult: 'false',
+      page: o.page,
+      language,
+      with_keywords: keywordId ?? undefined,
+      with_genres: genre?.[kind],
+      with_original_language: originalLanguage,
+      ...(provider
+        ? { with_watch_providers: provider, watch_region: region, with_watch_monetization_types: 'flatrate|free|ads' }
+        : {}),
+      // Daily talk shows, news and soaps crowd out everything else in series lists; only show them when asked for.
+      without_genres: kind === 'tv' && !genre?.tv?.match(/10763|10766|10767/) ? '10763,10766,10767' : undefined,
+      sort_by: 'popularity.desc',
+      'vote_count.gte': minVotes,
+    };
+    switch (list) {
+      case 'top_rated':
+        // Enough votes that a handful of fans cannot put a title on top.
+        params.sort_by = 'vote_average.desc';
+        params['vote_count.gte'] = o.nordic ? 50 : genre || provider ? (kind === 'movie' ? 1000 : 300) : kind === 'movie' ? 3000 : 1000;
+        break;
+      case 'now_playing':
+        // Released in cinemas (theatrical, limited or wide) in the user's country the last six weeks.
+        Object.assign(params, {
+          region,
+          with_release_type: '2|3',
+          'release_date.gte': daysFromNow(-42),
+          'release_date.lte': daysFromNow(0),
+          'vote_count.gte': 0,
+        });
+        break;
+      case 'box_office':
+        // Highest box office takings for films released in the last twelve months.
+        Object.assign(params, {
+          sort_by: 'revenue.desc',
+          'primary_release_date.gte': daysFromNow(-365),
+          'primary_release_date.lte': daysFromNow(0),
+        });
+        break;
+      case 'on_the_air':
+        // Series with an episode airing in the coming week.
+        Object.assign(params, { 'air_date.gte': daysFromNow(0), 'air_date.lte': daysFromNow(7) });
+        break;
+      default:
+        break;
+    }
+    return tmdbFetch<TmdbList>(db, `/discover/${kind}`, params);
   });
 }
 
-/** Popular titles; `type: 'all'` mixes movies and series (alternating, both sorted by popularity). */
+/** Titles for "Add a wish"; `type: 'all'` mixes movies and series (alternating, both in list order). */
 export async function discoverTitles(
   db: StoredDatabase,
-  opts: { type: MediaType | 'all'; theme: SeasonalTheme | null; page: number; lang: LanguageCode; nordic?: boolean }
+  opts: DiscoverOptions
 ): Promise<{ items: DiscoverItem[]; page: number; totalPages: number }> {
-  const kinds: Array<'movie' | 'tv'> = opts.type === 'all' ? ['movie', 'tv'] : [opts.type === 'movie' ? 'movie' : 'tv'];
-  const lists = await Promise.all(kinds.map((k) => fetchList(db, k, opts.theme, opts.page, opts.lang, Boolean(opts.nordic))));
+  const wanted: TmdbKind[] = opts.type === 'all' ? ['movie', 'tv'] : [opts.type === 'movie' ? 'movie' : 'tv'];
+  // Only the kinds the chosen list and genre exist for (cinema lists are movies, reality is series …).
+  const listKinds = findList(opts.list)?.kinds || ['movie', 'tv'];
+  const genre = findGenre(opts.genre);
+  const kinds = wanted.filter((k) => listKinds.includes(k) && (!genre || genreKinds(genre).includes(k)));
+  if (kinds.length === 0) return { items: [], page: opts.page, totalPages: 0 };
+  const lists = await Promise.all(kinds.map((k) => fetchList(db, k, opts)));
   const perKind = lists.map((list, i) => {
     const type: MediaType = kinds[i] === 'movie' ? 'movie' : 'series';
     const raw = list.results.filter((r) => !r.adult);
@@ -379,6 +466,63 @@ export async function discoverTitles(
   await improveTitles(db, items, raw, opts.lang);
   const totalPages = Math.min(500, Math.max(...lists.map((l) => l.total_pages)));
   return { items, page: opts.page, totalPages };
+}
+
+interface TmdbProvider {
+  provider_id: number;
+  provider_name: string;
+  logo_path?: string | null;
+}
+
+/**
+ * The well-known streaming services, in this order, as names normalised to lower-case letters and digits.
+ * TMDB's own ranking per country puts niche services and rental stores above big ones, so the app keeps
+ * its own list and shows the ones TMDB (JustWatch) lists for the user's country.
+ */
+const KNOWN_STREAMING = [
+  'netflix',
+  'hbomax',
+  'max',
+  'disneyplus',
+  'amazonprimevideo',
+  'viaplay',
+  'appletv',
+  'appletvplus',
+  'skyshowtime',
+  'tv2play',
+  'nrktv',
+  'svtplay',
+  'tv4play',
+  'drtv',
+  'yleareena',
+  'mtvkatsomo',
+  'ruutu',
+  'hulu',
+  'peacockpremium',
+  'paramountplus',
+  'crunchyroll',
+  'hayu',
+];
+const normaliseName = (name: string) => name.toLowerCase().replaceAll('+', 'plus').replace(/[^a-z0-9]/g, '');
+
+/** Streaming services in the user's country, the biggest first. */
+export function streamingProviders(db: StoredDatabase, lang: LanguageCode): Promise<StreamingProvider[]> {
+  const region = TMDB_REGION[lang];
+  return cached(`tmdb:providers:${region}`, 7 * DAY, async () => {
+    const lists = await Promise.all(
+      (['movie', 'tv'] as const).map((kind) =>
+        tmdbFetch<{ results?: TmdbProvider[] }>(db, `/watch/providers/${kind}`, { watch_region: region })
+      )
+    );
+    const byName = new Map<string, TmdbProvider>();
+    for (const p of lists.flatMap((l) => l.results || [])) byName.set(normaliseName(p.provider_name), p);
+    const found = KNOWN_STREAMING.map((name) => byName.get(name)).filter((p): p is TmdbProvider => Boolean(p));
+    // "Max" and "HBO Max" can both be listed for the same service.
+    const unique = found.filter((p, i) => found.findIndex((q) => q.provider_id === p.provider_id) === i);
+    return unique
+      .slice(0, 12)
+      .map((p) => ({ id: p.provider_id, name: p.provider_name, logoUrl: posterUrl(p.logo_path, 'w92') }));
+  });
 }
 
 export async function searchTitles(

@@ -53,7 +53,7 @@ It runs as a single Docker container, needs no database, and is available in **E
 - **Upcoming movies:** movies in Radarr that are still waiting for a digital release.
 
 **Wishes**
-- Browse popular movies and series that are not on your server, search, or pick a theme (Christmas, Halloween, summer …) or Nordic titles.
+- Browse movies and series that are not on your server by top list (trending, top rated, in cinemas now, box office hits, on TV now …), streaming service (Netflix, HBO Max, Disney+, NRK TV …), genre or theme, or search.
 - Choose seasons and 4K; seasons already on the server or already wished for are shown but locked.
 - Approve with folder (showing free space), quality profile and tags, and the title is added to Sonarr or Radarr and searched for. The wish turns *Available* by itself when the download is done.
 - Quotas per user (per day, week, month or year, or unlimited) and per-user permissions for movies, series and 4K.

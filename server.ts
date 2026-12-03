@@ -60,7 +60,8 @@ import {
   toPublicIntegrations,
   type StoredDatabase,
 } from './server/store.ts';
-import { discoverTitles, getDetails, isTmdbReady, searchTitles, seasonalThemeFor } from './server/tmdb.ts';
+import { discoverTitles, getDetails, isTmdbReady, searchTitles, seasonalThemeFor, streamingProviders } from './server/tmdb.ts';
+import { findGenre, findList } from './src/utils/discoverFilters.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -469,6 +470,10 @@ async function startServer() {
     const query = String(req.query.q || '').trim();
     // Only titles originally in Norwegian, Swedish or Danish.
     const nordic = req.query.nordic === '1';
+    // Top list, genre and streaming service; unknown values fall back to the weekly trending list.
+    const list = findList(String(req.query.list || ''))?.id || 'trending';
+    const genre = findGenre(String(req.query.genre || ''))?.id || null;
+    const provider = Number(req.query.provider) > 0 ? Math.floor(Number(req.query.provider)) : null;
 
     if (!isTmdbReady(db)) {
       const empty: DiscoverResponse = { items: [], page: 1, totalPages: 0, theme, suggestedTheme, configured: false };
@@ -478,20 +483,30 @@ async function startServer() {
 
     try {
       const lang = langParam(req, db);
-      const [result, index] = await Promise.all([
-        query ? searchTitles(db, query, page, lang, nordic) : discoverTitles(db, { type, theme, page, lang, nordic }),
-        getLibraryIndex(db),
-      ]);
+      const fetchPage = (p: number) =>
+        query
+          ? searchTitles(db, query, p, lang, nordic)
+          : discoverTitles(db, { type, theme, page: p, lang, nordic, list, genre, provider });
+      const [first, index] = await Promise.all([fetchPage(page), getLibraryIndex(db)]);
       // Hide everything that is already on the server (in Sonarr/Radarr, regular or 4K).
-      const items = result.items
-        .filter((item) => type === 'all' || item.type === type)
-        .filter((item) => {
-          const has = onServer(index, item.type, item.tmdbId);
-          return !has.hd && !has['4k'];
-        })
-        .map((item) => ({ ...item, requested: Boolean(activeRequestFor(db, item.type, item.tmdbId)) }));
+      const notOnServer = (list: typeof first.items) =>
+        list
+          .filter((item) => type === 'all' || item.type === type)
+          .filter((item) => {
+            const has = onServer(index, item.type, item.tmdbId);
+            return !has.hd && !has['4k'];
+          });
+      const items = notOnServer(first.items);
+      // Popular lists can be mostly on the server already: read a few more pages so the page is not empty.
+      let result = first;
+      for (let extra = 0; extra < 3 && items.length < 12 && result.page < result.totalPages; extra++) {
+        result = await fetchPage(result.page + 1);
+        const seen = new Set(items.map((i) => `${i.type}-${i.tmdbId}`));
+        items.push(...notOnServer(result.items).filter((i) => !seen.has(`${i.type}-${i.tmdbId}`)));
+      }
       const response: DiscoverResponse = {
-        items,
+        items: items.map((item) => ({ ...item, requested: Boolean(activeRequestFor(db, item.type, item.tmdbId)) })),
+        // The last page read, so "Load more" continues after it.
         page: result.page,
         totalPages: result.totalPages,
         theme: query ? null : theme,
@@ -499,6 +514,24 @@ async function startServer() {
         configured: true,
       };
       res.json(response);
+    } catch (err) {
+      res.status(502).json({ error: err instanceof Error ? err.message : msg(req, db, 'tmdbTitlesFailed') });
+    }
+  });
+
+  /** Streaming services in the user's country, for the filter on "Add a wish". */
+  app.get('/api/discover/providers', async (req, res) => {
+    const db = loadStore();
+    if (!getEffectiveUser(req, db)) {
+      res.status(401).json({ error: msg(req, db, 'signInRequired') });
+      return;
+    }
+    if (!isTmdbReady(db)) {
+      res.json({ providers: [] });
+      return;
+    }
+    try {
+      res.json({ providers: await streamingProviders(db, langParam(req, db)) });
     } catch (err) {
       res.status(502).json({ error: err instanceof Error ? err.message : msg(req, db, 'tmdbTitlesFailed') });
     }

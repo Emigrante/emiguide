@@ -48,7 +48,13 @@ The Docker image is built automatically and published to the GitHub Container Re
   - **Season finale**, **Series finale** and **Mid-season finale** when known
   - **4K** when the title is also on a 4K server
 - **Upcoming movies:** Movies in Radarr that will be downloaded once they come out digitally but have no digital release date yet. The cinema date is shown when known. The page also lists movies with a digital date beyond the guide period, and movies that are out digitally but not downloaded yet.
-- **Add a wish:** Popular movies and series that are *not* on the server, filtered by **All**, **Movies** or **Series**. Tap a theme (Christmas, Easter, Halloween, Valentine's Day, summer) for titles for the season, and tap again to turn it off. **Nordic** shows only Norwegian, Swedish and Danish titles and can be combined with themes and search. You can also search for specific titles.
+- **Add a wish:** Movies and series that are *not* on the server, filtered by **All**, **Movies** or **Series**, with filters that can be combined:
+  - **Top list:** *Trending* (this week), *Most popular*, *Top rated*, *In cinemas now* and *Box office hits* (highest box office takings the last twelve months) for movies, and *On TV now* (new episodes the coming week) for series.
+  - **Streaming service:** only titles on Netflix, HBO Max, Disney+, Prime Video, Viaplay, Apple TV, SkyShowtime and others, including national services such as NRK TV, TV 2 Play, SVT Play, DRTV and Yle Areena. The services shown are those available in the country that matches the chosen language.
+  - **Genre:** action, adventure, comedy, drama, crime, thriller, horror, science fiction, fantasy, mystery, romance, family and kids, animation, anime, documentary, reality, history, war, western, music, talk shows and soaps. Genres that only exist for movies or for series are shown only when they fit.
+  - **Theme:** **Nordic** (only Norwegian, Swedish and Danish titles) and seasonal themes (Christmas, Easter, Halloween, Valentine's Day, summer).
+
+  Tap a genre, service or theme again to turn it off. You can also search for specific titles.
 - **Wishes with season choice and 4K:** Users pick seasons and, if allowed, 4K. Seasons already on the server or already wished for are shown but cannot be picked again.
 - **Five languages:** English, Norwegian, Swedish, Danish and Finnish. Each user can pick their own language; the administrator sets the system language. Titles come from TMDB in this order:
   1. The official title in the chosen language, e.g. *Full House* → *«Under samme tak»* in Norwegian.
