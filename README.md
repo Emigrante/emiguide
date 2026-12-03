@@ -75,7 +75,24 @@ It runs as a single Docker container, needs no database, and is available in **E
 
 ## Quick start
 
-You need Docker, a Plex server, Sonarr and/or Radarr, and a free [TMDB API key](https://www.themoviedb.org/settings/api). A free [Trakt](https://trakt.tv/oauth/applications) Client ID is optional.
+You need a Linux server (or Docker on another system), a Plex server, Sonarr and/or Radarr, and a free [TMDB API key](https://www.themoviedb.org/settings/api). A free [Trakt](https://trakt.tv/oauth/applications) Client ID is optional.
+
+### Install script (Linux)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh | sudo bash
+```
+
+The script:
+
+- **Finds your Linux distribution** by itself, or lets you pick it: Debian, Ubuntu, Linux Mint, Raspberry Pi OS, Fedora, RHEL, Rocky Linux, AlmaLinux, CentOS Stream, Arch, Manjaro, openSUSE or Alpine.
+- **Installs Guiderr with Docker** (and Docker itself if needed), or **as a Node.js service** on machines without Docker or with an ARM processor.
+- **Can set up a web server** in front of Guiderr, either **Nginx**, **Apache** or **Caddy**, for your domain, with a free HTTPS certificate from Let's Encrypt. You can also skip this and open Guiderr on port 3000.
+- **Updates Guiderr** when you run it again.
+
+Want to read it first? `curl -fsSLO https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh`, then `less install.sh` and `sudo bash install.sh`. All options and the answers it asks for are in the [documentation](docs/GUIDE.md#install-script-linux).
+
+### Docker Compose
 
 ```bash
 mkdir -p ~/guiderr/data && cd ~/guiderr
@@ -100,7 +117,9 @@ services:
       - ./data:/app/data
 ```
 
-Then open `http://<server-ip>:3000`:
+### First steps
+
+Open `http://<server-ip>:3000` (or your domain, if the install script set up a web server):
 
 1. Pick your language in the drop-down and **sign in with Plex**. The first account becomes the administrator.
 2. In **Admin → Integrations**, choose your Plex server, paste your TMDB key, and connect Sonarr and Radarr. Optionally add a free Trakt Client ID for the *Most watched* and *Most downloaded* lists.
@@ -109,6 +128,14 @@ Then open `http://<server-ip>:3000`:
 Running it on Portainer, Unraid or Synology, without Docker, or behind a reverse proxy is covered in the [documentation](docs/GUIDE.md#installation).
 
 ## Updating
+
+Installed with the script? Run it again, or update without questions:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh | sudo bash -s -- --update
+```
+
+With Docker Compose:
 
 ```bash
 docker compose pull

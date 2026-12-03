@@ -24,6 +24,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         '**Strømmetjenester og sjangre:** Filtrer på Netflix, HBO Max, Disney+, NRK TV, TV 2 Play og flere, og på 22 sjangre som action, drama, reality og anime.',
         '**Nordisk** følger språket ditt: norske, svenske og danske titler på norsk, svensk og dansk, og finske og svenske titler på finsk.',
         '**Trakt (valgfritt):** Legg inn en gratis Trakt Client ID i Adminpanelet for å få listene **Mest sett** og **Mest lastet ned**.',
+        '**Installasjonsskript for Linux:** finner distribusjonen selv, installerer med Docker eller Node.js og kan sette opp Nginx, Apache eller Caddy med HTTPS. Se README.',
         'Ønsker, merker og varsler oppdateres av seg selv hvert minutt.',
       ],
       sv: [
@@ -33,6 +34,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         '**Streamingtjänster och genrer:** Filtrera på Netflix, HBO Max, Disney+, SVT Play, TV4 Play med flera, och på 22 genrer som action, drama, reality och anime.',
         '**Nordiskt** följer ditt språk: norska, svenska och danska titlar på norska, svenska och danska, och finska och svenska titlar på finska.',
         '**Trakt (valfritt):** Lägg in ett gratis Trakt Client ID i Adminpanelen för att få listorna **Mest sedda** och **Mest nedladdade**.',
+        '**Installationsskript för Linux:** hittar distributionen själv, installerar med Docker eller Node.js och kan ställa in Nginx, Apache eller Caddy med HTTPS. Se README.',
         'Önskemål, brickor och aviseringar uppdateras av sig själva varje minut.',
       ],
       da: [
@@ -42,6 +44,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         '**Streamingtjenester og genrer:** Filtrér på Netflix, HBO Max, Disney+, DRTV og flere, og på 22 genrer som action, drama, reality og anime.',
         '**Nordisk** følger dit sprog: norske, svenske og danske titler på norsk, svensk og dansk, og finske og svenske titler på finsk.',
         '**Trakt (valgfrit):** Indsæt et gratis Trakt Client ID i Adminpanelet for at få listerne **Mest sete** og **Mest downloadede**.',
+        '**Installationsscript til Linux:** finder selv distributionen, installerer med Docker eller Node.js og kan sætte Nginx, Apache eller Caddy op med HTTPS. Se README.',
         'Ønsker, mærker og notifikationer opdateres af sig selv hvert minut.',
       ],
       fi: [
@@ -51,6 +54,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         '**Suoratoistopalvelut ja lajityypit:** Rajaa Netflixin, HBO Maxin, Disney+:n, Yle Areenan ja muiden mukaan sekä 22 lajityypin, kuten toiminnan, draaman, tosi-tv:n ja animen, mukaan.',
         '**Suomi ja Ruotsi** -teema näyttää suomalaiset ja ruotsalaiset nimikkeet. Norjaksi, ruotsiksi ja tanskaksi teema näyttää skandinaaviset nimikkeet.',
         '**Trakt (valinnainen):** Lisää ilmainen Traktin Client ID hallintapaneelissa, niin saat listat **Katsotuimmat** ja **Ladatuimmat**.',
+        '**Asennusskripti Linuxille:** tunnistaa jakelun itse, asentaa Dockerilla tai Node.js:llä ja voi määrittää Nginxin, Apachen tai Caddyn HTTPS:llä. Katso README.',
         'Toiveet, merkit ja ilmoitukset päivittyvät itsestään minuutin välein.',
       ],
       en: [
@@ -60,6 +64,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         '**Streaming services and genres:** Filter on Netflix, HBO Max, Disney+, Prime Video and more, and on 22 genres such as action, drama, reality and anime.',
         '**Nordic** follows your language: Norwegian, Swedish and Danish titles in those languages, Finnish and Swedish titles in Finnish.',
         '**Trakt (optional):** Add a free Trakt Client ID in the admin panel to get the lists **Most watched** and **Most downloaded**.',
+        '**Install script for Linux:** detects the distribution, installs with Docker or Node.js, and can set up Nginx, Apache or Caddy with HTTPS. See the README.',
         'Wishes, badges and notifications refresh by themselves every minute.',
       ],
     },

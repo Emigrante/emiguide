@@ -18,6 +18,7 @@ The Docker image is built automatically and published to the GitHub Container Re
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
 - [Installation](#installation)
+  - [Install script (Linux)](#install-script-linux)
   - [Docker Compose (recommended)](#docker-compose-recommended)
   - [Next to Plex and the \*arrs in an existing `docker-compose.yml`](#next-to-plex-and-the-arrs-in-an-existing-docker-composeyml)
   - [Docker CLI](#docker-cli)
@@ -100,6 +101,14 @@ The Docker image is built automatically and published to the GitHub Container Re
 
 ## Quick start
 
+On Linux, the install script does everything:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh | sudo bash
+```
+
+Or by hand with Docker Compose:
+
 ```bash
 mkdir -p ~/guiderr/data && cd ~/guiderr
 sudo chown 1000:1000 data
@@ -112,6 +121,83 @@ Open `http://<server-ip>:3000` and continue with [First-time setup](#first-time-
 ---
 
 ## Installation
+
+### Install script (Linux)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh | sudo bash
+```
+
+To read the script before running it:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh
+less install.sh
+sudo bash install.sh
+```
+
+The script asks a few questions, with a suggested answer in brackets; press Enter to accept it:
+
+1. **Linux distribution.** The script reads `/etc/os-release` and shows what it found. If that is wrong, or the distribution is unknown, pick the family yourself:
+
+   | Choice | Covers | Packages with |
+   | --- | --- | --- |
+   | Debian | Debian, Ubuntu, Linux Mint, Pop!_OS, Raspberry Pi OS and other Debian-based systems | `apt` |
+   | Fedora | Fedora | `dnf` |
+   | RHEL | Red Hat Enterprise Linux, Rocky Linux, AlmaLinux, CentOS Stream | `dnf` |
+   | Arch | Arch Linux, Manjaro, EndeavourOS | `pacman` |
+   | openSUSE | openSUSE Leap, openSUSE Tumbleweed, SLES | `zypper` |
+   | Alpine | Alpine Linux | `apk` |
+
+2. **Docker or Node.js.**
+   - **Docker** (recommended) uses the ready-made image `ghcr.io/emigrante/guiderr:latest`. Docker and Docker Compose are installed from Docker's own repository when they are missing (from the distribution on Arch, openSUSE and Alpine). Guiderr ends up in `/opt/guiderr` with `docker-compose.yml`, `.env` and the `data` folder.
+   - **Node.js** builds Guiderr from source in `/opt/guiderr` and runs it as the `systemd` service `guiderr` under its own user. If the server has no Node.js 22.18 or newer, Node.js 24 is downloaded from nodejs.org (checksum verified) to `/usr/local/lib/guiderr-node`, without touching any other Node.js on the system.
+   - The Docker image only exists for x86_64. On ARM, such as a Raspberry Pi, the script uses Node.js. On Alpine it uses Docker, since the Node.js install needs `systemd`.
+3. **Port and time zone.** Port `3000` and the server's own time zone are suggested.
+4. **Web server.** A web server in front of Guiderr gives it a domain name and HTTPS. Without one, Guiderr is opened on `http://<server-ip>:3000`, which is fine at home. A web server that is already installed is suggested.
+
+   | Choice | Configuration the script writes | HTTPS |
+   | --- | --- | --- |
+   | None | | |
+   | Nginx | `sites-available/guiderr.conf` (Debian), `http.d/guiderr.conf` (Alpine) or `conf.d/guiderr.conf` in `/etc/nginx` | Certbot |
+   | Apache | `/etc/apache2/sites-available` (Debian), `/etc/httpd/conf.d` (Fedora, RHEL), `/etc/httpd/conf/extra` (Arch), `/etc/apache2/vhosts.d` (openSUSE) or `/etc/apache2/conf.d` (Alpine) | Certbot |
+   | Caddy | `/etc/caddy/guiderr.caddy`, imported from `/etc/caddy/Caddyfile` | Automatic |
+
+   With a web server the script asks for the **domain name** (e.g. `media.example.com`) and whether to set up **HTTPS**. For Nginx and Apache it also asks for an e-mail address for Let's Encrypt. HTTPS needs the domain to point at the server and ports 80 and 443 to be open from the internet. If the certificate fails, Guiderr still works over HTTP and the script tells you which `certbot` command to run later.
+
+   Guiderr then only listens on `127.0.0.1`, so it is reached through the web server alone. The script also turns on the modules Apache needs, allows the web server to connect to Guiderr when SELinux is on (Fedora, RHEL) and opens ports 80 and 443 in `firewalld` or `ufw` if one of them is active. Files the script replaces are kept as `*.guiderr-backup`.
+
+At the end the script shows the address to open. Continue with [First-time setup](#first-time-setup).
+
+**Updating:** Run the script again. It finds the installation and offers to update it. Without questions:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh | sudo bash -s -- --update
+```
+
+**Without questions:** Give the answers as options and add `--yes`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh | sudo bash -s -- \
+  --yes --webserver nginx --domain media.example.com --email you@example.com
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--method docker\|node` | Docker (default on x86_64) or Node.js |
+| `--distro NAME` | Skip detection: `debian`, `fedora`, `rhel`, `arch`, `suse` or `alpine` |
+| `--webserver NAME` | `none`, `nginx`, `apache` or `caddy` |
+| `--domain NAME` | Domain name for the web server |
+| `--email ADDRESS` | E-mail for Let's Encrypt (Nginx and Apache) |
+| `--no-https` | No HTTPS |
+| `--port PORT` | Port for Guiderr (default `3000`) |
+| `--dir PATH` | Install folder (default `/opt/guiderr`) |
+| `--timezone ZONE` | Time zone, e.g. `Europe/Oslo` |
+| `--update` | Only update an existing installation |
+| `--yes` | Ask nothing; use the options given and the defaults |
+| `--dry-run` | Show what would be done, without changing anything |
+
+> **Alpine** has neither `bash` nor `curl` by default. Run `apk add bash curl` first, and run the script as `root` (Alpine has no `sudo` by default): `curl -fsSL https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh | bash`.
 
 ### Docker Compose (recommended)
 
@@ -142,7 +228,7 @@ No cloning and no building: Docker pulls the ready-made image from `ghcr.io`.
          timeout: 5s
          retries: 3
    ```
-   *(The repository has a matching `docker-compose.yml` that also reads the port, time zone and version from `.env`.)*
+   *(The repository has a matching `docker-compose.yml` that also reads the port and time zone from `.env`.)*
 3. **Start the container:**
    ```bash
    docker compose up -d
@@ -320,6 +406,7 @@ All are optional. With Docker Compose, put them in a `.env` file next to `docker
 | Variable | Default | Description |
 | --- | --- | --- |
 | `PORT` | `3000` | With Compose: the port on the host. Without Docker: the port the server listens on. |
+| `HOST` | `0.0.0.0` | Without Docker: the address the server listens on. `127.0.0.1` keeps it reachable only from the server itself, e.g. behind a reverse proxy. |
 | `TZ` | `Europe/Oslo` | Time zone for the guide, logs, e-mails and dates. Set it to yours. |
 | `NODE_ENV` | `production` in Docker | Must be `production` in normal use. Without it a new installation starts with demo data. |
 | `SESSION_SECRET` | *(generated)* | Encryption key for stored API keys and passwords. When empty, a random key is created in `data/.instance-secret`. **If you change it later, stored keys can no longer be read.** |
@@ -486,6 +573,8 @@ server {
 ## Updating, backup and restore
 
 ### Updating
+
+Installed with the [install script](#install-script-linux)? Run it again, or `curl -fsSL https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh | sudo bash -s -- --update`.
 
 Docker does not check for new versions by itself: `docker compose up -d` uses the image that is already downloaded. To update, run on the server:
 

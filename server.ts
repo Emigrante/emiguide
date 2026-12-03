@@ -65,6 +65,8 @@ import { findGenre, findList } from './src/utils/discoverFilters.ts';
 import { isTraktReady } from './server/trakt.ts';
 
 const PORT = Number(process.env.PORT || 3000);
+/** Address to listen on. 127.0.0.1 keeps the port closed to the network, e.g. behind a reverse proxy. */
+const HOST = process.env.HOST || '0.0.0.0';
 const IS_PROD = process.env.NODE_ENV === 'production';
 const SERVICES: ServiceKey[] = ['plex', 'tmdb', 'trakt', ...ARR_SERVICES];
 const THEMES: SeasonalTheme[] = ['christmas', 'easter', 'halloween', 'valentine', 'summer'];
@@ -1352,8 +1354,8 @@ async function startServer() {
       .catch(() => undefined);
   }, 10 * 60 * 1000).unref();
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Guiderr ${APP_INFO.version}${APP_INFO.commit ? ` (${APP_INFO.commit})` : ''} listening on http://0.0.0.0:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.log(`Guiderr ${APP_INFO.version}${APP_INFO.commit ? ` (${APP_INFO.commit})` : ''} listening on http://${HOST}:${PORT}`);
   });
 }
 
