@@ -52,7 +52,7 @@ The Docker image is built automatically and published to the GitHub Container Re
   - **Top list:** *Trending* (this week), *Most popular*, *Top rated*, *In cinemas now* and *Box office hits* (highest box office takings the last twelve months) for movies, and *On TV now* (new episodes the coming week) for series.
   - **Streaming service:** only titles on Netflix, HBO Max, Disney+, Prime Video, Viaplay, Apple TV, SkyShowtime and others, including national services such as NRK TV, TV 2 Play, SVT Play, DRTV and Yle Areena. The services shown are those available in the country that matches the chosen language.
   - **Genre:** action, adventure, comedy, drama, crime, thriller, horror, science fiction, fantasy, mystery, romance, family and kids, animation, anime, documentary, reality, history, war, western, music, talk shows and soaps. Genres that only exist for movies or for series are shown only when they fit.
-  - **Theme:** **Nordic** (only Norwegian, Swedish and Danish titles) and seasonal themes (Christmas, Easter, Halloween, Valentine's Day, summer).
+  - **Theme:** **Nordic** (titles made in the languages of the region: Norwegian, Swedish and Danish for Norwegian, Swedish and Danish users; Finnish and Swedish, shown as *Suomi ja Ruotsi*, for Finnish users; all four in English) and seasonal themes (Christmas, Easter, Halloween, Valentine's Day, summer).
   - **Most watched** and **Most downloaded** *(with Trakt)*: what Trakt users watched, and added to their collections, the most this week. Shown when the administrator has added a Trakt Client ID. They can be combined with genre and Nordic.
 
   Tap a genre, service or theme again to turn it off. You can also search for specific titles.

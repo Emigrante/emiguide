@@ -104,6 +104,25 @@ export function genreKinds(genre: (typeof DISCOVER_GENRES)[number]): TmdbKind[] 
   return [...(genre.movie ? (['movie'] as const) : []), ...(genre.tv ? (['tv'] as const) : [])];
 }
 
+/** UI languages, as in src/types.ts (repeated here so the server can load this file on its own). */
+type UiLanguage = 'no' | 'sv' | 'da' | 'fi' | 'en';
+
+/**
+ * Original languages (ISO 639-1) for the "Nordic" theme, based on the user's language. Norwegian, Swedish
+ * and Danish users get Scandinavian titles; Finnish users get Finnish and Swedish titles (Swedish is
+ * Finland's second official language); English gets all four.
+ */
+export function localLanguages(lang: UiLanguage): string[] {
+  switch (lang) {
+    case 'fi':
+      return ['fi', 'sv'];
+    case 'en':
+      return ['no', 'sv', 'da', 'fi'];
+    default:
+      return ['no', 'sv', 'da'];
+  }
+}
+
 /** A streaming service in the user's country, as offered by TMDB (data from JustWatch). */
 export interface StreamingProvider {
   id: number;

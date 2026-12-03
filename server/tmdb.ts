@@ -7,6 +7,7 @@ import {
   findGenre,
   findList,
   genreKinds,
+  localLanguages,
   type DiscoverGenre,
   type DiscoverList,
   type StreamingProvider,
@@ -339,8 +340,11 @@ function resolveKeywordId(db: StoredDatabase, theme: SeasonalTheme): Promise<num
   });
 }
 
-/** Original languages counted as Nordic: Norwegian, Swedish and Danish. */
-export const NORDIC_LANGUAGES = ['no', 'nb', 'nn', 'sv', 'da'];
+/** Original languages for the "Nordic" theme in this UI language. Norwegian also appears as "nb" and "nn". */
+function nordicLanguages(lang: LanguageCode): string[] {
+  const codes = localLanguages(lang);
+  return codes.includes('no') ? [...codes, 'nb', 'nn'] : codes;
+}
 
 export interface DiscoverOptions {
   type: MediaType | 'all';
@@ -382,7 +386,7 @@ function fetchList(db: StoredDatabase, kind: TmdbKind, o: DiscoverOptions): Prom
       return tmdbFetch<TmdbList>(db, `/trending/${kind}/week`, { page: o.page, language });
     }
     // TMDB treats "|" as OR.
-    const originalLanguage = o.nordic ? 'no|sv|da' : genre?.originalLanguage;
+    const originalLanguage = o.nordic ? localLanguages(o.lang).join('|') : genre?.originalLanguage;
     // Nordic titles have far fewer votes; keep the bar low so they are not filtered away.
     const minVotes = o.nordic ? 2 : 10;
     const params: Record<string, string | number | undefined> = {
@@ -489,7 +493,7 @@ async function traktKind(db: StoredDatabase, kind: TmdbKind, opts: DiscoverOptio
     page: opts.page,
     genres: genre?.trakt,
     // Trakt language codes; Norwegian is "no".
-    languages: opts.nordic ? 'no,sv,da' : genre?.originalLanguage,
+    languages: opts.nordic ? localLanguages(opts.lang).join(',') : genre?.originalLanguage,
   });
   const type: MediaType = kind === 'movie' ? 'movie' : 'series';
   const details = await mapLimit(ids, 6, async (id) => {
@@ -589,7 +593,7 @@ export async function searchTitles(
     (r) =>
       (r.media_type === 'movie' || r.media_type === 'tv') &&
       !r.adult &&
-      (!nordic || NORDIC_LANGUAGES.includes(r.original_language || ''))
+      (!nordic || nordicLanguages(lang).includes(r.original_language || ''))
   );
   const items = raw.map((r) => toDiscoverItem(r, r.media_type === 'movie' ? 'movie' : 'series', lang));
   await improveTitles(db, items, raw, lang);

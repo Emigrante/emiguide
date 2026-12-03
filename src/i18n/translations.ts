@@ -854,7 +854,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     themeHalloween: 'Halloween',
     themeValentine: 'Ystävänpäivä',
     themeSummer: 'Kesä',
-    themeNordic: 'Pohjoismainen',
+    themeNordic: 'Suomi ja Ruotsi',
     themeAutoHint: 'Valittu automaattisesti vuodenajan mukaan',
     discoverEmpty: 'Ei löytynyt nimikkeitä, joita ei jo olisi palvelimella.',
     discoverNotConfigured: 'TMDB:tä ei ole määritetty. Ylläpitäjän on lisättävä TMDB API -avain hallintapaneelissa.',
