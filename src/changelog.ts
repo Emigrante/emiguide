@@ -26,6 +26,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         'Importen fra Seerr tåler adresser med `/api/v1` eller en sidesti bak, og forklarer hva som er galt når adressen svarer med en nettside i stedet for Seerr. Feil fra Seerr kommer nå fram også bak en proxy, og får ikke Guiderr kontakt med Seerr, står det hvorfor.',
         'Får ikke Guiderr kontakt med Plex, Sonarr, Radarr eller TMDB, står det nå hvorfor og hvor, f.eks. `fetch failed (ENOTFOUND, sonarr:8989)` i stedet for bare «fetch failed».',
         '**Seerr-importen finner Seerr selv:** Guiderr vet om den kjører i Docker. Når adressen ikke når Seerr derfra, for eksempel `localhost` inne i en container, prøves Docker-verten og de vanlige containernavnene, og du får se hvor Seerr ble funnet.',
+        '**Sonarr og Radarr finnes også selv:** Når adressen ikke når dem fra der Guiderr kjører, for eksempel `localhost` i Docker eller et containernavn i et annet nettverk, prøves Docker-verten og de vanlige containernavnene. API-nøkkelen sikrer at riktig instans blir valgt, og tilkoblingstesten viser hvor den ble funnet.',
       ],
       sv: [
         '**Klicka på ett önskemål** för att se affisch, handling, genre och betyg, och vem som önskade det. Godkänn eller avslå i samma fönster, med kvalitetsprofil, mapp och taggar.',
@@ -36,6 +37,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         'Importen från Seerr klarar adresser med `/api/v1` eller en sidsökväg efter, och förklarar vad som är fel när adressen svarar med en webbsida i stället för Seerr. Fel från Seerr når nu fram även bakom en proxy, och får Guiderr ingen kontakt med Seerr står det varför.',
         'Får Guiderr ingen kontakt med Plex, Sonarr, Radarr eller TMDB står det nu varför och var, t.ex. `fetch failed (ENOTFOUND, sonarr:8989)` i stället för bara ”fetch failed”.',
         '**Seerr-importen hittar Seerr själv:** Guiderr vet om den körs i Docker. När adressen inte når Seerr därifrån, till exempel `localhost` inne i en container, prövas Docker-värden och de vanliga containernamnen, och du får se var Seerr hittades.',
+        '**Sonarr och Radarr hittas också av sig själva:** När adressen inte når dem från där Guiderr körs, till exempel `localhost` i Docker eller ett containernamn i ett annat nätverk, prövas Docker-värden och de vanliga containernamnen. API-nyckeln ser till att rätt instans väljs, och anslutningstestet visar var den hittades.',
       ],
       da: [
         '**Klik på et ønske** for at se plakat, handling, genre og bedømmelse, og hvem der ønskede det. Godkend eller afvis i samme vindue, med kvalitetsprofil, mappe og tags.',
@@ -46,6 +48,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         'Importen fra Seerr tåler adresser med `/api/v1` eller en sidesti bagved og forklarer, hvad der er galt, når adressen svarer med en webside i stedet for Seerr. Fejl fra Seerr når nu frem også bag en proxy, og får Guiderr ikke kontakt med Seerr, står der hvorfor.',
         'Får Guiderr ikke kontakt med Plex, Sonarr, Radarr eller TMDB, står der nu hvorfor og hvor, f.eks. `fetch failed (ENOTFOUND, sonarr:8989)` i stedet for bare »fetch failed«.',
         '**Seerr-importen finder selv Seerr:** Guiderr ved, om den kører i Docker. Når adressen ikke når Seerr derfra, for eksempel `localhost` inde i en container, prøves Docker-værten og de almindelige containernavne, og du får at se, hvor Seerr blev fundet.',
+        '**Sonarr og Radarr findes også af sig selv:** Når adressen ikke når dem fra der, hvor Guiderr kører, for eksempel `localhost` i Docker eller et containernavn i et andet netværk, prøves Docker-værten og de almindelige containernavne. API-nøglen sikrer, at den rigtige instans vælges, og forbindelsestesten viser, hvor den blev fundet.',
       ],
       fi: [
         '**Napauta toivetta** nähdäksesi julisteen, juonen, lajityypin ja arvion sekä sen, kuka toivoi. Hyväksy tai hylkää samassa ikkunassa ja valitse laatuprofiili, kansio ja tunnisteet.',
@@ -56,6 +59,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         'Tuonti Seerristä hyväksyy osoitteet, joiden perässä on `/api/v1` tai sivupolku, ja kertoo, mikä on vialla, kun osoite vastaa verkkosivulla eikä Seerrillä. Seerrin virheet näkyvät nyt myös välityspalvelimen takana, ja jos Guiderr ei saa yhteyttä Seerriin, syy kerrotaan.',
         'Jos Guiderr ei saa yhteyttä Plexiin, Sonarriin, Radarriin tai TMDB:hen, syy ja osoite kerrotaan nyt, esim. `fetch failed (ENOTFOUND, sonarr:8989)` pelkän ”fetch failed” sijaan.',
         '**Seerr-tuonti löytää Seerrin itse:** Guiderr tietää, toimiiko se Dockerissa. Jos osoite ei tavoita Seerriä sieltä, esimerkiksi `localhost` kontin sisällä, kokeillaan Docker-isäntää ja tavallisia konttinimiä, ja näet, mistä Seerr löytyi.',
+        '**Myös Sonarr ja Radarr löytyvät itse:** Jos osoite ei tavoita niitä sieltä, missä Guiderr toimii, esimerkiksi `localhost` Dockerissa tai konttinimi toisessa verkossa, kokeillaan Docker-isäntää ja tavallisia konttinimiä. API-avain varmistaa, että oikea instanssi valitaan, ja yhteystesti näyttää, mistä se löytyi.',
       ],
       en: [
         '**Click a wish** to see the poster, overview, genre and rating, and who wished for it. Approve or decline in the same window, with quality profile, folder and tags.',
@@ -66,6 +70,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         'The import from Seerr accepts addresses with `/api/v1` or a page path after them, and explains what is wrong when the address answers with a web page instead of Seerr. Errors from Seerr now get through a proxy too, and when Guiderr cannot reach Seerr it says why.',
         'When Guiderr cannot reach Plex, Sonarr, Radarr or TMDB, it now says why and where, such as `fetch failed (ENOTFOUND, sonarr:8989)` instead of just "fetch failed".',
         '**The Seerr import finds Seerr by itself:** Guiderr knows whether it runs in Docker. When the address does not reach Seerr from there, such as `localhost` inside a container, it tries the Docker host and the usual container names and shows where Seerr was found.',
+        '**Sonarr and Radarr are found by themselves too:** When the address does not reach them from where Guiderr runs, such as `localhost` in Docker or a container name on another network, the Docker host and the usual container names are tried. The API key makes sure the right instance is picked, and the connection test shows where it was found.',
       ],
     },
   },

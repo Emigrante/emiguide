@@ -1,5 +1,7 @@
 import type { ArrOptions, ArrServiceKey, SeasonRepairItem } from '../src/types.ts';
+import { createHash } from 'node:crypto';
 import { decryptSecret } from './crypto.ts';
+import { findAddress, forgetAddress, type ContainerGuess, type FoundAddress } from './docker.ts';
 import { HttpError, cached, cleanBaseUrl, fetchWithTimeout, mapLimit } from './http.ts';
 import { trSystem } from './i18n.ts';
 import { ARR_SERVICES, isEndpointReady, type StoredDatabase, type StoredIntegrationEndpoint } from './store.ts';
@@ -24,20 +26,65 @@ export function serviceFor(kind: ArrKind, is4k: boolean): ArrServiceKey {
   return `${kind}${is4k ? '4k' : ''}` as ArrServiceKey;
 }
 
+/** Usual container names and the port each app listens on inside its container. */
+const ARR_CONTAINERS: ContainerGuess[] = [
+  ...['sonarr', 'sonarr4k', 'sonarr-4k'].map((name) => ({ name, port: '8989' })),
+  ...['radarr', 'radarr4k', 'radarr-4k'].map((name) => ({ name, port: '7878' })),
+];
+
+/** Whether Sonarr/Radarr answers at this address with this API key. Each instance has its own key, so only the right one does. */
+async function isArrAt(base: string, apiKey: string): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/v3/system/status`,
+      { headers: { Accept: 'application/json', 'X-Api-Key': apiKey } },
+      5000
+    );
+    if (!res.ok) return false;
+    const data = (await res.json()) as { appName?: unknown };
+    return typeof data.appName === 'string';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The address that reaches this Sonarr/Radarr from where Guiderr runs. Usually the typed one; inside
+ * Docker, localhost or an unknown container name is looked for on the Docker host and the usual names.
+ */
+function arrAddress(ep: StoredIntegrationEndpoint): { key: string; typed: string; found: Promise<FoundAddress> } {
+  const typed = cleanBaseUrl(ep.url);
+  const apiKey = decryptSecret(ep.secretEncrypted);
+  const key = `arr|${typed}|${createHash('sha256').update(apiKey).digest('hex').slice(0, 16)}`;
+  return { key, typed, found: findAddress(key, typed, ARR_CONTAINERS, (base) => isArrAt(base, apiKey)) };
+}
+
 async function arrFetch<T>(ep: StoredIntegrationEndpoint, path: string, init: RequestInit = {}, timeoutMs = 15000): Promise<T> {
-  const res = await fetchWithTimeout(
-    `${cleanBaseUrl(ep.url)}${path}`,
-    {
-      ...init,
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        'X-Api-Key': decryptSecret(ep.secretEncrypted),
-        ...(init.headers || {}),
+  const address = arrAddress(ep);
+  const { base, tried } = await address.found;
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(
+      `${base}${path}`,
+      {
+        ...init,
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-Api-Key': decryptSecret(ep.secretEncrypted),
+          ...(init.headers || {}),
+        },
       },
-    },
-    timeoutMs
-  );
+      timeoutMs
+    );
+  } catch (err) {
+    // The address found earlier stopped answering: look again next time.
+    if (base !== address.typed) forgetAddress(address.key);
+    if (tried.length && err instanceof Error) {
+      err.message = `${err.message} ${trSystem('alsoTried', { list: tried.join(', ') })}`;
+    }
+    throw err;
+  }
   if (!res.ok) {
     let detail = '';
     try {
@@ -55,12 +102,17 @@ async function arrFetch<T>(ep: StoredIntegrationEndpoint, path: string, init: Re
 
 export async function testArr(db: StoredDatabase, service: ArrServiceKey): Promise<{ ok: boolean; message: string }> {
   try {
-    const status = await arrFetch<{ appName?: string; version?: string }>(db.integrations[service], '/api/v3/system/status');
+    const ep = db.integrations[service];
+    const status = await arrFetch<{ appName?: string; version?: string }>(ep, '/api/v3/system/status');
     const expected = arrKind(service);
     if (status.appName && status.appName.toLowerCase() !== expected) {
       return { ok: false, message: trSystem('wrongApp', { actual: status.appName, expected: expected === 'sonarr' ? 'Sonarr' : 'Radarr' }) };
     }
-    return { ok: true, message: trSystem('connectedTo', { name: `${status.appName || expected} ${status.version || ''}`.trim() }) };
+    const connected = trSystem('connectedTo', { name: `${status.appName || expected} ${status.version || ''}`.trim() });
+    // Tell the admin when Guiderr reaches it on another address than the one typed.
+    const address = arrAddress(ep);
+    const { base } = await address.found;
+    return { ok: true, message: base !== address.typed ? `${connected} ${trSystem('foundAt', { address: base })}` : connected };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : trSystem('connectionError') };
   }
