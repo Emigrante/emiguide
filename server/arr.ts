@@ -432,3 +432,19 @@ export async function isRequestComplete(
     relevant.every((s) => s.statistics && s.statistics.episodeCount > 0 && s.statistics.episodeFileCount >= s.statistics.episodeCount)
   );
 }
+
+/** Id of a movie/series that is already in this Sonarr/Radarr, or null. */
+export async function findArrId(
+  db: StoredDatabase,
+  service: ArrServiceKey,
+  type: 'movie' | 'series',
+  tmdbId: number,
+  tvdbId: number | undefined
+): Promise<number | null> {
+  if (type === 'movie') {
+    return (await listMovies(db, service)).find((m) => m.tmdbId === tmdbId)?.id ?? null;
+  }
+  if (!tvdbId) return null;
+  const [series] = await arrFetch<Array<{ id: number }>>(db.integrations[service], `/api/v3/series?tvdbId=${tvdbId}`);
+  return series?.id ?? null;
+}

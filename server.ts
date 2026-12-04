@@ -33,7 +33,8 @@ import { canRequest, mergePermissions, mergeQuota, publicUser, quotaRemaining } 
 import { buildGuide } from './server/guide.ts';
 import { buildUpcoming } from './server/upcoming.ts';
 import { APP_INFO, frontendBuild } from './server/version.ts';
-import { clearCache } from './server/http.ts';
+import { HttpError, clearCache } from './server/http.ts';
+import { importFromSeerr, previewSeerrUsers } from './server/seerr.ts';
 import {
   createNotificationForRequestEvent,
   createPlexAuthPin,
@@ -1178,6 +1179,52 @@ async function startServer() {
     if (body.permissions) target.permissions = mergePermissions(target.permissions, body.permissions);
     saveStore(db);
     res.json(publicUser(db, target));
+  });
+
+  // --- Import from Seerr (Overseerr / Jellyseerr) ---
+  function seerrConnection(body: unknown) {
+    const b = (body || {}) as { url?: unknown; apiKey?: unknown };
+    return { url: String(b.url || ''), apiKey: String(b.apiKey || '') };
+  }
+
+  function seerrError(req: Request, res: Response, db: StoredDatabase, err: unknown) {
+    const status = err instanceof HttpError && err.status < 500 ? err.status : 502;
+    res.status(status).json({ error: err instanceof Error ? err.message : msg(req, db, 'unknownError') });
+  }
+
+  /** The users in Seerr, with how many requests each has and whether they already exist here. */
+  app.post('/api/admin/import/seerr/users', async (req, res) => {
+    const db = loadStore();
+    if (!requireAdmin(req, res, db)) return;
+    try {
+      res.json({ users: await previewSeerrUsers(db, seerrConnection(req.body)) });
+    } catch (err) {
+      seerrError(req, res, db, err);
+    }
+  });
+
+  app.post('/api/admin/import/seerr', async (req, res) => {
+    const db = loadStore();
+    if (!requireAdmin(req, res, db)) return;
+    const ids = (req.body as { userIds?: unknown }).userIds;
+    const userIds = Array.isArray(ids) ? ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
+    if (!userIds.length) {
+      res.status(400).json({ error: msg(req, db, 'seerrNoUsersChosen') });
+      return;
+    }
+    try {
+      const result = await importFromSeerr(db, seerrConnection(req.body), userIds);
+      appendLog(db, 'info', 'system', sysMsg(db, 'logSeerrImport', {
+        created: result.usersCreated,
+        linked: result.usersLinked,
+        requests: result.requestsImported,
+        skipped: result.requestsSkipped,
+      }));
+      saveStore(db);
+      res.json(result);
+    } catch (err) {
+      seerrError(req, res, db, err);
+    }
   });
 
   // --- E-mail settings ---

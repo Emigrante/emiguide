@@ -28,6 +28,7 @@ The Docker image is built automatically and published to the GitHub Container Re
 - [Environment variables](#environment-variables)
 - [Storage and data](#storage-and-data)
 - [First-time setup](#first-time-setup)
+- [Moving from Seerr](#moving-from-seerr)
 - [E-mail notifications](#e-mail-notifications)
 - [Webhooks and push notifications](#webhooks-and-push-notifications)
 - [Reverse proxy and HTTPS](#reverse-proxy-and-https)
@@ -65,6 +66,7 @@ The Docker image is built automatically and published to the GitHub Container Re
 
 **For the administrator**
 - **Wishes go straight to Sonarr/Radarr:** The administrator approves under **User wishes**, which shows the other users' wishes with a badge counting those waiting. The administrator's own wishes stay under **My wishes**. You choose the folder (with free space per folder), quality profile and tags, and the title is added to Sonarr or Radarr (regular or 4K) and a search is started. The status changes to *Available* by itself when the file has been downloaded.
+- **Import from Seerr:** Bring users and their earlier requests over from Overseerr, Jellyseerr or Seerr, so everyone can see what they have wished for. Import everyone or pick single users. See [Moving from Seerr](#moving-from-seerr).
 - **What's new:** After an update, the administrator sees a short summary of the news the first time they sign in.
 - **Quotas and permissions:** Movie and series quota per user, per day, week, month or year, or unlimited. Declined wishes do not count. Choose what each user may wish for (TV series, TV series 4K, movies, movies 4K) and what new users get by default.
 - **Separate 4K servers:** Sonarr 4K and Radarr 4K next to the regular ones.
@@ -442,6 +444,22 @@ Data from older versions is upgraded automatically at start-up.
 10. **Invite users.** Everyone with access to your Plex server can now open the same address and sign in with their own Plex account.
 
 **How a wish works:** The user opens **Add a wish**, picks a title, seasons and 4K if wanted, and clicks **Send wish**. The administrator gets an e-mail (if set up), sees it under **User wishes** (the number on the menu item shows how many are waiting) and clicks **Approve** or **Decline**. When approving, a dialog lets you choose the folder (with free space per folder and a warning when space is low), quality profile and any Sonarr/Radarr tags. If the title is already there, the chosen tags are added to the ones it has. The title is then added to Sonarr/Radarr and a search is started. If Sonarr/Radarr rejects it, the error is shown and the wish can be tried again. When the file has been downloaded, the status becomes **Available**, through a webhook or the automatic check every 10 minutes, and the user is notified.
+
+---
+
+## Moving from Seerr
+
+If you used Overseerr, Jellyseerr or Seerr before, you can bring the users and their request history along:
+
+1. In Seerr, copy the API key under **Settings → General**.
+2. In Guiderr, open **Admin → Plex Users → Import from Seerr**, enter the Seerr address (for example `http://overseerr:5055`) and the API key, and click **Fetch users**.
+3. Tick the users you want (or **Select all**) and click **Import selected**.
+
+- Users are matched to existing Guiderr users by Plex account, then by user name or e-mail. Users that do not exist yet are created with the default quotas and permissions from the **Settings** tab, and can sign in with Plex right away.
+- Requests keep their status (pending, approved, available, declined, failed), 4K, seasons and date. Imported requests do **not** count towards the quota.
+- Approved requests that are not downloaded yet are looked up in Sonarr/Radarr, so Guiderr marks them *Available* when the file arrives.
+- Seerr users without a Plex account (local, Jellyfin or Emby users) cannot sign in to Guiderr and are not imported.
+- Running the import again only adds what is new. The Seerr address and API key are not saved.
 
 ---
 

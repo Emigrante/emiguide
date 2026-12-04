@@ -582,6 +582,7 @@ export default function App() {
             onRunSync={handleRunSync}
             onSaveBranding={handleSaveBranding}
             onUpdateUser={handleUpdateUser}
+            onReload={fetchBootstrap}
           />
         )}
       </main>

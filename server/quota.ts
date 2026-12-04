@@ -20,13 +20,14 @@ export function quotaFor(user: UserAccount, type: MediaType): QuotaSetting {
   return type === 'movie' ? user.movieQuota : user.tvQuota;
 }
 
-/** Wishes of this type sent in the current period. Declined/failed wishes do not count. */
+/** Wishes of this type sent in the current period. Declined/failed wishes and wishes imported from Seerr do not count. */
 export function quotaUsed(db: StoredDatabase, user: UserAccount, type: MediaType): number {
   const since = periodStart(quotaFor(user, type).period).toISOString();
   return db.requests.filter(
     (r) =>
       r.userId === user.id &&
       r.mediaType === type &&
+      !r.seerrId &&
       r.status !== 'declined' &&
       r.status !== 'failed' &&
       r.createdAt >= since

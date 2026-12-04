@@ -14,6 +14,27 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.4.0',
+    date: '2026-12-04',
+    items: {
+      no: [
+        '**Importer fra Seerr:** Hent brukere og ønskene de har sendt tidligere fra Overseerr, Jellyseerr eller Seerr, så de ser hva de har ønsket seg. Importer alle eller velg enkeltbrukere under **Adminpanel → Plex-brukere**.',
+      ],
+      sv: [
+        '**Importera från Seerr:** Hämta användare och önskemålen de har skickat tidigare från Overseerr, Jellyseerr eller Seerr, så att de ser vad de har önskat sig. Importera alla eller välj enskilda användare under **Adminpanel → Plex-användare**.',
+      ],
+      da: [
+        '**Importér fra Seerr:** Hent brugere og de ønsker, de har sendt tidligere, fra Overseerr, Jellyseerr eller Seerr, så de kan se, hvad de har ønsket sig. Importér alle eller vælg enkelte brugere under **Adminpanel → Plex-brugere**.',
+      ],
+      fi: [
+        '**Tuo Seerristä:** Tuo käyttäjät ja heidän aiemmat pyyntönsä Overseerristä, Jellyseerristä tai Seerristä, jotta he näkevät, mitä ovat toivoneet. Tuo kaikki tai valitse yksittäiset käyttäjät kohdassa **Hallintapaneeli → Plex-käyttäjät**.',
+      ],
+      en: [
+        '**Import from Seerr:** Bring users and the requests they made earlier over from Overseerr, Jellyseerr or Seerr, so they can see what they have wished for. Import everyone or pick single users under **Admin → Plex Users**.',
+      ],
+    },
+  },
+  {
     version: '1.3.0',
     date: '2026-12-03',
     items: {

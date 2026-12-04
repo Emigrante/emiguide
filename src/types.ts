@@ -47,6 +47,8 @@ export interface UserAccount {
   lastLoginAt: string;
   /** Admins: the newest version whose "What's new" window they have closed. */
   changelogSeen?: string | null;
+  /** Set when the user was imported (or linked) from Seerr. */
+  seerrUserId?: number;
 }
 
 export interface MediaRequest {
@@ -66,6 +68,8 @@ export interface MediaRequest {
   requestedSeasons?: number[];
   /** Id of the movie/series in Sonarr/Radarr once added. */
   arrId?: number;
+  /** Id of the request in Seerr, for wishes imported from there. They do not count towards the quota. */
+  seerrId?: number;
   statusMessage?: string;
   createdAt: string;
   updatedAt: string;
@@ -226,6 +230,29 @@ export interface BootstrapPayload {
   integrations: IntegrationsPublicView | null;
   email: EmailSettingsView | null;
   logs: OperationalLog[];
+}
+
+// --- Import from Seerr (Overseerr / Jellyseerr) ---
+
+export interface SeerrUserPreview {
+  seerrId: number;
+  username: string;
+  email: string;
+  /** Only Plex accounts can sign in to Guiderr. */
+  plexUser: boolean;
+  requestCount: number;
+  /** Requests from this user that are already in Guiderr. */
+  importedCount: number;
+  /** The Guiderr user the history will be added to, if one exists already. */
+  existingUserId: string | null;
+  existingUsername: string | null;
+}
+
+export interface SeerrImportResult {
+  usersCreated: number;
+  usersLinked: number;
+  requestsImported: number;
+  requestsSkipped: number;
 }
 
 // --- Guide (front page) ---

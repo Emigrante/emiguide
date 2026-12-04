@@ -39,6 +39,7 @@ import { RichText } from '../i18n/RichText';
 import { extractPaletteFromImageDataUrl } from '../utils/paletteExtractor';
 import { periodLabel } from '../utils/quota';
 import { EmailSettingsPanel } from './EmailSettingsPanel';
+import { SeerrImportPanel } from './SeerrImportPanel';
 import { DEFAULT_WATERMARK } from './Watermark';
 import { DEFAULT_LOGO } from './BrandMark';
 
@@ -72,6 +73,8 @@ interface AdminViewProps {
   onRunSync: () => Promise<void>;
   onSaveBranding: (branding: Partial<BrandingConfig>) => Promise<void>;
   onUpdateUser: (userId: string, patch: Partial<UserAccount>) => Promise<void>;
+  /** Reloads everything from the server (after an import). */
+  onReload: () => Promise<void>;
 }
 
 type AdminTab = 'integrations' | 'settings' | 'email' | 'branding' | 'webhooks' | 'users' | 'logs';
@@ -135,6 +138,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   onRunSync,
   onSaveBranding,
   onUpdateUser,
+  onReload,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('integrations');
   const [saving, setSaving] = useState(false);
@@ -1253,6 +1257,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <p className="text-xs text-slate-400">
             {fill(t.adminUsersHelp, { tab: t.tabSettings })}
           </p>
+          <SeerrImportPanel t={t} requestHeaders={requestHeaders} notify={notify} onImported={onReload} />
           {users.length === 0 && (
             <div className="rounded-xl border border-white/[0.08] bg-[#131924] px-5 py-8 text-center text-sm text-slate-400">
               {t.adminNoUsers}

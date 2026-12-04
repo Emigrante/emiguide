@@ -62,6 +62,7 @@ It runs as a single Docker container, needs no database, and is available in **E
 - Other users' wishes have their own **User wishes** page for the administrator, with a badge counting those waiting.
 - Approve with folder (showing free space), quality profile and tags, and the title is added to Sonarr or Radarr and searched for. The wish turns *Available* by itself when the download is done.
 - Quotas per user (per day, week, month or year, or unlimited) and per-user permissions for movies, series and 4K.
+- **Coming from Overseerr, Jellyseerr or Seerr?** Import your users and their earlier requests from the admin panel, everyone at once or user by user, so they can see what they have wished for. Imported requests keep their status and do not count towards the quota.
 
 **Notifications**
 - E-mail through Gmail or any SMTP server, with editable templates in five languages. Macros include the title's poster (`<cover>`), your logo, seasons, and when the next episode airs.
@@ -124,6 +125,7 @@ Open `http://<server-ip>:3000` (or your domain, if the install script set up a w
 1. Pick your language in the drop-down and **sign in with Plex**. The first account becomes the administrator.
 2. In **Admin → Integrations**, choose your Plex server, paste your TMDB key, and connect Sonarr and Radarr. Optionally add a free Trakt Client ID for the *Most watched* and *Most downloaded* lists.
 3. Share the address with your users. Everyone with access to your Plex server can sign in.
+4. Used Seerr before? In **Admin → Plex Users → Import from Seerr**, enter the Seerr address and API key and import users and their request history. See [Moving from Seerr](docs/GUIDE.md#moving-from-seerr).
 
 Running it on Portainer, Unraid or Synology, without Docker, or behind a reverse proxy is covered in the [documentation](docs/GUIDE.md#installation).
 

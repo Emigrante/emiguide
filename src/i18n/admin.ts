@@ -70,6 +70,23 @@ export interface AdminTranslationDict {
   adminTestPush: string;
   adminUsersHelp: string;
   adminNoUsers: string;
+  seerrTitle: string;
+  seerrDesc: string;
+  seerrUrl: string;
+  seerrApiKey: string;
+  seerrApiKeyPlaceholder: string;
+  seerrFetchUsers: string;
+  seerrSelectAll: string;
+  seerrRequests: string;
+  seerrAlreadyImported: string;
+  seerrExisting: string;
+  seerrNew: string;
+  seerrNotPlex: string;
+  seerrImportSelected: string;
+  seerrImporting: string;
+  seerrDone: string;
+  seerrNoUsers: string;
+  seerrNote: string;
   adminNoEmail: string;
   adminServerAccess: string;
   adminMovieQuota: string;
@@ -207,6 +224,23 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     adminTestPush: 'Test push (ntfy)',
     adminUsersHelp: 'Changes are saved right away. New users get the defaults from the {tab} tab.',
     adminNoUsers: 'No users yet.',
+    seerrTitle: 'Import from Seerr',
+    seerrDesc: 'Bring users and the requests they made earlier over from Overseerr, Jellyseerr or Seerr, so they can see what they have wished for. Find the API key in Seerr under **Settings → General**. Nothing about Seerr is saved.',
+    seerrUrl: 'Seerr address',
+    seerrApiKey: 'API key',
+    seerrApiKeyPlaceholder: 'Paste the API key from Seerr',
+    seerrFetchUsers: 'Fetch users',
+    seerrSelectAll: 'Select all',
+    seerrRequests: '{count} requests',
+    seerrAlreadyImported: '{count} already imported',
+    seerrExisting: 'Exists here as {name}',
+    seerrNew: 'New user',
+    seerrNotPlex: 'Not a Plex account – cannot sign in here',
+    seerrImportSelected: 'Import selected ({count})',
+    seerrImporting: 'Importing … this can take a minute with many requests.',
+    seerrDone: 'Done: {created} new users, {linked} existing, {requests} wishes imported, {skipped} skipped.',
+    seerrNoUsers: 'No users found in Seerr.',
+    seerrNote: 'Imported wishes keep their status and date and do not count towards the quota. New users get the defaults from the {tab} tab. Running the import again only adds what is new.',
     adminNoEmail: 'No e-mail address',
     adminServerAccess: 'Server access',
     adminMovieQuota: 'Movie quota',
@@ -343,6 +377,23 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     adminTestPush: 'Test push (ntfy)',
     adminUsersHelp: 'Endringer lagres med en gang. Nye brukere får standardverdiene fra fanen {tab}.',
     adminNoUsers: 'Ingen brukere ennå.',
+    seerrTitle: 'Importer fra Seerr',
+    seerrDesc: 'Hent brukere og ønskene de har sendt tidligere fra Overseerr, Jellyseerr eller Seerr, så de kan se hva de har ønsket seg. API-nøkkelen finner du i Seerr under **Settings → General**. Ingenting om Seerr lagres.',
+    seerrUrl: 'Seerr-adresse',
+    seerrApiKey: 'API-nøkkel',
+    seerrApiKeyPlaceholder: 'Lim inn API-nøkkelen fra Seerr',
+    seerrFetchUsers: 'Hent brukere',
+    seerrSelectAll: 'Velg alle',
+    seerrRequests: '{count} ønsker',
+    seerrAlreadyImported: '{count} allerede importert',
+    seerrExisting: 'Finnes her som {name}',
+    seerrNew: 'Ny bruker',
+    seerrNotPlex: 'Ikke en Plex-konto – kan ikke logge inn her',
+    seerrImportSelected: 'Importer valgte ({count})',
+    seerrImporting: 'Importerer … dette kan ta et minutt med mange ønsker.',
+    seerrDone: 'Ferdig: {created} nye brukere, {linked} eksisterende, {requests} ønsker importert, {skipped} hoppet over.',
+    seerrNoUsers: 'Fant ingen brukere i Seerr.',
+    seerrNote: 'Importerte ønsker beholder status og dato, og teller ikke mot kvoten. Nye brukere får standardverdiene fra fanen {tab}. Kjører du importen på nytt, legges bare det nye til.',
     adminNoEmail: 'Ingen e-postadresse',
     adminServerAccess: 'Servertilgang',
     adminMovieQuota: 'Filmkvote',
@@ -478,6 +529,23 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     adminTestPush: 'Testa push (ntfy)',
     adminUsersHelp: 'Ändringar sparas direkt. Nya användare får standardvärdena från fliken {tab}.',
     adminNoUsers: 'Inga användare ännu.',
+    seerrTitle: 'Importera från Seerr',
+    seerrDesc: 'Hämta användare och önskemålen de har skickat tidigare från Overseerr, Jellyseerr eller Seerr, så att de kan se vad de har önskat sig. API-nyckeln hittar du i Seerr under **Settings → General**. Inget om Seerr sparas.',
+    seerrUrl: 'Seerr-adress',
+    seerrApiKey: 'API-nyckel',
+    seerrApiKeyPlaceholder: 'Klistra in API-nyckeln från Seerr',
+    seerrFetchUsers: 'Hämta användare',
+    seerrSelectAll: 'Välj alla',
+    seerrRequests: '{count} önskemål',
+    seerrAlreadyImported: '{count} redan importerade',
+    seerrExisting: 'Finns här som {name}',
+    seerrNew: 'Ny användare',
+    seerrNotPlex: 'Inte ett Plex-konto – kan inte logga in här',
+    seerrImportSelected: 'Importera valda ({count})',
+    seerrImporting: 'Importerar … det kan ta en minut med många önskemål.',
+    seerrDone: 'Klart: {created} nya användare, {linked} befintliga, {requests} önskemål importerade, {skipped} överhoppade.',
+    seerrNoUsers: 'Hittade inga användare i Seerr.',
+    seerrNote: 'Importerade önskemål behåller status och datum och räknas inte mot kvoten. Nya användare får standardvärdena från fliken {tab}. Kör du importen igen läggs bara det nya till.',
     adminNoEmail: 'Ingen e-postadress',
     adminServerAccess: 'Serveråtkomst',
     adminMovieQuota: 'Filmkvot',
@@ -614,6 +682,23 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     adminTestPush: 'Test push (ntfy)',
     adminUsersHelp: 'Ændringer gemmes med det samme. Nye brugere får standardværdierne fra fanen {tab}.',
     adminNoUsers: 'Ingen brugere endnu.',
+    seerrTitle: 'Importér fra Seerr',
+    seerrDesc: 'Hent brugere og de ønsker, de har sendt tidligere, fra Overseerr, Jellyseerr eller Seerr, så de kan se, hvad de har ønsket sig. API-nøglen finder du i Seerr under **Settings → General**. Intet om Seerr gemmes.',
+    seerrUrl: 'Seerr-adresse',
+    seerrApiKey: 'API-nøgle',
+    seerrApiKeyPlaceholder: 'Indsæt API-nøglen fra Seerr',
+    seerrFetchUsers: 'Hent brugere',
+    seerrSelectAll: 'Vælg alle',
+    seerrRequests: '{count} ønsker',
+    seerrAlreadyImported: '{count} allerede importeret',
+    seerrExisting: 'Findes her som {name}',
+    seerrNew: 'Ny bruger',
+    seerrNotPlex: 'Ikke en Plex-konto – kan ikke logge ind her',
+    seerrImportSelected: 'Importér valgte ({count})',
+    seerrImporting: 'Importerer … det kan tage et minut med mange ønsker.',
+    seerrDone: 'Færdig: {created} nye brugere, {linked} eksisterende, {requests} ønsker importeret, {skipped} sprunget over.',
+    seerrNoUsers: 'Fandt ingen brugere i Seerr.',
+    seerrNote: 'Importerede ønsker beholder status og dato og tæller ikke med i kvoten. Nye brugere får standardværdierne fra fanen {tab}. Kører du importen igen, tilføjes kun det nye.',
     adminNoEmail: 'Ingen e-mailadresse',
     adminServerAccess: 'Serveradgang',
     adminMovieQuota: 'Filmkvote',
@@ -750,6 +835,23 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     adminTestPush: 'Testaa push (ntfy)',
     adminUsersHelp: 'Muutokset tallentuvat heti. Uudet käyttäjät saavat oletusarvot välilehdeltä {tab}.',
     adminNoUsers: 'Ei vielä käyttäjiä.',
+    seerrTitle: 'Tuo Seerristä',
+    seerrDesc: 'Tuo käyttäjät ja heidän aiemmat pyyntönsä Overseerristä, Jellyseerristä tai Seerristä, jotta he näkevät, mitä ovat toivoneet. API-avaimen löydät Seerristä kohdasta **Settings → General**. Seerristä ei tallenneta mitään.',
+    seerrUrl: 'Seerrin osoite',
+    seerrApiKey: 'API-avain',
+    seerrApiKeyPlaceholder: 'Liitä API-avain Seerristä',
+    seerrFetchUsers: 'Hae käyttäjät',
+    seerrSelectAll: 'Valitse kaikki',
+    seerrRequests: '{count} pyyntöä',
+    seerrAlreadyImported: '{count} jo tuotu',
+    seerrExisting: 'Löytyy täältä nimellä {name}',
+    seerrNew: 'Uusi käyttäjä',
+    seerrNotPlex: 'Ei Plex-tili – ei voi kirjautua tänne',
+    seerrImportSelected: 'Tuo valitut ({count})',
+    seerrImporting: 'Tuodaan … tämä voi kestää minuutin, jos pyyntöjä on paljon.',
+    seerrDone: 'Valmis: {created} uutta käyttäjää, {linked} olemassa olevaa, {requests} toivetta tuotu, {skipped} ohitettu.',
+    seerrNoUsers: 'Seerristä ei löytynyt käyttäjiä.',
+    seerrNote: 'Tuodut toiveet säilyttävät tilansa ja päivämääränsä eivätkä kuluta kiintiötä. Uudet käyttäjät saavat oletusarvot välilehdeltä {tab}. Jos tuot uudelleen, vain uudet lisätään.',
     adminNoEmail: 'Ei sähköpostiosoitetta',
     adminServerAccess: 'Palvelinoikeus',
     adminMovieQuota: 'Elokuvakiintiö',

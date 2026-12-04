@@ -719,6 +719,20 @@ const MESSAGES = {
     da: '"{title}" er downloadet og markeret som tilgængelig.',
     fi: '"{title}" on ladattu ja merkitty saatavilla olevaksi.',
   },
+  seerrNoUsersChosen: {
+    en: 'Choose at least one user to import.',
+    no: 'Velg minst én bruker å importere.',
+    sv: 'Välj minst en användare att importera.',
+    da: 'Vælg mindst én bruger at importere.',
+    fi: 'Valitse vähintään yksi tuotava käyttäjä.',
+  },
+  logSeerrImport: {
+    en: 'Import from Seerr: {created} new users, {linked} existing, {requests} wishes imported, {skipped} skipped.',
+    no: 'Import fra Seerr: {created} nye brukere, {linked} eksisterende, {requests} ønsker importert, {skipped} hoppet over.',
+    sv: 'Import från Seerr: {created} nya användare, {linked} befintliga, {requests} önskemål importerade, {skipped} överhoppade.',
+    da: 'Import fra Seerr: {created} nye brugere, {linked} eksisterende, {requests} ønsker importeret, {skipped} sprunget over.',
+    fi: 'Tuonti Seerristä: {created} uutta käyttäjää, {linked} olemassa olevaa, {requests} toivetta tuotu, {skipped} ohitettu.',
+  },
   logSync: {
     en: 'Sync: {sources} OK, {count} wishes updated.',
     no: 'Synkronisering: {sources} OK, {count} ønsker oppdatert.',
