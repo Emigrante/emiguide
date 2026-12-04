@@ -3,6 +3,24 @@ export async function fetchWithTimeout(url: string, init: RequestInit = {}, time
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    // Node only says "fetch failed": add why (ENOTFOUND, ECONNREFUSED …) and where, so the admin can act on it.
+    if (!(err instanceof Error)) throw err;
+    let host = url;
+    try {
+      host = new URL(url).host;
+    } catch {
+      // keep the raw address
+    }
+    const code = (err.cause as { code?: string } | undefined)?.code;
+    const message =
+      err.name === 'AbortError'
+        ? `no answer within ${Math.round(timeoutMs / 1000)} s (${host})`
+        : `${err.message} (${code ? `${code}, ` : ''}${host})`;
+    // A new error: an AbortError (DOMException) does not let its message be changed.
+    const described = new Error(message, { cause: err.cause ?? err });
+    described.name = err.name;
+    throw described;
   } finally {
     clearTimeout(timer);
   }
