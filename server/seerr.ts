@@ -55,8 +55,15 @@ interface SeerrPage<T> {
 
 const PAGE_SIZE = 100;
 
+/** The Seerr address without a trailing slash, /api/v1 or a page path typed by mistake. */
+export function seerrBaseUrl(url: string): string {
+  let base = cleanBaseUrl(url);
+  if (base && !/^https?:\/\//i.test(base)) base = `http://${base}`;
+  return base.replace(/\/api\/v1(\/.*)?$/i, '').replace(/\/(login|settings|requests|users|discover)(\/.*)?$/i, '');
+}
+
 async function seerrFetch<T>(conn: SeerrConnection, path: string): Promise<T> {
-  const base = cleanBaseUrl(conn.url);
+  const base = seerrBaseUrl(conn.url);
   if (!base) throw new HttpError(trSystem('urlMissing'), 400);
   if (!conn.apiKey.trim()) throw new HttpError(trSystem('apiKeyMissing'), 400);
   let res: Response;
@@ -68,8 +75,16 @@ async function seerrFetch<T>(conn: SeerrConnection, path: string): Promise<T> {
     throw new HttpError(`Seerr: ${err instanceof Error ? err.message : trSystem('connectionError')}`, 502);
   }
   if (res.status === 401 || res.status === 403) throw new HttpError(`Seerr: ${trSystem('wrongApiKey')}`, 502);
+  // A web page instead of the API: wrong address, or a login page from a proxy in front of Seerr.
+  const notApi = () => new HttpError(trSystem('seerrNotApi', { url: base }), 502);
+  if (res.status === 404) throw notApi();
   if (!res.ok) throw new HttpError(`Seerr: HTTP ${res.status}`, 502);
-  return (await res.json()) as T;
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw notApi();
+  }
 }
 
 /** Fetches every page of a Seerr list endpoint. */

@@ -22,8 +22,10 @@ import {
   addMovie,
   addSeries,
   existingTitle,
+  findSeasonRepairs,
   getArrOptions,
   getLibraryIndex,
+  repairSeasons,
   serviceFor,
   seriesSeasonsOnServer,
   type LibraryIndex,
@@ -1243,6 +1245,51 @@ async function startServer() {
     } catch (err) {
       seerrError(req, res, db, err);
     }
+  });
+
+  // --- Repair wished seasons that Sonarr does not monitor ---
+  /** Wished series where a wished season is not marked for download in Sonarr. */
+  app.post('/api/admin/arr/season-repair/scan', async (req, res) => {
+    const db = loadStore();
+    if (!requireAdmin(req, res, db)) return;
+    try {
+      res.json({ items: await findSeasonRepairs(db) });
+    } catch (err) {
+      res.status(502).json({ error: err instanceof Error ? err.message : msg(req, db, 'unknownError') });
+    }
+  });
+
+  /** Repairs the chosen series. They are checked again here, so only what still needs it is changed. */
+  app.post('/api/admin/arr/season-repair', async (req, res) => {
+    const db = loadStore();
+    if (!requireAdmin(req, res, db)) return;
+    const raw = (req.body as { series?: unknown }).series;
+    const chosen = new Set(
+      (Array.isArray(raw) ? raw : []).map((s) => {
+        const item = (s || {}) as { service?: unknown; seriesId?: unknown };
+        return `${String(item.service)}:${Number(item.seriesId)}`;
+      })
+    );
+    if (!chosen.size) {
+      res.status(400).json({ error: msg(req, db, 'repairNoneChosen') });
+      return;
+    }
+    const items = (await findSeasonRepairs(db)).filter((i) => chosen.has(`${i.service}:${i.seriesId}`));
+    let repaired = 0;
+    let seasons = 0;
+    const failed: string[] = [];
+    for (const item of items) {
+      try {
+        await repairSeasons(db, item.service, item.seriesId, item.seasons);
+        repaired++;
+        seasons += item.seasons.length;
+      } catch {
+        failed.push(item.title);
+      }
+    }
+    appendLog(db, failed.length ? 'warn' : 'info', 'system', sysMsg(db, 'logSeasonRepair', { series: repaired, seasons }));
+    saveStore(db);
+    res.json({ repaired, seasons, failed });
   });
 
   // --- E-mail settings ---

@@ -257,6 +257,18 @@ export interface SeerrImportResult {
   requestsSkipped: number;
 }
 
+/** A series in Sonarr where seasons that users wished for are not marked for download. */
+export interface SeasonRepairItem {
+  service: ArrServiceKey;
+  seriesId: number;
+  title: string;
+  year?: number;
+  /** Wished seasons that still miss episodes and are (partly) not monitored. */
+  seasons: number[];
+  /** Users who wished for the series. */
+  users: string[];
+}
+
 // --- Guide (front page) ---
 
 export type EpisodeMarker =

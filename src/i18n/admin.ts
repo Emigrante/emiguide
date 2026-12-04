@@ -87,6 +87,15 @@ export interface AdminTranslationDict {
   seerrDone: string;
   seerrNoUsers: string;
   seerrNote: string;
+  repairTitle: string;
+  repairDesc: string;
+  repairScan: string;
+  repairNone: string;
+  repairSeasons: string;
+  repairWishedBy: string;
+  repairSelected: string;
+  repairDone: string;
+  repairFailed: string;
   adminNoEmail: string;
   adminServerAccess: string;
   adminMovieQuota: string;
@@ -241,6 +250,15 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     seerrDone: 'Done: {created} new users, {linked} existing, {requests} wishes imported, {skipped} skipped.',
     seerrNoUsers: 'No users found in Seerr.',
     seerrNote: 'Imported wishes keep their status and date and do not count towards the quota. New users get the defaults from the {tab} tab. Running the import again only adds what is new.',
+    repairTitle: 'Repair seasons in Sonarr',
+    repairDesc: 'Series wished for with an earlier version could end up in Sonarr with every season unchecked, so nothing was downloaded. This finds wished seasons that still miss episodes and are not marked for download. Repairing marks them as monitored and starts a search. Other seasons are left as they are.',
+    repairScan: 'Check Sonarr',
+    repairNone: 'All wished seasons are marked for download. Nothing to repair.',
+    repairSeasons: 'Seasons not marked: {list}',
+    repairWishedBy: 'Wished by {users}',
+    repairSelected: 'Repair selected ({count})',
+    repairDone: 'Done: {seasons} seasons in {series} series are marked for download, and Sonarr is searching for them.',
+    repairFailed: 'Could not repair: {titles}',
     adminNoEmail: 'No e-mail address',
     adminServerAccess: 'Server access',
     adminMovieQuota: 'Movie quota',
@@ -394,6 +412,15 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     seerrDone: 'Ferdig: {created} nye brukere, {linked} eksisterende, {requests} ønsker importert, {skipped} hoppet over.',
     seerrNoUsers: 'Fant ingen brukere i Seerr.',
     seerrNote: 'Importerte ønsker beholder status og dato, og teller ikke mot kvoten. Nye brukere får standardverdiene fra fanen {tab}. Kjører du importen på nytt, legges bare det nye til.',
+    repairTitle: 'Reparer sesonger i Sonarr',
+    repairDesc: 'Serier som ble ønsket med en tidligere versjon kunne havne i Sonarr med alle sesonger avhuket, slik at ingenting ble lastet ned. Her finner du ønskede sesonger som fortsatt mangler episoder og ikke er merket for nedlasting. Reparasjonen merker dem for nedlasting og starter et søk. Andre sesonger røres ikke.',
+    repairScan: 'Sjekk Sonarr',
+    repairNone: 'Alle ønskede sesonger er merket for nedlasting. Ingenting å reparere.',
+    repairSeasons: 'Sesonger som ikke er merket: {list}',
+    repairWishedBy: 'Ønsket av {users}',
+    repairSelected: 'Reparer valgte ({count})',
+    repairDone: 'Ferdig: {seasons} sesonger i {series} serier er merket for nedlasting, og Sonarr søker etter dem.',
+    repairFailed: 'Kunne ikke reparere: {titles}',
     adminNoEmail: 'Ingen e-postadresse',
     adminServerAccess: 'Servertilgang',
     adminMovieQuota: 'Filmkvote',
@@ -546,6 +573,15 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     seerrDone: 'Klart: {created} nya användare, {linked} befintliga, {requests} önskemål importerade, {skipped} överhoppade.',
     seerrNoUsers: 'Hittade inga användare i Seerr.',
     seerrNote: 'Importerade önskemål behåller status och datum och räknas inte mot kvoten. Nya användare får standardvärdena från fliken {tab}. Kör du importen igen läggs bara det nya till.',
+    repairTitle: 'Reparera säsonger i Sonarr',
+    repairDesc: 'Serier som önskades med en tidigare version kunde hamna i Sonarr med alla säsonger avbockade, så att inget laddades ned. Här hittar du önskade säsonger som fortfarande saknar avsnitt och inte är markerade för nedladdning. Reparationen markerar dem för nedladdning och startar en sökning. Andra säsonger lämnas som de är.',
+    repairScan: 'Kontrollera Sonarr',
+    repairNone: 'Alla önskade säsonger är markerade för nedladdning. Inget att reparera.',
+    repairSeasons: 'Säsonger som inte är markerade: {list}',
+    repairWishedBy: 'Önskad av {users}',
+    repairSelected: 'Reparera valda ({count})',
+    repairDone: 'Klart: {seasons} säsonger i {series} serier är markerade för nedladdning, och Sonarr söker efter dem.',
+    repairFailed: 'Kunde inte reparera: {titles}',
     adminNoEmail: 'Ingen e-postadress',
     adminServerAccess: 'Serveråtkomst',
     adminMovieQuota: 'Filmkvot',
@@ -699,6 +735,15 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     seerrDone: 'Færdig: {created} nye brugere, {linked} eksisterende, {requests} ønsker importeret, {skipped} sprunget over.',
     seerrNoUsers: 'Fandt ingen brugere i Seerr.',
     seerrNote: 'Importerede ønsker beholder status og dato og tæller ikke med i kvoten. Nye brugere får standardværdierne fra fanen {tab}. Kører du importen igen, tilføjes kun det nye.',
+    repairTitle: 'Reparér sæsoner i Sonarr',
+    repairDesc: 'Serier, der blev ønsket med en tidligere version, kunne ende i Sonarr med alle sæsoner fravalgt, så intet blev hentet. Her finder du ønskede sæsoner, som stadig mangler afsnit og ikke er markeret til download. Reparationen markerer dem til download og starter en søgning. Andre sæsoner forbliver som de er.',
+    repairScan: 'Tjek Sonarr',
+    repairNone: 'Alle ønskede sæsoner er markeret til download. Intet at reparere.',
+    repairSeasons: 'Sæsoner, der ikke er markeret: {list}',
+    repairWishedBy: 'Ønsket af {users}',
+    repairSelected: 'Reparér valgte ({count})',
+    repairDone: 'Færdig: {seasons} sæsoner i {series} serier er markeret til download, og Sonarr søger efter dem.',
+    repairFailed: 'Kunne ikke reparere: {titles}',
     adminNoEmail: 'Ingen e-mailadresse',
     adminServerAccess: 'Serveradgang',
     adminMovieQuota: 'Filmkvote',
@@ -852,6 +897,15 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     seerrDone: 'Valmis: {created} uutta käyttäjää, {linked} olemassa olevaa, {requests} toivetta tuotu, {skipped} ohitettu.',
     seerrNoUsers: 'Seerristä ei löytynyt käyttäjiä.',
     seerrNote: 'Tuodut toiveet säilyttävät tilansa ja päivämääränsä eivätkä kuluta kiintiötä. Uudet käyttäjät saavat oletusarvot välilehdeltä {tab}. Jos tuot uudelleen, vain uudet lisätään.',
+    repairTitle: 'Korjaa tuotantokaudet Sonarrissa',
+    repairDesc: 'Aiemmalla versiolla toivotut sarjat saattoivat päätyä Sonarriin niin, ettei yhtään tuotantokautta ollut valittu, eikä mitään ladattu. Tämä etsii toivotut kaudet, joista puuttuu yhä jaksoja ja joita ei ole merkitty ladattaviksi. Korjaus merkitsee ne ladattaviksi ja käynnistää haun. Muihin kausiin ei kosketa.',
+    repairScan: 'Tarkista Sonarr',
+    repairNone: 'Kaikki toivotut kaudet on merkitty ladattaviksi. Ei korjattavaa.',
+    repairSeasons: 'Merkitsemättömät kaudet: {list}',
+    repairWishedBy: 'Toivoja: {users}',
+    repairSelected: 'Korjaa valitut ({count})',
+    repairDone: 'Valmis: {seasons} kautta {series} sarjassa on merkitty ladattaviksi, ja Sonarr hakee niitä.',
+    repairFailed: 'Korjaus epäonnistui: {titles}',
     adminNoEmail: 'Ei sähköpostiosoitetta',
     adminServerAccess: 'Palvelinoikeus',
     adminMovieQuota: 'Elokuvakiintiö',

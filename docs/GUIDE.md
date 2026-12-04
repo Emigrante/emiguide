@@ -29,6 +29,7 @@ The Docker image is built automatically and published to the GitHub Container Re
 - [Storage and data](#storage-and-data)
 - [First-time setup](#first-time-setup)
 - [Moving from Seerr](#moving-from-seerr)
+  - [Repair seasons in Sonarr](#repair-seasons-in-sonarr)
 - [E-mail notifications](#e-mail-notifications)
 - [Webhooks and push notifications](#webhooks-and-push-notifications)
 - [Reverse proxy and HTTPS](#reverse-proxy-and-https)
@@ -460,6 +461,16 @@ If you used Overseerr, Jellyseerr or Seerr before, you can bring the users and t
 - Approved requests that are not downloaded yet are looked up in Sonarr/Radarr, so Guiderr marks them *Available* when the file arrives.
 - Seerr users without a Plex account (local, Jellyfin or Emby users) cannot sign in to Guiderr and are not imported.
 - Running the import again only adds what is new. The Seerr address and API key are not saved.
+- Use the address you open Seerr with, such as `http://192.168.1.10:5055`. A trailing `/api/v1` or page path is removed. If Guiderr says the address *answered with a web page*, the address goes to something other than Seerr's API, often a login page from a proxy in front of Seerr: use the local address instead. To check an address, open `<address>/api/v1/status` in a browser; Seerr answers with a short text that contains `"version"`.
+
+### Repair seasons in Sonarr
+
+Before 1.5.0, a series that was added to Sonarr could end up with every season unchecked, so the wished seasons were never downloaded. **Admin → Integrations → Repair seasons in Sonarr** finds them:
+
+1. Click **Check Sonarr**. The list shows every wished series where a wished season still misses episodes but is not marked for download, with the seasons and who wished for them.
+2. Untick any series you want to leave alone and click **Repair selected**.
+
+The seasons and their episodes are marked for download and Sonarr searches for them. Seasons that are already downloaded, seasons nobody wished for, and wishes that are *Available* or *Declined* are left as they are. The same works for series imported from Seerr.
 
 ---
 
@@ -650,6 +661,8 @@ docker compose up -d
 | The container keeps restarting, or the log shows `EACCES` | The data folder is owned by `root`. Run `sudo chown -R 1000:1000 data` and `docker compose restart`. |
 | `port is already allocated` / `EADDRINUSE` | Port 3000 is in use. Set `PORT=3001` (or another free port) in `.env` and run `docker compose up -d`. |
 | Cannot reach Plex, Sonarr or Radarr from the container | `localhost` inside the container is the container itself. Use the host's LAN IP (e.g. `http://192.168.1.50:32400`), or put the services on the same Docker network ([see above](#next-to-plex-and-the-arrs-in-an-existing-docker-composeyml)). |
+| Import from Seerr fails with `Unexpected token '<'` or *answered with a web page* | The Seerr address leads to a web page, not Seerr's API: a path after the address, a login page from a proxy, or another program. Use the local address, e.g. `http://192.168.1.10:5055`, and update to 1.5.1 or newer. See [Moving from Seerr](#moving-from-seerr). |
+| Wished seasons are unchecked in Sonarr and are not downloaded | Use **Admin → Integrations → Repair seasons in Sonarr**. See [Repair seasons in Sonarr](#repair-seasons-in-sonarr). |
 | The Plex sign-in does not open a window | The browser is blocking pop-ups. Allow pop-ups for the address and try again. |
 | The portal shows demo titles and the user `henrik_admin` | The installation was started without `NODE_ENV=production`, or with `DEMO_SEED=true`. Stop it, empty `data/` and start again with the right setting. |
 | Stored API keys stop working after moving or restoring | `.instance-secret` is missing, or `SESSION_SECRET` was changed. Restore the file from a backup, or enter the keys again. |

@@ -40,6 +40,7 @@ import { extractPaletteFromImageDataUrl } from '../utils/paletteExtractor';
 import { periodLabel } from '../utils/quota';
 import { EmailSettingsPanel } from './EmailSettingsPanel';
 import { SeerrImportPanel } from './SeerrImportPanel';
+import { SeasonRepairPanel } from './SeasonRepairPanel';
 import { DEFAULT_WATERMARK } from './Watermark';
 import { DEFAULT_LOGO } from './BrandMark';
 
@@ -432,6 +433,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
       {/* Tab 1: Integrations */}
       {activeTab === 'integrations' && (
+        <div className="space-y-6">
         <form onSubmit={handleSaveAllIntegrations} className="space-y-6">
           <div className="rounded-xl border border-white/[0.08] bg-[#131924] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1">
@@ -787,6 +789,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </div>
           </div>
         </form>
+        {(integrations?.sonarr.url || integrations?.sonarr4k.url) && (
+          <SeasonRepairPanel t={t} requestHeaders={requestHeaders} notify={notify} />
+        )}
+        </div>
       )}
 
       {/* Tab: System settings */}

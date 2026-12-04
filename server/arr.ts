@@ -1,6 +1,6 @@
-import type { ArrOptions, ArrServiceKey } from '../src/types.ts';
+import type { ArrOptions, ArrServiceKey, SeasonRepairItem } from '../src/types.ts';
 import { decryptSecret } from './crypto.ts';
-import { HttpError, cached, cleanBaseUrl, fetchWithTimeout } from './http.ts';
+import { HttpError, cached, cleanBaseUrl, fetchWithTimeout, mapLimit } from './http.ts';
 import { trSystem } from './i18n.ts';
 import { ARR_SERVICES, isEndpointReady, type StoredDatabase, type StoredIntegrationEndpoint } from './store.ts';
 
@@ -473,6 +473,75 @@ async function seasonsNeedingFix(ep: StoredIntegrationEndpoint, seriesId: number
   for (const s of series.seasons || []) if (wanted(s.seasonNumber) && !s.monitored) bad.add(s.seasonNumber);
   for (const e of episodes) if (wanted(e.seasonNumber) && !e.monitored) bad.add(e.seasonNumber);
   return [...bad].sort((a, b) => a - b);
+}
+
+// --- Season repair ----------------------------------------------------------
+
+interface RepairEpisode {
+  id: number;
+  seasonNumber: number;
+  monitored?: boolean;
+  hasFile?: boolean;
+}
+
+/**
+ * Wished series in Sonarr where a wished season still misses episodes but the season or those
+ * episodes are not monitored, so Sonarr never downloads them. Older versions could leave series
+ * like that when they were added.
+ */
+export async function findSeasonRepairs(db: StoredDatabase): Promise<SeasonRepairItem[]> {
+  const groups = new Map<
+    string,
+    { service: ArrServiceKey; seriesId: number; title: string; year?: number; all: boolean; seasons: Set<number>; users: Set<string> }
+  >();
+  for (const r of db.requests) {
+    if (r.mediaType !== 'series' || !r.arrId || (r.status !== 'approved' && r.status !== 'downloading')) continue;
+    const service = serviceFor('sonarr', r.is4k);
+    if (!isEndpointReady(db.integrations[service])) continue;
+    const key = `${service}:${r.arrId}`;
+    const group =
+      groups.get(key) ||
+      { service, seriesId: r.arrId, title: r.mediaTitle, year: r.year || undefined, all: false, seasons: new Set<number>(), users: new Set<string>() };
+    if (r.requestedSeasons?.length) for (const n of r.requestedSeasons) group.seasons.add(n);
+    else group.all = true;
+    group.users.add(r.username);
+    groups.set(key, group);
+  }
+
+  const found = await mapLimit([...groups.values()], 4, async (g): Promise<SeasonRepairItem | null> => {
+    const wanted = (n: number) => (g.all ? n > 0 : g.seasons.has(n));
+    try {
+      const seasons = await seasonsToRepair(db.integrations[g.service], g.seriesId, wanted);
+      if (!seasons.length) return null;
+      return { service: g.service, seriesId: g.seriesId, title: g.title, year: g.year, seasons, users: [...g.users].sort() };
+    } catch {
+      // Series removed from Sonarr, or Sonarr unreachable: nothing to repair here.
+      return null;
+    }
+  });
+  return found.filter((i): i is SeasonRepairItem => i !== null).sort((a, b) => a.title.localeCompare(b.title));
+}
+
+/** Wished seasons with episodes that have no file where the season or such an episode is not monitored. */
+async function seasonsToRepair(ep: StoredIntegrationEndpoint, seriesId: number, wanted: (n: number) => boolean): Promise<number[]> {
+  const [series, episodes] = await Promise.all([
+    arrFetch<ArrSeries>(ep, `/api/v3/series/${seriesId}`),
+    arrFetch<RepairEpisode[]>(ep, `/api/v3/episode?seriesId=${seriesId}`, {}, 20000),
+  ]);
+  const bad = new Set<number>();
+  for (const s of series.seasons || []) {
+    if (!wanted(s.seasonNumber)) continue;
+    const missing = episodes.filter((e) => e.seasonNumber === s.seasonNumber && !e.hasFile);
+    if (missing.length && (!s.monitored || !series.monitored || missing.some((e) => !e.monitored))) bad.add(s.seasonNumber);
+  }
+  return [...bad].sort((a, b) => a - b);
+}
+
+/** Marks the given seasons (and their episodes) as monitored and searches for them. */
+export async function repairSeasons(db: StoredDatabase, service: ArrServiceKey, seriesId: number, seasons: number[]): Promise<void> {
+  const ep = db.integrations[service];
+  await monitorSeasons(ep, seriesId, (n) => seasons.includes(n));
+  await searchSeasons(ep, seriesId, seasons);
 }
 
 // --- Movies -----------------------------------------------------------------

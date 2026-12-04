@@ -733,12 +733,33 @@ const MESSAGES = {
     da: 'Vælg mindst én bruger at importere.',
     fi: 'Valitse vähintään yksi tuotava käyttäjä.',
   },
+  seerrNotApi: {
+    en: 'Seerr: {url} answered with a web page, not the Seerr API. Use the address you open Seerr with, such as http://192.168.1.10:5055, with no path after it. If Seerr is behind a login page or proxy, use the local address instead.',
+    no: 'Seerr: {url} svarte med en nettside, ikke Seerr sitt API. Bruk adressen du åpner Seerr med, f.eks. http://192.168.1.10:5055, uten noe bak. Står Seerr bak en innloggingsside eller proxy, bruk den lokale adressen i stedet.',
+    sv: 'Seerr: {url} svarade med en webbsida, inte Seerrs API. Använd adressen du öppnar Seerr med, t.ex. http://192.168.1.10:5055, utan något efter. Ligger Seerr bakom en inloggningssida eller proxy, använd den lokala adressen i stället.',
+    da: 'Seerr: {url} svarede med en webside, ikke Seerrs API. Brug adressen du åbner Seerr med, f.eks. http://192.168.1.10:5055, uden noget efter. Står Seerr bag en login-side eller proxy, så brug den lokale adresse i stedet.',
+    fi: 'Seerr: {url} vastasi verkkosivulla eikä Seerrin API:lla. Käytä osoitetta, jolla avaat Seerrin, esim. http://192.168.1.10:5055, ilman mitään perässä. Jos Seerr on kirjautumissivun tai välityspalvelimen takana, käytä paikallista osoitetta.',
+  },
   logSeerrImport: {
     en: 'Import from Seerr: {created} new users, {linked} existing, {requests} wishes imported, {skipped} skipped.',
     no: 'Import fra Seerr: {created} nye brukere, {linked} eksisterende, {requests} ønsker importert, {skipped} hoppet over.',
     sv: 'Import från Seerr: {created} nya användare, {linked} befintliga, {requests} önskemål importerade, {skipped} överhoppade.',
     da: 'Import fra Seerr: {created} nye brugere, {linked} eksisterende, {requests} ønsker importeret, {skipped} sprunget over.',
     fi: 'Tuonti Seerristä: {created} uutta käyttäjää, {linked} olemassa olevaa, {requests} toivetta tuotu, {skipped} ohitettu.',
+  },
+  repairNoneChosen: {
+    en: 'Choose at least one series to repair.',
+    no: 'Velg minst én serie å reparere.',
+    sv: 'Välj minst en serie att reparera.',
+    da: 'Vælg mindst én serie at reparere.',
+    fi: 'Valitse vähintään yksi korjattava sarja.',
+  },
+  logSeasonRepair: {
+    en: 'Season repair in Sonarr: {seasons} seasons in {series} series marked for download and searched for.',
+    no: 'Sesongreparasjon i Sonarr: {seasons} sesonger i {series} serier merket for nedlasting og søkt etter.',
+    sv: 'Säsongsreparation i Sonarr: {seasons} säsonger i {series} serier markerade för nedladdning och sökta efter.',
+    da: 'Sæsonreparation i Sonarr: {seasons} sæsoner i {series} serier markeret til download og søgt efter.',
+    fi: 'Kausikorjaus Sonarrissa: {seasons} tuotantokautta {series} sarjassa merkitty ladattavaksi ja haettu.',
   },
   logSync: {
     en: 'Sync: {sources} OK, {count} wishes updated.',

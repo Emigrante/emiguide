@@ -61,6 +61,7 @@ It runs as a single Docker container, needs no database, and is available in **E
 - Choose seasons and 4K; seasons already on the server or already wished for are shown but locked.
 - Other users' wishes have their own **User wishes** page for the administrator, with a badge counting those waiting.
 - Click a wish to see the title (poster, overview, genres, rating, who wished for it) and, for series, which seasons were wished for, which were not and which are already on the server. Approve right there with folder (showing free space), quality profile and tags, and add or leave out seasons; the title is added to Sonarr or Radarr and searched for. A title that is already there keeps its folder and gets the profile you choose. Only the wished seasons are monitored in Sonarr, and Guiderr checks afterwards that they really are, so they are downloaded. The wish turns *Available* by itself when the download is done.
+- **Repair seasons in Sonarr:** finds wished series where a wished season is not marked for download (left behind by versions before 1.5.0) and marks it and searches for it with one click, under **Admin → Integrations**.
 - Quotas per user (per day, week, month or year, or unlimited) and per-user permissions for movies, series and 4K.
 - **Coming from Overseerr, Jellyseerr or Seerr?** Import your users and their earlier requests from the admin panel, everyone at once or user by user, so they can see what they have wished for. Imported requests keep their status and do not count towards the quota.
 
@@ -125,7 +126,8 @@ Open `http://<server-ip>:3000` (or your domain, if the install script set up a w
 1. Pick your language in the drop-down and **sign in with Plex**. The first account becomes the administrator.
 2. In **Admin → Integrations**, choose your Plex server, paste your TMDB key, and connect Sonarr and Radarr. Optionally add a free Trakt Client ID for the *Most watched* and *Most downloaded* lists.
 3. Share the address with your users. Everyone with access to your Plex server can sign in.
-4. Used Seerr before? In **Admin → Plex Users → Import from Seerr**, enter the Seerr address and API key and import users and their request history. See [Moving from Seerr](docs/GUIDE.md#moving-from-seerr).
+4. Used Seerr before? In **Admin → Plex Users → Import from Seerr**, enter the Seerr address (the one you open Seerr with, e.g. `http://192.168.1.10:5055`, not a login page in front of it) and API key, and import users and their request history. See [Moving from Seerr](docs/GUIDE.md#moving-from-seerr).
+5. Added series with an earlier version and the wished seasons are unchecked in Sonarr? Run **Admin → Integrations → Repair seasons in Sonarr**. See [Repair seasons in Sonarr](docs/GUIDE.md#repair-seasons-in-sonarr).
 
 Running it on Portainer, Unraid or Synology, without Docker, or behind a reverse proxy is covered in the [documentation](docs/GUIDE.md#installation).
 
