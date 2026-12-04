@@ -126,7 +126,7 @@ Open `http://<server-ip>:3000` (or your domain, if the install script set up a w
 1. Pick your language in the drop-down and **sign in with Plex**. The first account becomes the administrator.
 2. In **Admin → Integrations**, choose your Plex server, paste your TMDB key, and connect Sonarr and Radarr. Optionally add a free Trakt Client ID for the *Most watched* and *Most downloaded* lists.
 3. Share the address with your users. Everyone with access to your Plex server can sign in.
-4. Used Seerr before? In **Admin → Plex Users → Import from Seerr**, enter the Seerr address (the one you open Seerr with, e.g. `http://192.168.1.10:5055`, not a login page in front of it) and API key, and import users and their request history. See [Moving from Seerr](docs/GUIDE.md#moving-from-seerr).
+4. Used Seerr before? In **Admin → Plex Users → Import from Seerr**, enter the Seerr address (the one you open Seerr with, e.g. `http://192.168.1.10:5055`; not `localhost` when Guiderr runs in Docker, and not a login page in front of Seerr) and API key, and import users and their request history. See [Moving from Seerr](docs/GUIDE.md#moving-from-seerr).
 5. Added series with an earlier version and the wished seasons are unchecked in Sonarr? Run **Admin → Integrations → Repair seasons in Sonarr**. See [Repair seasons in Sonarr](docs/GUIDE.md#repair-seasons-in-sonarr).
 
 Running it on Portainer, Unraid or Synology, without Docker, or behind a reverse proxy is covered in the [documentation](docs/GUIDE.md#installation).

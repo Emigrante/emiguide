@@ -55,6 +55,19 @@ interface SeerrPage<T> {
 
 const PAGE_SIZE = 100;
 
+/**
+ * Status for "Seerr failed". Not 502: proxies in front of Guiderr (Cloudflare, Synology, custom error
+ * pages) replace a 502 with their own page, and the explanation never reaches the admin.
+ */
+const SEERR_FAILED = 422;
+
+/** Why a request did not reach Seerr at all, from the error Node's fetch gives. */
+function networkReason(err: unknown): string {
+  if (err instanceof Error && err.name === 'AbortError') return trSystem('seerrTimeout');
+  const cause = err instanceof Error ? (err.cause as { code?: string; message?: string } | undefined) : undefined;
+  return cause?.code || cause?.message || (err instanceof Error ? err.message : trSystem('connectionError'));
+}
+
 /** The Seerr address without a trailing slash, /api/v1 or a page path typed by mistake. */
 export function seerrBaseUrl(url: string): string {
   let base = cleanBaseUrl(url);
@@ -72,13 +85,13 @@ async function seerrFetch<T>(conn: SeerrConnection, path: string): Promise<T> {
       headers: { Accept: 'application/json', 'X-Api-Key': conn.apiKey.trim() },
     }, 20000);
   } catch (err) {
-    throw new HttpError(`Seerr: ${err instanceof Error ? err.message : trSystem('connectionError')}`, 502);
+    throw new HttpError(trSystem('seerrUnreachable', { url: base, reason: networkReason(err) }), SEERR_FAILED);
   }
-  if (res.status === 401 || res.status === 403) throw new HttpError(`Seerr: ${trSystem('wrongApiKey')}`, 502);
+  if (res.status === 401 || res.status === 403) throw new HttpError(`Seerr: ${trSystem('wrongApiKey')}`, SEERR_FAILED);
   // A web page instead of the API: wrong address, or a login page from a proxy in front of Seerr.
-  const notApi = () => new HttpError(trSystem('seerrNotApi', { url: base }), 502);
+  const notApi = () => new HttpError(trSystem('seerrNotApi', { url: base }), SEERR_FAILED);
   if (res.status === 404) throw notApi();
-  if (!res.ok) throw new HttpError(`Seerr: HTTP ${res.status}`, 502);
+  if (!res.ok) throw new HttpError(`Seerr: HTTP ${res.status}`, SEERR_FAILED);
   const text = await res.text();
   try {
     return JSON.parse(text) as T;

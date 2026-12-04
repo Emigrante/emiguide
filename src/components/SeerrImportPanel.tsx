@@ -38,7 +38,7 @@ export const SeerrImportPanel: React.FC<{
       data = (await res.json()) as T & { error?: string };
     } catch {
       // Not JSON: a proxy page or an older Guiderr without this function.
-      throw new Error(`${t.errorGeneric} (HTTP ${res.status})`);
+      throw new Error(fill(t.errorNotGuiderr, { status: res.status }));
     }
     if (!res.ok) throw new Error(data.error || t.errorGeneric);
     return data;

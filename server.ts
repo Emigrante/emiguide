@@ -1208,7 +1208,7 @@ async function startServer() {
   }
 
   function seerrError(req: Request, res: Response, db: StoredDatabase, err: unknown) {
-    const status = err instanceof HttpError && err.status < 500 ? err.status : 502;
+    const status = err instanceof HttpError && err.status < 500 ? err.status : 500;
     res.status(status).json({ error: err instanceof Error ? err.message : msg(req, db, 'unknownError') });
   }
 
@@ -1255,7 +1255,7 @@ async function startServer() {
     try {
       res.json({ items: await findSeasonRepairs(db) });
     } catch (err) {
-      res.status(502).json({ error: err instanceof Error ? err.message : msg(req, db, 'unknownError') });
+      res.status(500).json({ error: err instanceof Error ? err.message : msg(req, db, 'unknownError') });
     }
   });
 

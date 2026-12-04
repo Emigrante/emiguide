@@ -64,6 +64,7 @@ export interface TranslationDict extends AdminTranslationDict {
   copyToClipboard: string;
   copied: string;
   errorGeneric: string;
+  errorNotGuiderr: string;
   // Guide
   guideHeading: string;
   guideSubtitle: string;
@@ -271,6 +272,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     copyToClipboard: 'Kopier',
     copied: 'Kopiert',
     errorGeneric: 'Noe gikk galt',
+    errorNotGuiderr: 'Fikk svar fra noe annet enn Guiderr (HTTP {status}), ofte en proxy foran Guiderr som viser sin egen feilside. Åpne Guiderr direkte, f.eks. http://server-ip:3000, for å se den egentlige feilen.',
     guideHeading: 'Kommer til {server}',
     guideSubtitle: 'Filmer og episoder som kommer de neste {days} dagene.',
     guideToday: 'I dag',
@@ -470,6 +472,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     copyToClipboard: 'Kopiera',
     copied: 'Kopierat',
     errorGeneric: 'Något gick fel',
+    errorNotGuiderr: 'Fick svar från något annat än Guiderr (HTTP {status}), ofta en proxy framför Guiderr som visar sin egen felsida. Öppna Guiderr direkt, t.ex. http://server-ip:3000, för att se det egentliga felet.',
     guideHeading: 'Kommer till {server}',
     guideSubtitle: 'Filmer och avsnitt som kommer de närmaste {days} dagarna.',
     guideToday: 'I dag',
@@ -669,6 +672,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     copyToClipboard: 'Kopiér',
     copied: 'Kopieret',
     errorGeneric: 'Noget gik galt',
+    errorNotGuiderr: 'Fik svar fra noget andet end Guiderr (HTTP {status}), ofte en proxy foran Guiderr, der viser sin egen fejlside. Åbn Guiderr direkte, f.eks. http://server-ip:3000, for at se den egentlige fejl.',
     guideHeading: 'Kommer til {server}',
     guideSubtitle: 'Film og afsnit der kommer de næste {days} dage.',
     guideToday: 'I dag',
@@ -868,6 +872,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     copyToClipboard: 'Kopioi',
     copied: 'Kopioitu',
     errorGeneric: 'Jokin meni pieleen',
+    errorNotGuiderr: 'Vastaus tuli jostain muusta kuin Guiderrista (HTTP {status}), usein Guiderrin edessä olevalta välityspalvelimelta, joka näyttää oman virhesivunsa. Avaa Guiderr suoraan, esim. http://server-ip:3000, nähdäksesi varsinaisen virheen.',
     guideHeading: 'Tulossa palvelimelle {server}',
     guideSubtitle: 'Elokuvat ja jaksot, jotka ilmestyvät seuraavan {days} päivän aikana.',
     guideToday: 'Tänään',
@@ -1067,6 +1072,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     copyToClipboard: 'Copy',
     copied: 'Copied',
     errorGeneric: 'Something went wrong',
+    errorNotGuiderr: 'Got an answer from something other than Guiderr (HTTP {status}), often a proxy in front of Guiderr that shows its own error page. Open Guiderr directly, such as http://server-ip:3000, to see the real error.',
     guideHeading: 'Coming to {server}',
     guideSubtitle: 'Movies and episodes arriving in the next {days} days.',
     guideToday: 'Today',

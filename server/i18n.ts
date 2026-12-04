@@ -733,6 +733,20 @@ const MESSAGES = {
     da: 'Vælg mindst én bruger at importere.',
     fi: 'Valitse vähintään yksi tuotava käyttäjä.',
   },
+  seerrUnreachable: {
+    en: 'Seerr: could not reach {url} ({reason}). Check the address and port. If Guiderr runs in Docker, localhost and 127.0.0.1 are the Guiderr container itself: use the server IP, such as http://192.168.1.10:5055, or the name of the Seerr container on the same Docker network.',
+    no: 'Seerr: fikk ikke kontakt med {url} ({reason}). Sjekk adresse og port. Kjører Guiderr i Docker, er localhost og 127.0.0.1 Guiderr-containeren selv: bruk serverens IP, f.eks. http://192.168.1.10:5055, eller navnet på Seerr-containeren i samme Docker-nettverk.',
+    sv: 'Seerr: fick ingen kontakt med {url} ({reason}). Kontrollera adress och port. Kör Guiderr i Docker är localhost och 127.0.0.1 Guiderr-containern själv: använd serverns IP, t.ex. http://192.168.1.10:5055, eller namnet på Seerr-containern i samma Docker-nätverk.',
+    da: 'Seerr: kunne ikke få kontakt med {url} ({reason}). Tjek adresse og port. Kører Guiderr i Docker, er localhost og 127.0.0.1 Guiderr-containeren selv: brug serverens IP, f.eks. http://192.168.1.10:5055, eller navnet på Seerr-containeren i samme Docker-netværk.',
+    fi: 'Seerr: yhteys osoitteeseen {url} ei onnistunut ({reason}). Tarkista osoite ja portti. Jos Guiderr toimii Dockerissa, localhost ja 127.0.0.1 tarkoittavat Guiderr-konttia itseään: käytä palvelimen IP-osoitetta, esim. http://192.168.1.10:5055, tai Seerr-kontin nimeä samassa Docker-verkossa.',
+  },
+  seerrTimeout: {
+    en: 'no answer within 20 seconds',
+    no: 'ikke svar innen 20 sekunder',
+    sv: 'inget svar inom 20 sekunder',
+    da: 'intet svar inden for 20 sekunder',
+    fi: 'ei vastausta 20 sekunnissa',
+  },
   seerrNotApi: {
     en: 'Seerr: {url} answered with a web page, not the Seerr API. Use the address you open Seerr with, such as http://192.168.1.10:5055, with no path after it. If Seerr is behind a login page or proxy, use the local address instead.',
     no: 'Seerr: {url} svarte med en nettside, ikke Seerr sitt API. Bruk adressen du åpner Seerr med, f.eks. http://192.168.1.10:5055, uten noe bak. Står Seerr bak en innloggingsside eller proxy, bruk den lokale adressen i stedet.',

@@ -23,7 +23,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         '**Ønskede sesonger lastes ned:** Nye serier i Sonarr fikk alle sesonger avhuket. Nå merkes de ønskede sesongene og episodene for nedlasting, og Guiderr sjekker etterpå at det holder.',
         'Finnes tittelen allerede i Sonarr/Radarr, vises profilen den har nå, og velger du en annen, endres den.',
         '**Reparer sesonger i Sonarr:** Serier som ble lagt til før 1.5.0 kan ha alle sesonger avhuket. Under **Adminpanel → Integrasjoner** finner Guiderr ønskede sesonger som mangler episoder og ikke er merket, og merker dem og søker etter dem med ett trykk.',
-        'Importen fra Seerr tåler adresser med `/api/v1` eller en sidesti bak, og forklarer hva som er galt når adressen svarer med en nettside i stedet for Seerr.',
+        'Importen fra Seerr tåler adresser med `/api/v1` eller en sidesti bak, og forklarer hva som er galt når adressen svarer med en nettside i stedet for Seerr. Feil fra Seerr kommer nå fram også bak en proxy, og får ikke Guiderr kontakt med Seerr, står det hvorfor.',
       ],
       sv: [
         '**Klicka på ett önskemål** för att se affisch, handling, genre och betyg, och vem som önskade det. Godkänn eller avslå i samma fönster, med kvalitetsprofil, mapp och taggar.',
@@ -31,7 +31,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         '**Önskade säsonger laddas ner:** Nya serier i Sonarr fick alla säsonger avbockade. Nu markeras de önskade säsongerna och avsnitten för nedladdning, och Guiderr kontrollerar efteråt att det håller.',
         'Finns titeln redan i Sonarr/Radarr visas profilen den har nu, och väljer du en annan ändras den.',
         '**Reparera säsonger i Sonarr:** Serier som lades till före 1.5.0 kan ha alla säsonger avbockade. Under **Adminpanel → Integrationer** hittar Guiderr önskade säsonger som saknar avsnitt och inte är markerade, och markerar och söker efter dem med ett klick.',
-        'Importen från Seerr klarar adresser med `/api/v1` eller en sidsökväg efter, och förklarar vad som är fel när adressen svarar med en webbsida i stället för Seerr.',
+        'Importen från Seerr klarar adresser med `/api/v1` eller en sidsökväg efter, och förklarar vad som är fel när adressen svarar med en webbsida i stället för Seerr. Fel från Seerr når nu fram även bakom en proxy, och får Guiderr ingen kontakt med Seerr står det varför.',
       ],
       da: [
         '**Klik på et ønske** for at se plakat, handling, genre og bedømmelse, og hvem der ønskede det. Godkend eller afvis i samme vindue, med kvalitetsprofil, mappe og tags.',
@@ -39,7 +39,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         '**Ønskede sæsoner downloades:** Nye serier i Sonarr fik alle sæsoner fravalgt. Nu markeres de ønskede sæsoner og afsnit til download, og Guiderr tjekker bagefter, at det holder.',
         'Findes titlen allerede i Sonarr/Radarr, vises den profil, den har nu, og vælger du en anden, ændres den.',
         '**Reparér sæsoner i Sonarr:** Serier, der blev tilføjet før 1.5.0, kan have alle sæsoner fravalgt. Under **Adminpanel → Integrationer** finder Guiderr ønskede sæsoner, der mangler afsnit og ikke er markeret, og markerer og søger efter dem med ét klik.',
-        'Importen fra Seerr tåler adresser med `/api/v1` eller en sidesti bagved og forklarer, hvad der er galt, når adressen svarer med en webside i stedet for Seerr.',
+        'Importen fra Seerr tåler adresser med `/api/v1` eller en sidesti bagved og forklarer, hvad der er galt, når adressen svarer med en webside i stedet for Seerr. Fejl fra Seerr når nu frem også bag en proxy, og får Guiderr ikke kontakt med Seerr, står der hvorfor.',
       ],
       fi: [
         '**Napauta toivetta** nähdäksesi julisteen, juonen, lajityypin ja arvion sekä sen, kuka toivoi. Hyväksy tai hylkää samassa ikkunassa ja valitse laatuprofiili, kansio ja tunnisteet.',
@@ -47,7 +47,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         '**Toivotut kaudet ladataan:** Uusien sarjojen kaikki kaudet jäivät Sonarrissa valitsematta. Nyt toivotut kaudet ja jaksot merkitään ladattaviksi, ja Guiderr tarkistaa jälkikäteen, että merkintä pysyy.',
         'Jos nimike on jo Sonarrissa/Radarrissa, sen nykyinen profiili näytetään, ja jos valitset toisen, se vaihdetaan.',
         '**Korjaa tuotantokaudet Sonarrissa:** Ennen versiota 1.5.0 lisätyissä sarjoissa kaikki kaudet saattavat olla valitsematta. **Hallintapaneeli → Integraatiot** -kohdassa Guiderr löytää toivotut kaudet, joista puuttuu jaksoja ja joita ei ole merkitty, ja merkitsee ja hakee ne yhdellä napautuksella.',
-        'Tuonti Seerristä hyväksyy osoitteet, joiden perässä on `/api/v1` tai sivupolku, ja kertoo, mikä on vialla, kun osoite vastaa verkkosivulla eikä Seerrillä.',
+        'Tuonti Seerristä hyväksyy osoitteet, joiden perässä on `/api/v1` tai sivupolku, ja kertoo, mikä on vialla, kun osoite vastaa verkkosivulla eikä Seerrillä. Seerrin virheet näkyvät nyt myös välityspalvelimen takana, ja jos Guiderr ei saa yhteyttä Seerriin, syy kerrotaan.',
       ],
       en: [
         '**Click a wish** to see the poster, overview, genre and rating, and who wished for it. Approve or decline in the same window, with quality profile, folder and tags.',
@@ -55,7 +55,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         '**Wished seasons are downloaded:** New series in Sonarr had every season unmonitored. The wished seasons and their episodes are now monitored, and Guiderr checks afterwards that they stay that way.',
         'If the title is already in Sonarr/Radarr, its current profile is shown, and picking another one changes it.',
         '**Repair seasons in Sonarr:** Series added before 1.5.0 can have every season unchecked. Under **Admin → Integrations**, Guiderr finds wished seasons that miss episodes and are not marked, and marks and searches for them with one click.',
-        'The import from Seerr accepts addresses with `/api/v1` or a page path after them, and explains what is wrong when the address answers with a web page instead of Seerr.',
+        'The import from Seerr accepts addresses with `/api/v1` or a page path after them, and explains what is wrong when the address answers with a web page instead of Seerr. Errors from Seerr now get through a proxy too, and when Guiderr cannot reach Seerr it says why.',
       ],
     },
   },
