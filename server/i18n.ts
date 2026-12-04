@@ -719,6 +719,13 @@ const MESSAGES = {
     da: '"{title}" er downloadet og markeret som tilgængelig.',
     fi: '"{title}" on ladattu ja merkitty saatavilla olevaksi.',
   },
+  chooseSeason: {
+    en: 'Choose at least one season.',
+    no: 'Velg minst én sesong.',
+    sv: 'Välj minst en säsong.',
+    da: 'Vælg mindst én sæson.',
+    fi: 'Valitse vähintään yksi tuotantokausi.',
+  },
   seerrNoUsersChosen: {
     en: 'Choose at least one user to import.',
     no: 'Velg minst én bruker å importere.',

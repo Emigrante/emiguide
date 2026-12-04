@@ -21,6 +21,7 @@ import { requestLang, systemLang, tr, type MessageKey } from './server/i18n.ts';
 import {
   addMovie,
   addSeries,
+  existingTitle,
   getArrOptions,
   getLibraryIndex,
   serviceFor,
@@ -909,8 +910,15 @@ async function startServer() {
       res.status(400).json({ error: msg(req, stored, 'fillUrlAndKey') });
       return;
     }
+    // From the approve dialog: also tell whether the title is already there (it then keeps its folder).
+    const { type, tmdbId, tvdbId } = (req.body || {}) as { type?: string; tmdbId?: number; tvdbId?: number };
     try {
-      res.json(await getArrOptions(db, service));
+      const options = await getArrOptions(db, service);
+      if (type === 'movie' || type === 'series') {
+        const found = await existingTitle(db, service, type, Number(tmdbId) || undefined, Number(tvdbId) || undefined).catch(() => null);
+        if (found) options.existing = found;
+      }
+      res.json(options);
     } catch (err) {
       res.status(502).json({ error: err instanceof Error ? err.message : msg(req, stored, 'profilesFailed') });
     }
@@ -1095,11 +1103,12 @@ async function startServer() {
   app.post('/api/admin/requests/:id/status', async (req, res) => {
     const db = loadStore();
     if (!requireAdmin(req, res, db)) return;
-    const { status, rootFolder, qualityProfileId, tags } = req.body as {
+    const { status, rootFolder, qualityProfileId, tags, seasons } = req.body as {
       status?: RequestStatus;
       rootFolder?: string;
       qualityProfileId?: number;
       tags?: unknown;
+      seasons?: unknown;
     };
     // Folder, quality and tags picked in the approve dialog (otherwise the admin panel defaults are used).
     const choice = {
@@ -1125,6 +1134,15 @@ async function startServer() {
       if (!isEndpointReady(db.integrations[service])) {
         res.status(400).json({ error: msg(req, db, 'serviceNotSetUp', { service }) });
         return;
+      }
+      // Series: the admin may add seasons that were not wished for, or leave some out.
+      if (reqRecord.mediaType === 'series' && Array.isArray(seasons)) {
+        const chosen = [...new Set(seasons.map(Number).filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b);
+        if (!chosen.length) {
+          res.status(400).json({ error: msg(req, db, 'chooseSeason') });
+          return;
+        }
+        reqRecord.requestedSeasons = chosen;
       }
       try {
         reqRecord.arrId =

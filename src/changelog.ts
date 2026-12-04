@@ -14,6 +14,42 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.5.0',
+    date: '2026-12-04',
+    items: {
+      no: [
+        '**Trykk på et ønske** for å se plakat, handling, sjanger og vurdering, og hvem som ønsket det. Godkjenn eller avslå i samme vindu, med kvalitetsprofil, mappe og tagger.',
+        '**Sesonger i ønsket:** For serier vises hvilke sesonger som er ønsket, ikke ønsket, på serveren eller i et annet ønske. Du kan legge til eller ta bort sesonger før du godkjenner.',
+        '**Ønskede sesonger lastes ned:** Nye serier i Sonarr fikk alle sesonger avhuket. Nå merkes de ønskede sesongene og episodene for nedlasting, og Guiderr sjekker etterpå at det holder.',
+        'Finnes tittelen allerede i Sonarr/Radarr, vises profilen den har nå, og velger du en annen, endres den.',
+      ],
+      sv: [
+        '**Klicka på ett önskemål** för att se affisch, handling, genre och betyg, och vem som önskade det. Godkänn eller avslå i samma fönster, med kvalitetsprofil, mapp och taggar.',
+        '**Säsonger i önskemålet:** För serier visas vilka säsonger som är önskade, inte önskade, på servern eller i ett annat önskemål. Du kan lägga till eller ta bort säsonger innan du godkänner.',
+        '**Önskade säsonger laddas ner:** Nya serier i Sonarr fick alla säsonger avbockade. Nu markeras de önskade säsongerna och avsnitten för nedladdning, och Guiderr kontrollerar efteråt att det håller.',
+        'Finns titeln redan i Sonarr/Radarr visas profilen den har nu, och väljer du en annan ändras den.',
+      ],
+      da: [
+        '**Klik på et ønske** for at se plakat, handling, genre og bedømmelse, og hvem der ønskede det. Godkend eller afvis i samme vindue, med kvalitetsprofil, mappe og tags.',
+        '**Sæsoner i ønsket:** For serier vises, hvilke sæsoner der er ønsket, ikke ønsket, på serveren eller i et andet ønske. Du kan tilføje eller fjerne sæsoner, før du godkender.',
+        '**Ønskede sæsoner downloades:** Nye serier i Sonarr fik alle sæsoner fravalgt. Nu markeres de ønskede sæsoner og afsnit til download, og Guiderr tjekker bagefter, at det holder.',
+        'Findes titlen allerede i Sonarr/Radarr, vises den profil, den har nu, og vælger du en anden, ændres den.',
+      ],
+      fi: [
+        '**Napauta toivetta** nähdäksesi julisteen, juonen, lajityypin ja arvion sekä sen, kuka toivoi. Hyväksy tai hylkää samassa ikkunassa ja valitse laatuprofiili, kansio ja tunnisteet.',
+        '**Toiveen tuotantokaudet:** Sarjoista näytetään, mitkä kaudet on toivottu, mitä ei, mitkä ovat palvelimella ja mitkä toisessa toiveessa. Voit lisätä tai poistaa kausia ennen hyväksymistä.',
+        '**Toivotut kaudet ladataan:** Uusien sarjojen kaikki kaudet jäivät Sonarrissa valitsematta. Nyt toivotut kaudet ja jaksot merkitään ladattaviksi, ja Guiderr tarkistaa jälkikäteen, että merkintä pysyy.',
+        'Jos nimike on jo Sonarrissa/Radarrissa, sen nykyinen profiili näytetään, ja jos valitset toisen, se vaihdetaan.',
+      ],
+      en: [
+        '**Click a wish** to see the poster, overview, genre and rating, and who wished for it. Approve or decline in the same window, with quality profile, folder and tags.',
+        '**Seasons in the wish:** For series you see which seasons were wished for, not wished for, are on the server or are in another wish. You can add or leave out seasons before approving.',
+        '**Wished seasons are downloaded:** New series in Sonarr had every season unmonitored. The wished seasons and their episodes are now monitored, and Guiderr checks afterwards that they stay that way.',
+        'If the title is already in Sonarr/Radarr, its current profile is shown, and picking another one changes it.',
+      ],
+    },
+  },
+  {
     version: '1.4.0',
     date: '2026-12-04',
     items: {

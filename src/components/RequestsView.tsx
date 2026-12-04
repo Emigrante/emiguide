@@ -4,7 +4,7 @@ import type { AppNotification, LanguageCode, MediaRequest, RequestStatus, UserAc
 import { formatLocalizedDateTime, type TranslationDict } from '../i18n/translations';
 import { resolvePosterSrc } from '../utils/mediaArtwork';
 import { quotaDisplay } from '../utils/quota';
-import { ApproveDialog, type ApproveChoice } from './ApproveDialog';
+import { RequestDialog, type ApproveChoice } from './RequestDialog';
 import { SupportCard } from './SupportCard';
 
 /** Wishes that wait for the admin: not handled yet, or failed in Sonarr/Radarr. */
@@ -39,8 +39,8 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
   requestHeaders,
 }) => {
   const [busyId, setBusyId] = useState<string | null>(null);
-  // The wish being approved: approving opens a dialog to pick folder and quality first.
-  const [approving, setApproving] = useState<MediaRequest | null>(null);
+  // The wish shown in the dialog (title info, seasons and, for the admin, the approve form).
+  const [opened, setOpened] = useState<MediaRequest | null>(null);
   const isAdmin = currentUser?.role === 'admin';
   const isOthers = mode === 'others';
   const waitingCount = requests.filter(isWaitingForAdmin).length;
@@ -78,7 +78,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
     <button
       type="button"
       disabled={busyId === req.id}
-      onClick={() => (status === 'approved' ? setApproving(req) : void act(req.id, status))}
+      onClick={() => (status === 'approved' ? setOpened(req) : void act(req.id, status))}
       className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer whitespace-nowrap disabled:opacity-50 ${tone}`}
     >
       {busyId === req.id && status === 'approved' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -88,17 +88,24 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
 
   return (
     <div className="space-y-8">
-      {approving && (
-        <ApproveDialog
-          request={approving}
+      {opened && (
+        <RequestDialog
+          request={opened}
           language={language}
           t={t}
+          canDecide={isAdmin && isWaitingForAdmin(opened)}
+          showUser={isOthers || opened.userId !== currentUser?.id}
           requestHeaders={requestHeaders}
-          onCancel={() => setApproving(null)}
+          onClose={() => setOpened(null)}
           onApprove={async (choice) => {
-            const req = approving;
-            setApproving(null);
+            const req = opened;
+            setOpened(null);
             await act(req.id, 'approved', choice);
+          }}
+          onDecline={async () => {
+            const req = opened;
+            setOpened(null);
+            await act(req.id, 'declined');
           }}
         />
       )}
@@ -168,7 +175,12 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
                     key={req.id}
                     className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 hover:bg-white/[0.02] transition-colors"
                   >
-                    <div className="flex items-center gap-4 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setOpened(req)}
+                      title={t.wishOpenDetails}
+                      className="group flex items-center gap-4 min-w-0 text-left cursor-pointer"
+                    >
                       <img
                         src={resolvePosterSrc(req.posterKey, req.posterUrl)}
                         alt=""
@@ -176,7 +188,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
                         className="h-16 w-11 shrink-0 rounded-md object-cover border border-white/10"
                       />
                       <div className="min-w-0">
-                        <h3 className="font-display text-sm font-semibold text-white truncate">{req.mediaTitle}</h3>
+                        <h3 className="font-display text-sm font-semibold text-white truncate group-hover:underline">{req.mediaTitle}</h3>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
                           <span>{req.mediaType === 'movie' ? t.movieLabel : t.seriesLabel}</span>
                           <span aria-hidden="true">·</span>
@@ -214,7 +226,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
                           <p className="mt-1 text-xs text-red-300/90">{req.statusMessage}</p>
                         )}
                       </div>
-                    </div>
+                    </button>
 
                     {isAdmin && (
                       <div className="flex flex-wrap items-center gap-2 shrink-0">

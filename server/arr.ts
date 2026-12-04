@@ -235,13 +235,52 @@ function mergeTags(existing: number[] | undefined, added: number[] | undefined):
   return [...new Set([...(existing || []), ...(added || [])])];
 }
 
-type ArrMovie = Record<string, unknown> & { id?: number; monitored?: boolean; tags?: number[] };
+type ArrMovie = Record<string, unknown> & {
+  id?: number;
+  monitored?: boolean;
+  tags?: number[];
+  qualityProfileId?: number;
+  path?: string;
+};
 type ArrSeries = Record<string, unknown> & {
   id?: number;
   monitored?: boolean;
+  qualityProfileId?: number;
+  path?: string;
   seasons?: Array<{ seasonNumber: number; monitored: boolean }>;
   tags?: number[];
 };
+
+/**
+ * A title that is already in Sonarr/Radarr keeps its folder, but gets the quality profile the admin picked.
+ * Returns the profile to set, or undefined when it stays as it is.
+ */
+async function changedProfile(
+  db: StoredDatabase,
+  service: ArrServiceKey,
+  current: number | undefined,
+  wanted: number | undefined
+): Promise<number | undefined> {
+  if (!wanted || wanted === current) return undefined;
+  const { qualityProfiles } = await getArrOptions(db, service);
+  if (!qualityProfiles.some((p) => p.id === wanted)) throw new Error(trSystem('profileGone', { service }));
+  return wanted;
+}
+
+/** Quality profile and folder of a title that is already in this Sonarr/Radarr, or null. */
+export async function existingTitle(
+  db: StoredDatabase,
+  service: ArrServiceKey,
+  type: 'movie' | 'series',
+  tmdbId: number | undefined,
+  tvdbId: number | undefined
+): Promise<{ qualityProfileId?: number; path?: string } | null> {
+  const ep = db.integrations[service];
+  let found: ArrMovie | ArrSeries | undefined;
+  if (type === 'movie' && tmdbId) [found] = await arrFetch<ArrMovie[]>(ep, `/api/v3/movie?tmdbId=${tmdbId}`);
+  if (type === 'series' && tvdbId) [found] = await arrFetch<ArrSeries[]>(ep, `/api/v3/series?tvdbId=${tvdbId}`);
+  return found?.id ? { qualityProfileId: found.qualityProfileId, path: found.path } : null;
+}
 
 export async function addMovie(
   db: StoredDatabase,
@@ -254,10 +293,11 @@ export async function addMovie(
   if (existing[0]?.id) {
     const movie = existing[0];
     const tags = mergeTags(movie.tags, choice.tags);
-    if (!movie.monitored || tags.length !== (movie.tags || []).length) {
+    const profileId = await changedProfile(db, service, movie.qualityProfileId, choice.qualityProfileId);
+    if (!movie.monitored || tags.length !== (movie.tags || []).length || profileId) {
       await arrFetch(ep, `/api/v3/movie/${movie.id}`, {
         method: 'PUT',
-        body: JSON.stringify({ ...movie, monitored: true, tags }),
+        body: JSON.stringify({ ...movie, monitored: true, tags, ...(profileId ? { qualityProfileId: profileId } : {}) }),
       });
     }
     await arrFetch(ep, '/api/v3/command', {
@@ -297,20 +337,18 @@ export async function addSeries(
   const existing = await arrFetch<ArrSeries[]>(ep, `/api/v3/series?tvdbId=${tvdbId}`);
   if (existing[0]?.id) {
     const series = existing[0];
+    const profileId = await changedProfile(db, service, series.qualityProfileId, choice.qualityProfileId);
     const updated = {
       ...series,
       monitored: true,
+      ...(profileId ? { qualityProfileId: profileId } : {}),
       tags: mergeTags(series.tags, choice.tags),
       seasons: (series.seasons || []).map((s) => ({ ...s, monitored: s.monitored || wanted(s.seasonNumber) })),
     };
     await arrFetch(ep, `/api/v3/series/${series.id}`, { method: 'PUT', body: JSON.stringify(updated) });
-    const toSearch = (series.seasons || []).map((s) => s.seasonNumber).filter(wanted);
-    for (const seasonNumber of toSearch) {
-      await arrFetch(ep, '/api/v3/command', {
-        method: 'POST',
-        body: JSON.stringify({ name: 'SeasonSearch', seriesId: series.id, seasonNumber }),
-      });
-    }
+    // A season that was already marked keeps unmonitored episodes as they were: mark them explicitly.
+    await monitorSeasons(ep, series.id!, wanted);
+    await searchSeasons(ep, series.id!, (series.seasons || []).map((s) => s.seasonNumber).filter(wanted));
     return series.id!;
   }
 
@@ -328,21 +366,113 @@ export async function addSeries(
     languageProfileId = undefined;
   }
 
-  const created = await arrFetch<ArrSeries>(ep, '/api/v3/series', {
-    method: 'POST',
-    body: JSON.stringify({
-      ...lookup,
-      qualityProfileId: profileId,
-      ...(languageProfileId ? { languageProfileId } : {}),
-      rootFolderPath: rootFolder,
-      tags: choice.tags || [],
-      seasonFolder: true,
-      monitored: true,
-      seasons: (lookup.seasons || []).map((s) => ({ ...s, monitored: wanted(s.seasonNumber) })),
-      addOptions: { searchForMissingEpisodes: true },
-    }),
-  });
+  const body = {
+    ...lookup,
+    qualityProfileId: profileId,
+    ...(languageProfileId ? { languageProfileId } : {}),
+    rootFolderPath: rootFolder,
+    tags: choice.tags || [],
+    seasonFolder: true,
+    monitored: true,
+    seasons: (lookup.seasons || []).map((s) => ({ ...s, monitored: wanted(s.seasonNumber) })),
+  };
+  // Without "monitor", Sonarr runs its own monitoring when the series is added and can switch off the
+  // seasons we marked. "skip" (Sonarr v4) keeps the season choices as sent; Sonarr v3 does not know it.
+  let created: ArrSeries;
+  try {
+    created = await arrFetch<ArrSeries>(ep, '/api/v3/series', {
+      method: 'POST',
+      body: JSON.stringify({ ...body, addOptions: { monitor: 'skip', searchForMissingEpisodes: true } }),
+    });
+  } catch (err) {
+    if (!(err instanceof HttpError) || err.status !== 400) throw err;
+    created = await arrFetch<ArrSeries>(ep, '/api/v3/series', {
+      method: 'POST',
+      body: JSON.stringify({ ...body, addOptions: { searchForMissingEpisodes: true } }),
+    });
+  }
+  // Episodes only exist once Sonarr has fetched them, so the seasons are checked again after that.
+  void ensureSeasonsAfterAdd(db, service, created.id!, wanted);
   return created.id!;
+}
+
+/** Marks the series' episodes in the wanted seasons as monitored. Returns how many episodes the series has. */
+async function monitorSeasons(ep: StoredIntegrationEndpoint, seriesId: number, wanted: (n: number) => boolean): Promise<number> {
+  const series = await arrFetch<ArrSeries>(ep, `/api/v3/series/${seriesId}`);
+  const unmarked = (series.seasons || []).filter((s) => wanted(s.seasonNumber) && !s.monitored);
+  if (unmarked.length || !series.monitored) {
+    await arrFetch(ep, `/api/v3/series/${seriesId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        ...series,
+        monitored: true,
+        seasons: (series.seasons || []).map((s) => ({ ...s, monitored: s.monitored || wanted(s.seasonNumber) })),
+      }),
+    });
+  }
+  const episodes = await arrFetch<Array<{ id: number; seasonNumber: number; monitored?: boolean }>>(
+    ep,
+    `/api/v3/episode?seriesId=${seriesId}`
+  );
+  const ids = episodes.filter((e) => wanted(e.seasonNumber) && !e.monitored).map((e) => e.id);
+  if (ids.length) {
+    await arrFetch(ep, '/api/v3/episode/monitor', { method: 'PUT', body: JSON.stringify({ episodeIds: ids, monitored: true }) });
+  }
+  return episodes.length;
+}
+
+async function searchSeasons(ep: StoredIntegrationEndpoint, seriesId: number, seasons: number[]): Promise<void> {
+  for (const seasonNumber of seasons) {
+    await arrFetch(ep, '/api/v3/command', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'SeasonSearch', seriesId, seasonNumber }),
+    });
+  }
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * After a new series is added: waits until Sonarr has fetched its episodes, then makes sure the wished
+ * seasons (and their episodes) are monitored and searches for them. Runs in the background.
+ */
+async function ensureSeasonsAfterAdd(
+  db: StoredDatabase,
+  service: ArrServiceKey,
+  seriesId: number,
+  wanted: (n: number) => boolean,
+  pollMs = 5000
+): Promise<void> {
+  const ep = db.integrations[service];
+  try {
+    // Up to five minutes for Sonarr to fetch the episodes.
+    let found = false;
+    for (let i = 0; i < 60 && !found; i++) {
+      await sleep(pollMs);
+      const episodes = await arrFetch<unknown[]>(ep, `/api/v3/episode?seriesId=${seriesId}`).catch(() => []);
+      found = episodes.length > 0;
+    }
+    if (!found) return;
+    // Give Sonarr time to finish its own handling of the new series before checking.
+    await sleep(pollMs * 2);
+    const before = await seasonsNeedingFix(ep, seriesId, wanted);
+    await monitorSeasons(ep, seriesId, wanted);
+    if (before.length) await searchSeasons(ep, seriesId, before);
+  } catch {
+    // Sonarr unreachable: the admin can still mark the seasons in Sonarr.
+  }
+}
+
+/** Wished seasons where the season or one of its episodes is not monitored. */
+async function seasonsNeedingFix(ep: StoredIntegrationEndpoint, seriesId: number, wanted: (n: number) => boolean): Promise<number[]> {
+  const [series, episodes] = await Promise.all([
+    arrFetch<ArrSeries>(ep, `/api/v3/series/${seriesId}`),
+    arrFetch<Array<{ seasonNumber: number; monitored?: boolean }>>(ep, `/api/v3/episode?seriesId=${seriesId}`),
+  ]);
+  const bad = new Set<number>();
+  for (const s of series.seasons || []) if (wanted(s.seasonNumber) && !s.monitored) bad.add(s.seasonNumber);
+  for (const e of episodes) if (wanted(e.seasonNumber) && !e.monitored) bad.add(e.seasonNumber);
+  return [...bad].sort((a, b) => a - b);
 }
 
 // --- Movies -----------------------------------------------------------------

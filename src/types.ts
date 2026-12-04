@@ -197,6 +197,8 @@ export interface ArrOptions {
   tags: Array<{ id: number; label: string }>;
   /** What the admin panel has chosen as default (empty = the first one). */
   defaults?: { qualityProfileId?: number; rootFolder?: string };
+  /** Set when the title is already in this Sonarr/Radarr: its current quality profile and folder. */
+  existing?: { qualityProfileId?: number; path?: string };
 }
 
 export interface OperationalLog {

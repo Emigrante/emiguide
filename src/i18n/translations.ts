@@ -197,10 +197,21 @@ export interface TranslationDict extends AdminTranslationDict {
   approveFree: string;
   approveFreeOnly: string;
   approveDefault: string;
-  approveExistingNote: string;
+  approveAlreadyThere: string;
+  approveCurrent: string;
   approveLowSpace: string;
   approveTags: string;
   approveNoTags: string;
+  wishDetailsTitle: string;
+  wishOpenDetails: string;
+  wishedBy: string;
+  wishSeasonsHeading: string;
+  wishSeasonsSummary: string;
+  wishSeasonsHelp: string;
+  seasonNotWished: string;
+  seasonOtherWish: string;
+  approveChooseSeason: string;
+  approveSection: string;
   settingsQuotaMovies: string;
   settingsQuotaSeries: string;
   settingsQuotaHelp: string;
@@ -387,10 +398,21 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     approveFree: '{free} ledig av {total}',
     approveFreeOnly: '{free} ledig',
     approveDefault: 'standard',
-    approveExistingNote: 'Finnes serien allerede på serveren, beholdes mappen den ligger i, og bare de valgte sesongene legges til.',
+    approveAlreadyThere: 'Finnes allerede i {app}. Den blir liggende i mappen sin, og velger du en annen kvalitetsprofil, endres den.',
+    approveCurrent: 'nåværende',
     approveLowSpace: 'Lite ledig plass',
     approveTags: 'Tagger',
     approveNoTags: 'Ingen tagger er laget i {app} ennå.',
+    wishDetailsTitle: 'Ønske',
+    wishOpenDetails: 'Vis detaljer',
+    wishedBy: 'Ønsket av {user} · {date}',
+    wishSeasonsHeading: 'Sesonger',
+    wishSeasonsSummary: '{wished} av {total} sesonger ønsket',
+    wishSeasonsHelp: 'Huk av sesongene som skal legges til. Du kan ta med sesonger som ikke er ønsket, eller la noen være.',
+    seasonNotWished: 'Ikke ønsket',
+    seasonOtherWish: 'I et annet ønske',
+    approveChooseSeason: 'Velg minst én sesong.',
+    approveSection: 'Send til {app}',
     settingsQuotaMovies: 'Standard filmkvote',
     settingsQuotaSeries: 'Standard seriekvote',
     settingsQuotaHelp: 'Gjelder nye brukere. Kvoten for eksisterende brukere endres under Plex-brukere.',
@@ -575,10 +597,21 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     approveFree: '{free} ledigt av {total}',
     approveFreeOnly: '{free} ledigt',
     approveDefault: 'standard',
-    approveExistingNote: 'Finns serien redan på servern behålls mappen den ligger i, och bara de valda säsongerna läggs till.',
+    approveAlreadyThere: 'Finns redan i {app}. Den ligger kvar i sin mapp, och väljer du en annan kvalitetsprofil ändras den.',
+    approveCurrent: 'nuvarande',
     approveLowSpace: 'Lite ledigt utrymme',
     approveTags: 'Taggar',
     approveNoTags: 'Inga taggar har skapats i {app} ännu.',
+    wishDetailsTitle: 'Önskemål',
+    wishOpenDetails: 'Visa detaljer',
+    wishedBy: 'Önskad av {user} · {date}',
+    wishSeasonsHeading: 'Säsonger',
+    wishSeasonsSummary: '{wished} av {total} säsonger önskade',
+    wishSeasonsHelp: 'Bocka för säsongerna som ska läggas till. Du kan ta med säsonger som inte är önskade, eller hoppa över några.',
+    seasonNotWished: 'Inte önskad',
+    seasonOtherWish: 'I ett annat önskemål',
+    approveChooseSeason: 'Välj minst en säsong.',
+    approveSection: 'Skicka till {app}',
     settingsQuotaMovies: 'Standard filmkvot',
     settingsQuotaSeries: 'Standard seriekvot',
     settingsQuotaHelp: 'Gäller nya användare. Kvoten för befintliga användare ändras under Plex-användare.',
@@ -763,10 +796,21 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     approveFree: '{free} ledig af {total}',
     approveFreeOnly: '{free} ledig',
     approveDefault: 'standard',
-    approveExistingNote: 'Findes serien allerede på serveren, beholdes mappen den ligger i, og kun de valgte sæsoner tilføjes.',
+    approveAlreadyThere: 'Findes allerede i {app}. Den bliver i sin mappe, og vælger du en anden kvalitetsprofil, ændres den.',
+    approveCurrent: 'nuværende',
     approveLowSpace: 'Lidt ledig plads',
     approveTags: 'Tags',
     approveNoTags: 'Der er ikke oprettet tags i {app} endnu.',
+    wishDetailsTitle: 'Ønske',
+    wishOpenDetails: 'Vis detaljer',
+    wishedBy: 'Ønsket af {user} · {date}',
+    wishSeasonsHeading: 'Sæsoner',
+    wishSeasonsSummary: '{wished} af {total} sæsoner ønsket',
+    wishSeasonsHelp: 'Sæt flueben ved de sæsoner, der skal tilføjes. Du kan tage sæsoner med, som ikke er ønsket, eller udelade nogle.',
+    seasonNotWished: 'Ikke ønsket',
+    seasonOtherWish: 'I et andet ønske',
+    approveChooseSeason: 'Vælg mindst én sæson.',
+    approveSection: 'Send til {app}',
     settingsQuotaMovies: 'Standard filmkvote',
     settingsQuotaSeries: 'Standard seriekvote',
     settingsQuotaHelp: 'Gælder nye brugere. Kvoten for eksisterende brugere ændres under Plex-brugere.',
@@ -951,10 +995,21 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     approveFree: '{free} vapaana / {total}',
     approveFreeOnly: '{free} vapaana',
     approveDefault: 'oletus',
-    approveExistingNote: 'Jos sarja on jo palvelimella, se pysyy nykyisessä kansiossaan ja vain valitut kaudet lisätään.',
+    approveAlreadyThere: 'On jo palvelussa {app}. Se pysyy kansiossaan, ja jos valitset toisen laatuprofiilin, se vaihdetaan.',
+    approveCurrent: 'nykyinen',
     approveLowSpace: 'Vähän vapaata tilaa',
     approveTags: 'Tunnisteet',
     approveNoTags: 'Palvelussa {app} ei ole vielä tunnisteita.',
+    wishDetailsTitle: 'Toive',
+    wishOpenDetails: 'Näytä tiedot',
+    wishedBy: 'Toivoja: {user} · {date}',
+    wishSeasonsHeading: 'Tuotantokaudet',
+    wishSeasonsSummary: '{wished}/{total} tuotantokautta toivottu',
+    wishSeasonsHelp: 'Valitse lisättävät tuotantokaudet. Voit ottaa mukaan kausia, joita ei toivottu, tai jättää joitakin pois.',
+    seasonNotWished: 'Ei toivottu',
+    seasonOtherWish: 'Toisessa toiveessa',
+    approveChooseSeason: 'Valitse vähintään yksi tuotantokausi.',
+    approveSection: 'Lähetä palveluun {app}',
     settingsQuotaMovies: 'Oletuselokuvakiintiö',
     settingsQuotaSeries: 'Oletussarjakiintiö',
     settingsQuotaHelp: 'Koskee uusia käyttäjiä. Nykyisten käyttäjien kiintiötä muutetaan kohdassa Plex-käyttäjät.',
@@ -1139,10 +1194,21 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     approveFree: '{free} free of {total}',
     approveFreeOnly: '{free} free',
     approveDefault: 'default',
-    approveExistingNote: 'If the series is already on the server, it stays in its current folder and only the chosen seasons are added.',
+    approveAlreadyThere: 'Already in {app}. It stays in its folder, and if you pick another quality profile, it is changed.',
+    approveCurrent: 'current',
     approveLowSpace: 'Low free space',
     approveTags: 'Tags',
     approveNoTags: 'No tags have been created in {app} yet.',
+    wishDetailsTitle: 'Wish',
+    wishOpenDetails: 'Show details',
+    wishedBy: 'Wished for by {user} · {date}',
+    wishSeasonsHeading: 'Seasons',
+    wishSeasonsSummary: '{wished} of {total} seasons wished for',
+    wishSeasonsHelp: 'Tick the seasons to add. You can add seasons that were not wished for, or leave some out.',
+    seasonNotWished: 'Not wished',
+    seasonOtherWish: 'In another wish',
+    approveChooseSeason: 'Choose at least one season.',
+    approveSection: 'Send to {app}',
     settingsQuotaMovies: 'Default movie quota',
     settingsQuotaSeries: 'Default series quota',
     settingsQuotaHelp: 'Applies to new users. Change existing users under Plex Users.',
