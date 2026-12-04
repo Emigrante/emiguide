@@ -740,6 +740,13 @@ const MESSAGES = {
     da: 'Seerr: kunne ikke få kontakt med {url} ({reason}). Tjek adresse og port. Kører Guiderr i Docker, er localhost og 127.0.0.1 Guiderr-containeren selv: brug serverens IP, f.eks. http://192.168.1.10:5055, eller navnet på Seerr-containeren i samme Docker-netværk.',
     fi: 'Seerr: yhteys osoitteeseen {url} ei onnistunut ({reason}). Tarkista osoite ja portti. Jos Guiderr toimii Dockerissa, localhost ja 127.0.0.1 tarkoittavat Guiderr-konttia itseään: käytä palvelimen IP-osoitetta, esim. http://192.168.1.10:5055, tai Seerr-kontin nimeä samassa Docker-verkossa.',
   },
+  seerrTried: {
+    en: 'Also tried: {list}.',
+    no: 'Prøvde også: {list}.',
+    sv: 'Försökte också: {list}.',
+    da: 'Prøvede også: {list}.',
+    fi: 'Yritettiin myös: {list}.',
+  },
   seerrTimeout: {
     en: 'no answer within 20 seconds',
     no: 'ikke svar innen 20 sekunder',

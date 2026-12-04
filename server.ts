@@ -37,7 +37,7 @@ import { buildGuide } from './server/guide.ts';
 import { buildUpcoming } from './server/upcoming.ts';
 import { APP_INFO, frontendBuild } from './server/version.ts';
 import { HttpError, clearCache } from './server/http.ts';
-import { importFromSeerr, previewSeerrUsers } from './server/seerr.ts';
+import { connectSeerr, importFromSeerr, previewSeerrUsers } from './server/seerr.ts';
 import {
   createNotificationForRequestEvent,
   createPlexAuthPin,
@@ -1217,7 +1217,9 @@ async function startServer() {
     const db = loadStore();
     if (!requireAdmin(req, res, db)) return;
     try {
-      res.json({ users: await previewSeerrUsers(db, seerrConnection(req.body)) });
+      // The address that reached Seerr, which can differ from the typed one (see connectSeerr).
+      const conn = await connectSeerr(seerrConnection(req.body));
+      res.json({ users: await previewSeerrUsers(db, conn), address: conn.tried ? null : conn.url });
     } catch (err) {
       seerrError(req, res, db, err);
     }

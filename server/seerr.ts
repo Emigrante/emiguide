@@ -4,6 +4,7 @@ import { cleanBaseUrl, fetchWithTimeout, HttpError, mapLimit } from './http.ts';
 import { ALL_PERMISSIONS, UNLIMITED_QUOTA, isEndpointReady, type StoredDatabase } from './store.ts';
 import { getDetails, isTmdbReady } from './tmdb.ts';
 import { trSystem } from './i18n.ts';
+import { dockerGateway, isBareName, isLoopbackHost, runningInDocker } from './docker.ts';
 
 /**
  * One-off import of users and their request history from Seerr (Overseerr / Jellyseerr).
@@ -13,6 +14,10 @@ import { trSystem } from './i18n.ts';
 export interface SeerrConnection {
   url: string;
   apiKey: string;
+  /** Set by connectSeerr: url is the address to use. */
+  resolved?: boolean;
+  /** Other addresses connectSeerr tried without finding Seerr. */
+  tried?: string[];
 }
 
 interface SeerrUser {
@@ -75,21 +80,110 @@ export function seerrBaseUrl(url: string): string {
   return base.replace(/\/api\/v1(\/.*)?$/i, '').replace(/\/(login|settings|requests|users|discover)(\/.*)?$/i, '');
 }
 
-async function seerrFetch<T>(conn: SeerrConnection, path: string): Promise<T> {
+/** Seerr's own port inside its container. */
+const SEERR_PORT = '5055';
+const SEERR_CONTAINER_NAMES = ['seerr', 'overseerr', 'jellyseerr'];
+
+/**
+ * The addresses to try for what the admin typed, best guess first. Inside Docker, localhost is the
+ * Guiderr container itself, so the Docker host and the usual Seerr container names are tried instead.
+ * Outside Docker, a container name cannot be looked up, so this machine is tried as well.
+ */
+export function seerrCandidates(
+  base: string,
+  env: { inDocker: boolean; gateway: string | null } = { inDocker: runningInDocker(), gateway: dockerGateway() }
+): string[] {
+  let url: URL;
+  try {
+    url = new URL(base);
+  } catch {
+    return [base];
+  }
+  const withHost = (host: string, containerPort = false) => {
+    const u = new URL(url.href);
+    if (containerPort) {
+      u.protocol = 'http:';
+      u.port = SEERR_PORT;
+    }
+    u.hostname = host;
+    return seerrBaseUrl(u.href);
+  };
+  const host = url.hostname;
+  const list: string[] = [];
+  if (env.inDocker && isLoopbackHost(host)) {
+    if (env.gateway) list.push(withHost(env.gateway));
+    list.push(withHost('host.docker.internal'));
+    for (const name of SEERR_CONTAINER_NAMES) list.push(withHost(name, true));
+    list.push(base);
+  } else if (env.inDocker && isBareName(host)) {
+    list.push(base);
+    if (env.gateway) list.push(withHost(env.gateway));
+    list.push(withHost('host.docker.internal'));
+  } else if (!env.inDocker && isBareName(host)) {
+    list.push(base, withHost('127.0.0.1'));
+  } else {
+    list.push(base);
+  }
+  return [...new Set(list)];
+}
+
+/** Whether Seerr answers at this address (its status page needs no API key). */
+async function isSeerrAt(base: string): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout(`${base}/api/v1/status`, { headers: { Accept: 'application/json' } }, 5000);
+    if (!res.ok) return false;
+    const data = (await res.json()) as { version?: unknown };
+    return typeof data.version === 'string';
+  } catch {
+    return false;
+  }
+}
+
+/** Addresses found for what the admin typed, so the import does not search again. */
+const found = new Map<string, { base: string; at: number }>();
+const FOUND_TTL = 30 * 60 * 1000;
+
+/**
+ * Works out which address reaches Seerr from where Guiderr runs (see seerrCandidates). The result's url
+ * is the address that answered; when none did, it is the typed one and `tried` lists the others.
+ */
+export async function connectSeerr(conn: SeerrConnection): Promise<SeerrConnection> {
+  if (conn.resolved) return conn;
   const base = seerrBaseUrl(conn.url);
   if (!base) throw new HttpError(trSystem('urlMissing'), 400);
   if (!conn.apiKey.trim()) throw new HttpError(trSystem('apiKeyMissing'), 400);
+  const candidates = seerrCandidates(base);
+  if (candidates.length === 1) return { ...conn, url: base, resolved: true };
+  const hit = found.get(base);
+  if (hit && Date.now() - hit.at < FOUND_TTL) return { ...conn, url: hit.base, resolved: true };
+  const answers = await Promise.all(candidates.map(isSeerrAt));
+  const match = candidates.find((_, i) => answers[i]);
+  if (match) {
+    found.set(base, { base: match, at: Date.now() });
+    return { ...conn, url: match, resolved: true };
+  }
+  return { ...conn, url: base, resolved: true, tried: candidates.filter((c) => c !== base) };
+}
+
+async function seerrFetch<T>(input: SeerrConnection, path: string): Promise<T> {
+  const conn = await connectSeerr(input);
+  const base = conn.url;
+  const fail = (message: string) =>
+    new HttpError(
+      conn.tried?.length ? `${message} ${trSystem('seerrTried', { list: conn.tried.join(', ') })}` : message,
+      SEERR_FAILED
+    );
   let res: Response;
   try {
     res = await fetchWithTimeout(`${base}/api/v1${path}`, {
       headers: { Accept: 'application/json', 'X-Api-Key': conn.apiKey.trim() },
     }, 20000);
   } catch (err) {
-    throw new HttpError(trSystem('seerrUnreachable', { url: base, reason: networkReason(err) }), SEERR_FAILED);
+    throw fail(trSystem('seerrUnreachable', { url: base, reason: networkReason(err) }));
   }
   if (res.status === 401 || res.status === 403) throw new HttpError(`Seerr: ${trSystem('wrongApiKey')}`, SEERR_FAILED);
   // A web page instead of the API: wrong address, or a login page from a proxy in front of Seerr.
-  const notApi = () => new HttpError(trSystem('seerrNotApi', { url: base }), SEERR_FAILED);
+  const notApi = () => fail(trSystem('seerrNotApi', { url: base }));
   if (res.status === 404) throw notApi();
   if (!res.ok) throw new HttpError(`Seerr: HTTP ${res.status}`, SEERR_FAILED);
   const text = await res.text();
@@ -136,7 +230,8 @@ function isPlexUser(u: SeerrUser): boolean {
   return Boolean(u.plexId);
 }
 
-export async function previewSeerrUsers(db: StoredDatabase, conn: SeerrConnection): Promise<SeerrUserPreview[]> {
+export async function previewSeerrUsers(db: StoredDatabase, input: SeerrConnection): Promise<SeerrUserPreview[]> {
+  const conn = await connectSeerr(input);
   const [users, requests] = await Promise.all([
     fetchAll<SeerrUser>(conn, '/user'),
     fetchAll<SeerrRequest>(conn, '/request?filter=all&sort=added'),
@@ -222,9 +317,10 @@ async function titleInfo(db: StoredDatabase, conn: SeerrConnection, type: MediaT
  */
 export async function importFromSeerr(
   db: StoredDatabase,
-  conn: SeerrConnection,
+  input: SeerrConnection,
   seerrUserIds: number[]
 ): Promise<SeerrImportResult> {
+  const conn = await connectSeerr(input);
   const wanted = new Set(seerrUserIds);
   const [users, requests] = await Promise.all([
     fetchAll<SeerrUser>(conn, '/user'),

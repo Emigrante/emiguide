@@ -9,6 +9,8 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
+# Tells Guiderr it runs in a container (localhost is then the container itself).
+ENV GUIDERR_IN_DOCKER=1
 
 # Version info shown in the admin panel and /api/health (set by the GitHub workflow).
 ARG APP_VERSION=""

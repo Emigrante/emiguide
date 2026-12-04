@@ -87,6 +87,7 @@ export interface AdminTranslationDict {
   seerrDone: string;
   seerrNoUsers: string;
   seerrNote: string;
+  seerrFoundAt: string;
   repairTitle: string;
   repairDesc: string;
   repairScan: string;
@@ -250,6 +251,7 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     seerrDone: 'Done: {created} new users, {linked} existing, {requests} wishes imported, {skipped} skipped.',
     seerrNoUsers: 'No users found in Seerr.',
     seerrNote: 'Imported wishes keep their status and date and do not count towards the quota. New users get the defaults from the {tab} tab. Running the import again only adds what is new.',
+    seerrFoundAt: 'Found Seerr at {address} and used that. The address you typed does not reach Seerr from where Guiderr runs.',
     repairTitle: 'Repair seasons in Sonarr',
     repairDesc: 'Series wished for with an earlier version could end up in Sonarr with every season unchecked, so nothing was downloaded. This finds wished seasons that still miss episodes and are not marked for download. Repairing marks them as monitored and starts a search. Other seasons are left as they are.',
     repairScan: 'Check Sonarr',
@@ -412,6 +414,7 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     seerrDone: 'Ferdig: {created} nye brukere, {linked} eksisterende, {requests} ønsker importert, {skipped} hoppet over.',
     seerrNoUsers: 'Fant ingen brukere i Seerr.',
     seerrNote: 'Importerte ønsker beholder status og dato, og teller ikke mot kvoten. Nye brukere får standardverdiene fra fanen {tab}. Kjører du importen på nytt, legges bare det nye til.',
+    seerrFoundAt: 'Fant Seerr på {address} og brukte den. Adressen du skrev, når ikke Seerr fra der Guiderr kjører.',
     repairTitle: 'Reparer sesonger i Sonarr',
     repairDesc: 'Serier som ble ønsket med en tidligere versjon kunne havne i Sonarr med alle sesonger avhuket, slik at ingenting ble lastet ned. Her finner du ønskede sesonger som fortsatt mangler episoder og ikke er merket for nedlasting. Reparasjonen merker dem for nedlasting og starter et søk. Andre sesonger røres ikke.',
     repairScan: 'Sjekk Sonarr',
@@ -573,6 +576,7 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     seerrDone: 'Klart: {created} nya användare, {linked} befintliga, {requests} önskemål importerade, {skipped} överhoppade.',
     seerrNoUsers: 'Hittade inga användare i Seerr.',
     seerrNote: 'Importerade önskemål behåller status och datum och räknas inte mot kvoten. Nya användare får standardvärdena från fliken {tab}. Kör du importen igen läggs bara det nya till.',
+    seerrFoundAt: 'Hittade Seerr på {address} och använde den. Adressen du skrev når inte Seerr från där Guiderr körs.',
     repairTitle: 'Reparera säsonger i Sonarr',
     repairDesc: 'Serier som önskades med en tidigare version kunde hamna i Sonarr med alla säsonger avbockade, så att inget laddades ned. Här hittar du önskade säsonger som fortfarande saknar avsnitt och inte är markerade för nedladdning. Reparationen markerar dem för nedladdning och startar en sökning. Andra säsonger lämnas som de är.',
     repairScan: 'Kontrollera Sonarr',
@@ -735,6 +739,7 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     seerrDone: 'Færdig: {created} nye brugere, {linked} eksisterende, {requests} ønsker importeret, {skipped} sprunget over.',
     seerrNoUsers: 'Fandt ingen brugere i Seerr.',
     seerrNote: 'Importerede ønsker beholder status og dato og tæller ikke med i kvoten. Nye brugere får standardværdierne fra fanen {tab}. Kører du importen igen, tilføjes kun det nye.',
+    seerrFoundAt: 'Fandt Seerr på {address} og brugte den. Adressen du skrev, når ikke Seerr fra der, hvor Guiderr kører.',
     repairTitle: 'Reparér sæsoner i Sonarr',
     repairDesc: 'Serier, der blev ønsket med en tidligere version, kunne ende i Sonarr med alle sæsoner fravalgt, så intet blev hentet. Her finder du ønskede sæsoner, som stadig mangler afsnit og ikke er markeret til download. Reparationen markerer dem til download og starter en søgning. Andre sæsoner forbliver som de er.',
     repairScan: 'Tjek Sonarr',
@@ -897,6 +902,7 @@ export const ADMIN_TRANSLATIONS: Record<LanguageCode, AdminTranslationDict> = {
     seerrDone: 'Valmis: {created} uutta käyttäjää, {linked} olemassa olevaa, {requests} toivetta tuotu, {skipped} ohitettu.',
     seerrNoUsers: 'Seerristä ei löytynyt käyttäjiä.',
     seerrNote: 'Tuodut toiveet säilyttävät tilansa ja päivämääränsä eivätkä kuluta kiintiötä. Uudet käyttäjät saavat oletusarvot välilehdeltä {tab}. Jos tuot uudelleen, vain uudet lisätään.',
+    seerrFoundAt: 'Seerr löytyi osoitteesta {address}, ja sitä käytettiin. Kirjoittamasi osoite ei tavoita Seerriä sieltä, missä Guiderr toimii.',
     repairTitle: 'Korjaa tuotantokaudet Sonarrissa',
     repairDesc: 'Aiemmalla versiolla toivotut sarjat saattoivat päätyä Sonarriin niin, ettei yhtään tuotantokautta ollut valittu, eikä mitään ladattu. Tämä etsii toivotut kaudet, joista puuttuu yhä jaksoja ja joita ei ole merkitty ladattaviksi. Korjaus merkitsee ne ladattaviksi ja käynnistää haun. Muihin kausiin ei kosketa.',
     repairScan: 'Tarkista Sonarr',

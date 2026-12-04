@@ -4,6 +4,16 @@ import type { SeerrImportResult, SeerrUserPreview } from '../types';
 import { fill, type TranslationDict } from '../i18n/translations';
 import { RichText } from '../i18n/RichText';
 
+/** Host and port of an address, also when it is typed without http://. */
+const hostOf = (address: string): string => {
+  const text = address.trim();
+  try {
+    return new URL(/^https?:\/\//i.test(text) ? text : `http://${text}`).host.toLowerCase();
+  } catch {
+    return text.toLowerCase();
+  }
+};
+
 const inputClass =
   'h-10 w-full rounded-lg border border-white/[0.1] bg-[#0B0F17] px-3 text-sm text-white font-mono focus:border-[var(--brand-primary)] focus:outline-none';
 
@@ -26,6 +36,8 @@ export const SeerrImportPanel: React.FC<{
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Where Guiderr found Seerr, when that is not the typed address. */
+  const [foundAt, setFoundAt] = useState<string | null>(null);
 
   const post = async <T,>(path: string, body: Record<string, unknown>): Promise<T> => {
     const res = await fetch(path, {
@@ -48,12 +60,14 @@ export const SeerrImportPanel: React.FC<{
     setLoading(true);
     setError(null);
     try {
-      const data = await post<{ users: SeerrUserPreview[] }>('/api/admin/import/seerr/users', {});
+      const data = await post<{ users: SeerrUserPreview[]; address?: string | null }>('/api/admin/import/seerr/users', {});
       setUsers(data.users);
+      setFoundAt(data.address && hostOf(data.address) !== hostOf(url) ? data.address : null);
       // Plex users that still have something to import are chosen from the start.
       setSelected(new Set(data.users.filter((u) => u.plexUser && u.importedCount < u.requestCount).map((u) => u.seerrId)));
     } catch (err) {
       setUsers(null);
+      setFoundAt(null);
       setError(err instanceof Error ? err.message : t.errorGeneric);
     } finally {
       setLoading(false);
@@ -151,6 +165,12 @@ export const SeerrImportPanel: React.FC<{
           </form>
 
           {error && <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</p>}
+
+          {foundAt && (
+            <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+              {fill(t.seerrFoundAt, { address: foundAt })}
+            </p>
+          )}
 
           {users && users.length === 0 && <p className="text-sm text-slate-400">{t.seerrNoUsers}</p>}
 
