@@ -1102,11 +1102,15 @@ async function startServer() {
     res.json(db.branding);
   });
 
+  /** Longest decline reason kept (the dialog stops at the same length). */
+  const MAX_DECLINE_REASON = 500;
+
   app.post('/api/admin/requests/:id/status', async (req, res) => {
     const db = loadStore();
     if (!requireAdmin(req, res, db)) return;
-    const { status, rootFolder, qualityProfileId, tags, seasons } = req.body as {
+    const { status, rootFolder, qualityProfileId, tags, seasons, reason } = req.body as {
       status?: RequestStatus;
+      reason?: unknown;
       rootFolder?: string;
       qualityProfileId?: number;
       tags?: unknown;
@@ -1154,6 +1158,7 @@ async function startServer() {
         reqRecord.status = 'approved';
         reqRecord.approvedAt = nowIso;
         reqRecord.statusMessage = undefined;
+        reqRecord.declineReason = undefined;
         createNotificationForRequestEvent(db, reqRecord, targetUser, 'request_approved');
         void sendRequestEmail(db, 'request_approved', reqRecord);
         appendLog(db, 'info', reqRecord.mediaType === 'movie' ? 'radarr' : 'sonarr', sysMsg(db, 'logArrAdded', { title: reqRecord.mediaTitle, service }));
@@ -1176,6 +1181,10 @@ async function startServer() {
       // Declined wishes no longer count towards the quota (usage is computed from the wishes).
       reqRecord.status = 'declined';
       reqRecord.updatedAt = nowIso;
+      // The reason is optional; it is shown on the wish, in the notification and in the e-mail.
+      const text = typeof reason === 'string' ? reason.trim().slice(0, MAX_DECLINE_REASON) : '';
+      reqRecord.declineReason = text || undefined;
+      createNotificationForRequestEvent(db, reqRecord, targetUser, 'request_declined');
       void sendRequestEmail(db, 'request_declined', reqRecord);
     }
     reqRecord.updatedAt = nowIso;

@@ -235,17 +235,22 @@ export function createNotificationForRequestEvent(
   db: StoredDatabase,
   req: MediaRequest,
   user: UserAccount | undefined,
-  eventType: 'request_approved' | 'media_available'
+  eventType: 'request_approved' | 'request_declined' | 'media_available'
 ): void {
   const isAvailable = eventType === 'media_available';
   // In the language the user has chosen, else the system language.
   const lang = user?.language ?? db.settings.defaultLanguage;
-  const message = isAvailable
-    ? tr(lang, 'notifAvailable', { title: req.mediaTitle })
-    : tr(lang, 'notifApproved', {
-        title: req.mediaTitle,
-        service: `${req.mediaType === 'movie' ? 'Radarr' : 'Sonarr'}${req.is4k ? ' (4K)' : ''}`,
-      });
+  const message =
+    eventType === 'request_declined'
+      ? req.declineReason
+        ? tr(lang, 'notifDeclinedReason', { title: req.mediaTitle, reason: req.declineReason })
+        : tr(lang, 'notifDeclined', { title: req.mediaTitle })
+      : isAvailable
+        ? tr(lang, 'notifAvailable', { title: req.mediaTitle })
+        : tr(lang, 'notifApproved', {
+            title: req.mediaTitle,
+            service: `${req.mediaType === 'movie' ? 'Radarr' : 'Sonarr'}${req.is4k ? ' (4K)' : ''}`,
+          });
 
   db.notifications.unshift({
     id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -255,12 +260,15 @@ export function createNotificationForRequestEvent(
     mediaTitle: req.mediaTitle,
     mediaType: req.mediaType,
     message,
-    channels: ['in_app', 'ntfy'],
+    // Declined wishes are not pushed (see below), so they are only in the app.
+    channels: eventType === 'request_declined' ? ['in_app'] : ['in_app', 'ntfy'],
     read: false,
     createdAt: new Date().toISOString(),
   });
 
+  // Push (ntfy) only for approved and available, as set under Webhooks & Push.
   if (
+    eventType !== 'request_declined' &&
     user &&
     ((isAvailable && db.integrations.notifications.notifyOnAvailable) ||
       (!isAvailable && db.integrations.notifications.notifyOnApproved))

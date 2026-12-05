@@ -233,6 +233,20 @@ const MESSAGES = {
     da: 'Ønsket om {title} er sendt og afventer godkendelse.',
     fi: 'Toive nimikkeestä {title} on lähetetty ja odottaa hyväksyntää.',
   },
+  notifDeclined: {
+    en: 'Your wish for {title} was declined.',
+    no: 'Ønsket om {title} ble avslått.',
+    sv: 'Önskemålet om {title} avslogs.',
+    da: 'Ønsket om {title} blev afvist.',
+    fi: 'Toive nimikkeestä {title} hylättiin.',
+  },
+  notifDeclinedReason: {
+    en: 'Your wish for {title} was declined. Reason: {reason}',
+    no: 'Ønsket om {title} ble avslått. Årsak: {reason}',
+    sv: 'Önskemålet om {title} avslogs. Orsak: {reason}',
+    da: 'Ønsket om {title} blev afvist. Årsag: {reason}',
+    fi: 'Toive nimikkeestä {title} hylättiin. Syy: {reason}',
+  },
   notifApproved: {
     en: 'Your wish for {title} was approved and sent to {service}.',
     no: 'Ønsket om {title} ble godkjent og sendt til {service}.',

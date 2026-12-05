@@ -250,6 +250,9 @@ export const RequestDialog: React.FC<{
               {request.status === 'failed' && request.statusMessage && (
                 <p className="text-xs text-red-300/90">{request.statusMessage}</p>
               )}
+              {request.status === 'declined' && request.declineReason && (
+                <p className="text-xs text-red-300/90 break-words">{fill(t.declineReasonShown, { reason: request.declineReason })}</p>
+              )}
             </div>
           </div>
 

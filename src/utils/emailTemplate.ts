@@ -136,6 +136,17 @@ export const EMAIL_MACROS: MacroInfo[] = [
     },
   },
   {
+    name: 'reason',
+    no: 'årsak',
+    description: {
+      en: 'Why the wish was declined, as written by the administrator (empty when no reason was given)',
+      no: 'Hvorfor ønsket ble avslått, slik administrator skrev det (tom når ingen årsak ble skrevet)',
+      sv: 'Varför önskemålet avslogs, som administratören skrev det (tom när ingen orsak angavs)',
+      da: 'Hvorfor ønsket blev afvist, som administratoren skrev det (tom, når der ikke blev skrevet en årsag)',
+      fi: 'Miksi toive hylättiin, ylläpitäjän kirjoittamana (tyhjä, jos syytä ei annettu)',
+    },
+  },
+  {
     name: 'quality',
     no: 'kvalitet',
     description: { en: 'Standard or 4K', no: 'Standard eller 4K', sv: 'Standard eller 4K', da: 'Standard eller 4K', fi: 'Vakio tai 4K' },
@@ -833,6 +844,28 @@ const TEMPLATES: Record<LanguageCode, Record<EmailEvent, Omit<EmailTemplate, 'en
 };
 
 /** The default templates in a language, all switched on. */
+const REASON_LABEL: Texts = { en: 'Reason', no: 'Årsak', sv: 'Orsak', da: 'Årsag', fi: 'Syy' };
+
+/** Puts the decline reason (when there is one) on the line before the quota line. */
+function withReason(body: string, lang: LanguageCode): string {
+  if (/<(reason|årsak)>/i.test(body)) return body;
+  const block = lang === 'no' ? `<hvis:årsak>${REASON_LABEL.no}: <årsak>\n</hvis>` : `<if:reason>${REASON_LABEL[lang]}: <reason>\n</if>`;
+  const lines = body.split('\n');
+  const quota = lines.findIndex((l) => /<(quota_left|kvote_igjen)>/.test(l));
+  if (quota < 0) return `${body}\n${block}`;
+  // The closing tag starts the quota line, so no empty line is left when there is no reason.
+  const [open, close] = block.split('\n');
+  lines.splice(quota, 1, open, `${close}${lines[quota]}`);
+  return lines.join('\n');
+}
+
+/** The "Wish declined" templates as they were before the reason line, so they still count as defaults. */
+const DECLINED_WITHOUT_REASON = Object.values(TEMPLATES).map((t) => ({ ...t.request_declined }));
+for (const lang of Object.keys(TEMPLATES) as LanguageCode[]) {
+  const t = TEMPLATES[lang].request_declined;
+  TEMPLATES[lang].request_declined = { ...t, body: withReason(t.body, lang) };
+}
+
 export function defaultEmailTemplates(lang: LanguageCode): Record<EmailEvent, EmailTemplate> {
   return Object.fromEntries(EMAIL_EVENT_IDS.map((ev) => [ev, { enabled: true, ...TEMPLATES[lang][ev] }])) as Record<
     EmailEvent,
@@ -844,7 +877,11 @@ const normalize = (s: string) => s.replace(/\r\n/g, '\n').trim();
 
 /** True when the template is an unchanged default (in any language, or the Norwegian one from before <cover>). */
 export function isDefaultTemplate(event: EmailEvent, template: Pick<EmailTemplate, 'subject' | 'body'>): boolean {
-  const candidates = [LEGACY_NO_TEMPLATES[event], ...Object.values(TEMPLATES).map((t) => t[event])];
+  const candidates = [
+    LEGACY_NO_TEMPLATES[event],
+    ...Object.values(TEMPLATES).map((t) => t[event]),
+    ...(event === 'request_declined' ? DECLINED_WITHOUT_REASON : []),
+  ];
   return candidates.some((c) => normalize(c.subject) === normalize(template.subject) && normalize(c.body) === normalize(template.body));
 }
 
@@ -856,6 +893,14 @@ const SAMPLE_OVERVIEW: Texts = {
   sv: 'En änkling får hjälp av två vänner att uppfostra sina tre döttrar i San Francisco.',
   da: 'En enkemand får hjælp af to venner til at opdrage sine tre døtre i San Francisco.',
   fi: 'Leskeksi jäänyt isä saa kahdelta ystävältään apua kolmen tyttärensä kasvattamiseen San Franciscossa.',
+};
+
+const SAMPLE_REASON: Texts = {
+  en: 'It is already on the server in another version.',
+  no: 'Den finnes allerede på serveren i en annen versjon.',
+  sv: 'Den finns redan på servern i en annan version.',
+  da: 'Den findes allerede på serveren i en anden version.',
+  fi: 'Se on jo palvelimella toisena versiona.',
 };
 
 const SAMPLE_GENRES: Texts = {
@@ -882,6 +927,7 @@ export function sampleMacroValues(lang: LanguageCode, hour12 = false): Record<st
     genres: SAMPLE_GENRES[lang],
     overview: SAMPLE_OVERVIEW[lang],
     seasons: '1, 2',
+    reason: SAMPLE_REASON[lang],
     quality: w.standard,
     status: w.status.available,
     requested_date: formatEmailDateTime(lang, '2026-11-30T18:12:00', hour12),

@@ -14,6 +14,37 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.6.0',
+    date: '2026-12-05',
+    items: {
+      no: [
+        '**Årsak ved avslag:** Når du avslår et ønske, kan du skrive hvorfor. Feltet er frivillig, og brukeren ser årsaken på ønsket sitt.',
+        '**Varsel ved avslag:** Brukeren får nå et varsel i appen når et ønske blir avslått, med årsaken hvis du skrev en.',
+        'Ny e-postmakro `<årsak>` (`<reason>`). Standardmalen «Ønske avslått» viser årsaken når det finnes en.',
+      ],
+      sv: [
+        '**Orsak vid avslag:** När du avslår ett önskemål kan du skriva varför. Fältet är valfritt, och användaren ser orsaken på sitt önskemål.',
+        '**Avisering vid avslag:** Användaren får nu en avisering i appen när ett önskemål avslås, med orsaken om du skrev en.',
+        'Nytt e-postmakro `<reason>`. Standardmallen ”Önskemål avslaget” visar orsaken när det finns en.',
+      ],
+      da: [
+        '**Årsag ved afvisning:** Når du afviser et ønske, kan du skrive hvorfor. Feltet er valgfrit, og brugeren ser årsagen på sit ønske.',
+        '**Notifikation ved afvisning:** Brugeren får nu en notifikation i appen, når et ønske afvises, med årsagen, hvis du skrev en.',
+        'Ny e-mailmakro `<reason>`. Standardskabelonen »Ønske afvist« viser årsagen, når der er en.',
+      ],
+      fi: [
+        '**Syy hylkäykselle:** Kun hylkäät toiveen, voit kirjoittaa syyn. Kenttä on valinnainen, ja käyttäjä näkee syyn toiveessaan.',
+        '**Ilmoitus hylkäyksestä:** Käyttäjä saa nyt sovelluksessa ilmoituksen, kun toive hylätään, ja syyn, jos kirjoitit sellaisen.',
+        'Uusi sähköpostimakro `<reason>`. Oletuspohja ”Toive hylätty” näyttää syyn, kun sellainen on.',
+      ],
+      en: [
+        '**Reason when declining:** When you decline a wish, you can write why. The field is optional, and the user sees the reason on their wish.',
+        '**Notification when declined:** The user now gets a notification in the app when a wish is declined, with the reason if you wrote one.',
+        'New e-mail macro `<reason>`. The default "Wish declined" template shows the reason when there is one.',
+      ],
+    },
+  },
+  {
     version: '1.5.0',
     date: '2026-12-04',
     items: {

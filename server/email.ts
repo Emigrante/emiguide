@@ -258,6 +258,7 @@ export async function requestMacroValues(db: StoredDatabase, req: MediaRequest):
     type: req.mediaType === 'movie' ? words.movie : words.series,
     year: String(req.year || ''),
     seasons: req.mediaType === 'series' ? (req.requestedSeasons || []).join(', ') : '',
+    reason: req.status === 'declined' ? req.declineReason || '' : '',
     quality: req.is4k ? '4K' : words.standard,
     status: words.status[req.status],
     requested_date: formatEmailDateTime(lang, req.createdAt, hour12),

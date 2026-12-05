@@ -71,6 +71,8 @@ export interface MediaRequest {
   /** Id of the request in Seerr, for wishes imported from there. They do not count towards the quota. */
   seerrId?: number;
   statusMessage?: string;
+  /** Why the admin declined the wish (optional, shown to the user). */
+  declineReason?: string;
   createdAt: string;
   updatedAt: string;
   approvedAt?: string | null;
@@ -80,7 +82,7 @@ export interface MediaRequest {
 export interface AppNotification {
   id: string;
   userId: string;
-  type: 'request_submitted' | 'request_approved' | 'media_available';
+  type: 'request_submitted' | 'request_approved' | 'request_declined' | 'media_available';
   mediaId: string;
   mediaTitle: string;
   mediaType: MediaType;

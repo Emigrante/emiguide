@@ -274,7 +274,7 @@ export default function App() {
   const handleUpdateRequestStatus = async (
     requestId: string,
     status: 'approved' | 'available' | 'declined',
-    choice?: { rootFolder?: string; qualityProfileId?: number; tags?: number[]; seasons?: number[] }
+    choice?: { rootFolder?: string; qualityProfileId?: number; tags?: number[]; seasons?: number[]; reason?: string }
   ) => {
     const res = await fetch(`/api/admin/requests/${requestId}/status`, {
       method: 'POST',

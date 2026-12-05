@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Bell, Check, CheckCircle2, Clock, Download, Loader2, XCircle } from 'lucide-react';
 import type { AppNotification, LanguageCode, MediaRequest, RequestStatus, UserAccount } from '../types';
-import { formatLocalizedDateTime, type TranslationDict } from '../i18n/translations';
+import { fill, formatLocalizedDateTime, type TranslationDict } from '../i18n/translations';
 import { resolvePosterSrc } from '../utils/mediaArtwork';
 import { quotaDisplay } from '../utils/quota';
+import { DeclineDialog } from './DeclineDialog';
 import { RequestDialog, type ApproveChoice } from './RequestDialog';
 import { SupportCard } from './SupportCard';
 
@@ -21,7 +22,7 @@ interface RequestsViewProps {
   onUpdateRequestStatus: (
     requestId: string,
     status: Extract<RequestStatus, 'approved' | 'available' | 'declined'>,
-    choice?: ApproveChoice
+    choice?: ApproveChoice | { reason?: string }
   ) => Promise<void>;
   onMarkAllRead: () => Promise<void>;
   requestHeaders: () => Record<string, string>;
@@ -41,6 +42,8 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
   const [busyId, setBusyId] = useState<string | null>(null);
   // The wish shown in the dialog (title info, seasons and, for the admin, the approve form).
   const [opened, setOpened] = useState<MediaRequest | null>(null);
+  // The wish the admin is declining (asks for an optional reason).
+  const [declining, setDeclining] = useState<MediaRequest | null>(null);
   const isAdmin = currentUser?.role === 'admin';
   const isOthers = mode === 'others';
   const waitingCount = requests.filter(isWaitingForAdmin).length;
@@ -65,7 +68,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
     }
   };
 
-  const act = async (id: string, status: 'approved' | 'available' | 'declined', choice?: ApproveChoice) => {
+  const act = async (id: string, status: 'approved' | 'available' | 'declined', choice?: ApproveChoice | { reason?: string }) => {
     setBusyId(id);
     try {
       await onUpdateRequestStatus(id, status, choice);
@@ -78,7 +81,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
     <button
       type="button"
       disabled={busyId === req.id}
-      onClick={() => (status === 'approved' ? setOpened(req) : void act(req.id, status))}
+      onClick={() => (status === 'approved' ? setOpened(req) : status === 'declined' ? setDeclining(req) : void act(req.id, status))}
       className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer whitespace-nowrap disabled:opacity-50 ${tone}`}
     >
       {busyId === req.id && status === 'approved' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -105,7 +108,19 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
           onDecline={async () => {
             const req = opened;
             setOpened(null);
-            await act(req.id, 'declined');
+            setDeclining(req);
+          }}
+        />
+      )}
+      {declining && (
+        <DeclineDialog
+          request={declining}
+          t={t}
+          onCancel={() => setDeclining(null)}
+          onDecline={async (reason) => {
+            const req = declining;
+            setDeclining(null);
+            await act(req.id, 'declined', { reason });
           }}
         />
       )}
@@ -224,6 +239,9 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
                         </div>
                         {req.status === 'failed' && req.statusMessage && (
                           <p className="mt-1 text-xs text-red-300/90">{req.statusMessage}</p>
+                        )}
+                        {req.status === 'declined' && req.declineReason && (
+                          <p className="mt-1 text-xs text-red-300/90 break-words">{fill(t.declineReasonShown, { reason: req.declineReason })}</p>
                         )}
                       </div>
                     </button>

@@ -166,6 +166,12 @@ export interface TranslationDict extends AdminTranslationDict {
   statusFailed: string;
   approveAction: string;
   declineAction: string;
+  declineTitle: string;
+  declineReasonLabel: string;
+  declineReasonPlaceholder: string;
+  declineReasonHelp: string;
+  declineConfirm: string;
+  declineReasonShown: string;
   markAvailableAction: string;
   retryAction: string;
   // Admin
@@ -369,6 +375,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     statusFailed: 'Feilet',
     approveAction: 'Godkjenn',
     declineAction: 'Avslå',
+    declineTitle: 'Avslå ønsket?',
+    declineReasonLabel: 'Årsak (valgfritt)',
+    declineReasonPlaceholder: 'For eksempel: finnes allerede på en annen strømmetjeneste',
+    declineReasonHelp: 'Brukeren ser årsaken på ønsket, i varselet og i e-posten. Du kan la feltet stå tomt.',
+    declineConfirm: 'Avslå',
+    declineReasonShown: 'Årsak: {reason}',
     markAvailableAction: 'Marker tilgjengelig',
     retryAction: 'Prøv igjen',
     adminTitle: 'Adminpanel & integrasjoner',
@@ -569,6 +581,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     statusFailed: 'Misslyckades',
     approveAction: 'Godkänn',
     declineAction: 'Avslå',
+    declineTitle: 'Avslå önskemålet?',
+    declineReasonLabel: 'Orsak (valfritt)',
+    declineReasonPlaceholder: 'Till exempel: finns redan på en annan strömningstjänst',
+    declineReasonHelp: 'Användaren ser orsaken på önskemålet, i aviseringen och i e-postmeddelandet. Du kan lämna fältet tomt.',
+    declineConfirm: 'Avslå',
+    declineReasonShown: 'Orsak: {reason}',
     markAvailableAction: 'Markera tillgänglig',
     retryAction: 'Försök igen',
     adminTitle: 'Adminpanel & integrationer',
@@ -769,6 +787,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     statusFailed: 'Mislykkedes',
     approveAction: 'Godkend',
     declineAction: 'Afvis',
+    declineTitle: 'Afvis ønsket?',
+    declineReasonLabel: 'Årsag (valgfrit)',
+    declineReasonPlaceholder: 'For eksempel: findes allerede på en anden streamingtjeneste',
+    declineReasonHelp: 'Brugeren ser årsagen på ønsket, i notifikationen og i e-mailen. Du kan lade feltet stå tomt.',
+    declineConfirm: 'Afvis',
+    declineReasonShown: 'Årsag: {reason}',
     markAvailableAction: 'Markér tilgængelig',
     retryAction: 'Prøv igen',
     adminTitle: 'Adminpanel & integrationer',
@@ -969,6 +993,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     statusFailed: 'Epäonnistui',
     approveAction: 'Hyväksy',
     declineAction: 'Hylkää',
+    declineTitle: 'Hylätäänkö toive?',
+    declineReasonLabel: 'Syy (valinnainen)',
+    declineReasonPlaceholder: 'Esimerkiksi: löytyy jo toisesta suoratoistopalvelusta',
+    declineReasonHelp: 'Käyttäjä näkee syyn toiveessa, ilmoituksessa ja sähköpostissa. Voit jättää kentän tyhjäksi.',
+    declineConfirm: 'Hylkää',
+    declineReasonShown: 'Syy: {reason}',
     markAvailableAction: 'Merkitse saatavilla olevaksi',
     retryAction: 'Yritä uudelleen',
     adminTitle: 'Hallintapaneeli & integraatiot',
@@ -1169,6 +1199,12 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
     statusFailed: 'Failed',
     approveAction: 'Approve',
     declineAction: 'Decline',
+    declineTitle: 'Decline the wish?',
+    declineReasonLabel: 'Reason (optional)',
+    declineReasonPlaceholder: 'For example: it is already on another streaming service',
+    declineReasonHelp: 'The user sees the reason on the wish, in the notification and in the e-mail. You can leave it empty.',
+    declineConfirm: 'Decline',
+    declineReasonShown: 'Reason: {reason}',
     markAvailableAction: 'Mark available',
     retryAction: 'Try again',
     adminTitle: 'Admin & Integrations',
