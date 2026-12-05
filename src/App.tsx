@@ -14,6 +14,7 @@ import type {
   ServiceKey,
   SystemSettings,
   UserAccount,
+  UpdateInfo,
 } from './types';
 import { SUPPORTED_LANGUAGES, TRANSLATIONS, setTimeFormat } from './i18n/translations';
 import { applyBrandPaletteToDocument } from './utils/paletteExtractor';
@@ -24,6 +25,7 @@ import { UpcomingView } from './components/UpcomingView';
 import { TitleDetailModal } from './components/TitleDetailModal';
 import { RequestsView, isWaitingForAdmin, type RegretAction } from './components/RequestsView';
 import { WhatsNewModal } from './components/WhatsNewModal';
+import { UpdateBanner, UpdateDialog, fetchUpdateInfo } from './components/UpdatePanel';
 import { unseenChangelog, type ChangelogSection } from './changelog';
 import { AdminView } from './components/AdminView';
 import { AuthModal } from './components/AuthModal';
@@ -35,6 +37,8 @@ const SESSION_STORAGE_KEY = 'guiderr_session_id';
 /** Personal language override chosen in the top menu. Absent = follow the system language. */
 const LANG_STORAGE_KEY = 'guiderr_language';
 const LOGGED_OUT_KEY = 'guiderr_logged_out';
+/** The version whose update banner the admin hid. */
+const UPDATE_HIDDEN_KEY = 'guiderr_update_hidden';
 
 const DEFAULT_SETTINGS: SystemSettings = {
   defaultLanguage: 'en',
@@ -455,6 +459,19 @@ export default function App() {
     });
   };
   const isAdmin = currentUser?.role === 'admin';
+
+  // New Guiderr versions: the admin sees a banner until they update or hide it for that version.
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const [updateHidden, setUpdateHidden] = useState(() => localStorage.getItem(UPDATE_HIDDEN_KEY) || '');
+  useEffect(() => {
+    if (!isAdmin) return;
+    const load = () => void fetchUpdateInfo(requestHeaders()).then((info) => info && setUpdateInfo(info));
+    load();
+    const timer = window.setInterval(load, 30 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [isAdmin, requestHeaders]);
+  const showUpdateBanner = isAdmin && Boolean(updateInfo?.available) && updateHidden !== updateInfo?.latest;
   // The admin sees everyone's wishes from the server: their own under "My wishes", the rest under "User wishes".
   const ownRequests = currentUser ? requests.filter((r) => r.userId === currentUser.id) : [];
   const otherRequests = isAdmin ? requests.filter((r) => r.userId !== currentUser.id) : [];
@@ -480,6 +497,18 @@ export default function App() {
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 lg:px-8 py-8">
+        {showUpdateBanner && updateInfo && (
+          <UpdateBanner
+            info={updateInfo}
+            t={t}
+            onOpen={() => setUpdateOpen(true)}
+            onDismiss={() => {
+              const version = updateInfo.latest || '';
+              localStorage.setItem(UPDATE_HIDDEN_KEY, version);
+              setUpdateHidden(version);
+            }}
+          />
+        )}
         {!loading && !ownerClaimed && !currentUser && (
           <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-amber-400/30 bg-amber-400/10 px-5 py-4">
             <div className="space-y-1">
@@ -644,6 +673,9 @@ export default function App() {
         />
       )}
 
+      {updateOpen && isAdmin && (
+        <UpdateDialog t={t} language={language} requestHeaders={requestHeaders} onInfo={setUpdateInfo} onClose={() => setUpdateOpen(false)} />
+      )}
       {whatsNew.length > 0 && !authModalOpen && (
         <WhatsNewModal entries={whatsNew} language={language} t={t} onClose={closeWhatsNew} />
       )}

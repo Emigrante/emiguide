@@ -71,6 +71,7 @@ The Docker image is built automatically and published to the GitHub Container Re
 - **Wishes go straight to Sonarr/Radarr:** The administrator approves under **User wishes**, which shows the other users' wishes with a badge counting those waiting. The administrator's own wishes stay under **My wishes**. Click a wish to open it: the poster, overview, genres, runtime, rating and who wished for it and when. For series every season is listed as *Wished*, *Not wished*, *On server* or *In another wish*, and you can tick seasons that were not wished for or leave some out before approving. You choose the folder (with free space per folder), quality profile and tags, and the title is added to Sonarr or Radarr (regular or 4K) and a search is started. A title that is already in Sonarr/Radarr keeps its folder; the dialog shows its current quality profile, and picking another one changes it. For series, the chosen seasons and their episodes are monitored in Sonarr. Once Sonarr has fetched the episodes of a new series, Guiderr checks that the wished seasons are still monitored, and fixes it and searches again if Sonarr has turned them off. When you decline, you can write a reason (optional), which the user sees on the wish, in a notification and in the e-mail. When a user regrets a wish, it waits for you under **User wishes**, and you choose to delete or keep it ([Regretted wishes](#regretted-wishes)). Users can click their own wishes to see the same information. The status changes to *Available* by itself when the file has been downloaded.
 - **Import from Seerr:** Bring users and their earlier requests over from Overseerr, Jellyseerr or Seerr, so everyone can see what they have wished for. Import everyone or pick single users. See [Moving from Seerr](#moving-from-seerr).
 - **What's new:** After an update, the administrator sees a short summary of the news the first time they sign in.
+- **New versions:** Guiderr checks for new versions and tells the administrator with a notification and a banner. Installs without Docker update themselves with one click under **Admin → Updates**; Docker installs are shown how to update the container. See [Updating](#updating).
 - **Quotas and permissions:** Movie and series quota per user, per day, week, month or year, or unlimited. Declined wishes do not count. Choose what each user may wish for (TV series, TV series 4K, movies, movies 4K) and what new users get by default.
 - **Separate 4K servers:** Sonarr 4K and Radarr 4K next to the regular ones.
 - **E-mail notifications:** Through Gmail or your own SMTP server. The administrator is told about new wishes; the person who wished is told when it is approved, declined or available, including when the next episode airs. Templates are editable with macros, including `<logo>` and `<cover>` (the title's poster).
@@ -174,7 +175,7 @@ The script asks a few questions, with a suggested answer in brackets; press Ente
 
 At the end the script shows the address to open. Continue with [First-time setup](#first-time-setup).
 
-**Updating:** Run the script again. It finds the installation and offers to update it. Without questions:
+**Updating:** With Node.js, click **Update** under **Admin → Updates** when Guiderr says a new version is out. You can also run the script again; it finds the installation and offers to update it. Without questions:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh | sudo bash -s -- --update
@@ -417,6 +418,8 @@ All are optional. With Docker Compose, put them in a `.env` file next to `docker
 | `SESSION_SECRET` | *(generated)* | Encryption key for stored API keys and passwords. When empty, a random key is created in `data/.instance-secret`. **If you change it later, stored keys can no longer be read.** |
 | `PLEX_CLIENT_ID` | *(generated)* | Unique `X-Plex-Client-Identifier` for the installation. Generated as a UUID when empty. |
 | `DEMO_SEED` | `false` | `true` gives demo data in production mode too. Only applies to the very first start, when `data/store.json` does not exist. |
+| `GUIDERR_UPDATE_CHECK` | `true` | `false` stops the check for new versions, so Guiderr never contacts GitHub. |
+| `GUIDERR_SELF_UPDATE` | `true` | `false` removes the update button from installs without Docker; the administrator is still told about new versions. |
 
 ---
 
@@ -633,7 +636,19 @@ server {
 
 ### Updating
 
-Installed with the [install script](#install-script-linux)? Run it again, or `curl -fsSL https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh | sudo bash -s -- --update`.
+**Guiderr tells you about new versions.** It asks GitHub for the newest release when it starts and every six hours (no data about your installation is sent). When a newer version is out, every administrator gets a notification once, and a banner at the top of the page until they update or hide it for that version. **Admin → Updates** shows the version you run, the newest one, a link to what is new, and how to update. Set `GUIDERR_UPDATE_CHECK=false` to turn the check off.
+
+**Without Docker: one click.** An install that is a git clone (the [install script](#install-script-linux)'s Node.js install, or a manual `git clone`) shows **Update to x.y.z**. Guiderr then:
+
+1. fetches the newest version from GitHub (`git fetch` and `git reset --hard` to `main`),
+2. installs its packages (`npm ci`) and builds it (`npm run build`),
+3. restarts: under `systemd` (as the install script sets it up) or `pm2` the service starts it again; started by hand (`npm start`) it starts a new copy of itself in the same terminal.
+
+The page shows each step and reloads when Guiderr is back, a minute or two later. Your data, `.env` and `data/` are not touched. If a step fails, the previous version is put back and built again, so Guiderr keeps running as before, and the panel shows the error.
+
+The button is replaced by the manual commands, with the reason, when Guiderr cannot update itself: the folder is not a git clone or `git` is missing, it is not on the `main` branch, files have been changed by hand (an update would overwrite them), the folder is not writable by the user Guiderr runs as, `NODE_ENV` is not `production`, or `GUIDERR_SELF_UPDATE=false` is set.
+
+**With Docker: update the container.** A container cannot replace its own image, so the panel and the banner show the commands instead. Installed with the [install script](#install-script-linux)? Run it again, or `curl -fsSL https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh | sudo bash -s -- --update`.
 
 Docker does not check for new versions by itself: `docker compose up -d` uses the image that is already downloaded. To update, run on the server:
 
@@ -649,7 +664,7 @@ Your data in `./data` is kept, and older data is upgraded automatically at start
 
 If you build it yourself: `git pull` and `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 
-Without Docker:
+Without Docker, by hand (the same as the update button does):
 ```bash
 git pull
 npm ci

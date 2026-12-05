@@ -38,6 +38,7 @@ import { canRequest, mergePermissions, mergeQuota, publicUser, quotaRemaining } 
 import { buildGuide } from './server/guide.ts';
 import { buildUpcoming } from './server/upcoming.ts';
 import { APP_INFO, frontendBuild } from './server/version.ts';
+import { checkLatestRelease, ensureChecked, setHttpServer, startSelfUpdate, startUpdateChecks, updateInfo } from './server/update.ts';
 import { HttpError, clearCache } from './server/http.ts';
 import { connectSeerr, importFromSeerr, previewSeerrUsers } from './server/seerr.ts';
 import {
@@ -170,6 +171,35 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString(), ...APP_INFO });
+  });
+
+  // --- New Guiderr versions (admin) ---
+  app.get('/api/admin/update', async (req, res) => {
+    const db = loadStore();
+    if (!requireAdmin(req, res, db)) return;
+    if (req.query.check === '1') await checkLatestRelease();
+    else await ensureChecked();
+    res.json(await updateInfo());
+  });
+
+  app.post('/api/admin/update', async (req, res) => {
+    const db = loadStore();
+    const admin = requireAdmin(req, res, db);
+    if (!admin) return;
+    try {
+      await checkLatestRelease();
+      const job = await startSelfUpdate((ok, message) => {
+        if (ok) return;
+        const fresh = loadStore();
+        appendLog(fresh, 'error', 'system', sysMsg(fresh, 'logUpdateFailed', { message: message.trim().split(/\r?\n/).pop() || message }));
+        saveStore(fresh);
+      });
+      appendLog(db, 'info', 'system', sysMsg(db, 'logUpdateStarted', { user: admin.username, from: APP_INFO.version }));
+      saveStore(db);
+      res.json({ job });
+    } catch (err) {
+      res.status(409).json({ error: err instanceof Error ? err.message : msg(req, db, 'unknownError') });
+    }
   });
 
   app.get('/api/branding', (_req, res) => {
@@ -1619,8 +1649,45 @@ async function startServer() {
       .catch(() => undefined);
   }, 10 * 60 * 1000).unref();
 
-  app.listen(PORT, HOST, () => {
+  const server = app.listen(PORT, HOST, () => {
     console.log(`Guiderr ${APP_INFO.version}${APP_INFO.commit ? ` (${APP_INFO.commit})` : ''} listening on http://${HOST}:${PORT}`);
+  });
+  setHttpServer(server);
+
+  // Log when this start is a new version (updated from the admin panel, a new image, or by hand).
+  {
+    const db = loadStore();
+    if (db.lastRunVersion && db.lastRunVersion !== APP_INFO.version) {
+      appendLog(db, 'info', 'system', sysMsg(db, 'logUpdated', { from: db.lastRunVersion, to: APP_INFO.version }));
+    }
+    if (db.lastRunVersion !== APP_INFO.version) {
+      db.lastRunVersion = APP_INFO.version;
+      saveStore(db);
+    }
+  }
+
+  // Tell the admins once about each new version: a notification and a line in the log.
+  startUpdateChecks((version) => {
+    const db = loadStore();
+    if (db.updateNotified === version) return;
+    db.updateNotified = version;
+    const now = new Date().toISOString();
+    for (const admin of db.users.filter((u) => u.role === 'admin')) {
+      const lang = admin.language ?? db.settings.defaultLanguage;
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        userId: admin.id,
+        type: 'update_available',
+        mediaId: '',
+        mediaTitle: `Guiderr ${version}`,
+        message: tr(lang, 'notifUpdateAvailable', { version, current: APP_INFO.version }),
+        channels: ['in_app'],
+        read: false,
+        createdAt: now,
+      });
+    }
+    appendLog(db, 'info', 'system', sysMsg(db, 'logUpdateFound', { version, current: APP_INFO.version }));
+    saveStore(db);
   });
 }
 

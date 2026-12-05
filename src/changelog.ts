@@ -21,6 +21,37 @@ export interface ChangelogEntry extends ChangelogSection {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.8.0',
+    date: '2026-12-05',
+    items: {
+      no: [
+        '**Varsel om nye versjoner:** Guiderr sjekker om en ny versjon er ute. Du får et varsel og et banner øverst på siden, og **Adminpanel → Oppdateringer** viser hva som er nytt og hvordan du oppdaterer.',
+        '**Oppdater med ett klikk uten Docker:** Installasjoner med installasjonsskriptets Node.js-variant eller `git clone` oppdaterer seg selv: Guiderr henter, bygger og starter på nytt, og siden lastes inn igjen. Feiler noe, settes forrige versjon tilbake.',
+        '**Docker:** Kjører du i Docker, viser Guiderr kommandoene for å oppdatere containeren.',
+      ],
+      sv: [
+        '**Avisering om nya versioner:** Guiderr kontrollerar om en ny version är ute. Du får en avisering och en banner högst upp på sidan, och **Adminpanel → Uppdateringar** visar vad som är nytt och hur du uppdaterar.',
+        '**Uppdatera med ett klick utan Docker:** Installationer med installationsskriptets Node.js-variant eller `git clone` uppdaterar sig själva: Guiderr hämtar, bygger och startar om, och sidan laddas om. Om något misslyckas återställs föregående version.',
+        '**Docker:** Kör du i Docker visar Guiderr kommandona för att uppdatera containern.',
+      ],
+      da: [
+        '**Besked om nye versioner:** Guiderr tjekker, om en ny version er ude. Du får en notifikation og et banner øverst på siden, og **Adminpanel → Opdateringer** viser, hvad der er nyt, og hvordan du opdaterer.',
+        '**Opdatér med ét klik uden Docker:** Installationer med installationsscriptets Node.js-variant eller `git clone` opdaterer sig selv: Guiderr henter, bygger og genstarter, og siden genindlæses. Fejler noget, sættes den forrige version tilbage.',
+        '**Docker:** Kører du i Docker, viser Guiderr kommandoerne til at opdatere containeren.',
+      ],
+      fi: [
+        '**Ilmoitus uusista versioista:** Guiderr tarkistaa, onko uusi versio julkaistu. Saat ilmoituksen ja bannerin sivun yläreunaan, ja **Hallintapaneeli → Päivitykset** näyttää, mitä uutta on ja miten päivität.',
+        '**Päivitä yhdellä napsautuksella ilman Dockeria:** Asennusskriptin Node.js-asennukset ja `git clone` -asennukset päivittävät itsensä: Guiderr hakee, kokoaa ja käynnistyy uudelleen, ja sivu latautuu uudelleen. Jos jokin epäonnistuu, edellinen versio palautetaan.',
+        '**Docker:** Jos käytät Dockeria, Guiderr näyttää komennot kontin päivittämiseen.',
+      ],
+      en: [
+        '**Told about new versions:** Guiderr checks whether a new version is out. You get a notification and a banner at the top of the page, and **Admin → Updates** shows what is new and how to update.',
+        "**One-click update without Docker:** Installs made with the install script's Node.js option or `git clone` update themselves: Guiderr fetches, builds and restarts, and the page reloads. If something fails, the previous version is put back.",
+        '**Docker:** When you run Docker, Guiderr shows the commands to update the container.',
+      ],
+    },
+  },
+  {
     version: '1.7.0',
     date: '2026-12-05',
     items: {

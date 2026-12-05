@@ -117,10 +117,12 @@ export interface AppNotification {
     | 'media_available'
     | 'regret_submitted'
     | 'regret_approved'
-    | 'regret_declined';
+    | 'regret_declined'
+    | 'update_available';
+  /** Empty for notices that are not about a title (a new Guiderr version). */
   mediaId: string;
   mediaTitle: string;
-  mediaType: MediaType;
+  mediaType?: MediaType;
   message: string;
   channels: ('in_app' | 'ntfy' | 'fcm' | 'webhook')[];
   read: boolean;
@@ -251,6 +253,40 @@ export interface OperationalLog {
   source: 'plex' | 'tmdb' | 'trakt' | 'sonarr' | 'radarr' | 'ntfy' | 'email' | 'auth' | 'system';
   message: string;
   createdAt: string;
+}
+
+/** An update of a git install, run by the server. */
+export interface UpdateJob {
+  state: 'running' | 'restarting' | 'done' | 'failed';
+  step: 'fetch' | 'install' | 'build' | 'restart' | 'rollback' | 'done';
+  from: string;
+  to: string | null;
+  startedAt: string;
+  /** Commands run and their last lines of output. */
+  log: string[];
+  error: string | null;
+}
+
+/** New versions and how this installation is updated (admin only). */
+export interface UpdateInfo {
+  current: string;
+  /** Newest release on GitHub, null before the first check or when it failed. */
+  latest: string | null;
+  available: boolean;
+  releaseUrl: string | null;
+  publishedAt: string | null;
+  checkedAt: string | null;
+  checkError: string | null;
+  /** False when GUIDERR_UPDATE_CHECK=false. */
+  checkEnabled: boolean;
+  /** docker: pull the new image. git: a git clone that can update itself. source: files without git. */
+  install: 'docker' | 'git' | 'source';
+  canUpdate: boolean;
+  /** Why the update button cannot be used. */
+  blocker: null | 'docker' | 'disabled' | 'noGit' | 'development' | 'readOnly' | 'branch' | 'localChanges';
+  /** How Guiderr comes back after updating: systemd/pm2 restart it, otherwise it starts a copy of itself. */
+  restart: 'systemd' | 'pm2' | 'self';
+  job: UpdateJob | null;
 }
 
 export interface BootstrapPayload {

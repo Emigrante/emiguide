@@ -84,6 +84,10 @@ export interface StoredDatabase {
   notifications: AppNotification[];
   logs: OperationalLog[];
   sessions: Record<string, { userId: string; createdAt: string }>;
+  /** Newest Guiderr version the admins have been told about. */
+  updateNotified?: string;
+  /** Version that ran last, to log updates. */
+  lastRunVersion?: string;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');

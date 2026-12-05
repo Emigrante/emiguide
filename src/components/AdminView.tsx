@@ -41,6 +41,7 @@ import { periodLabel } from '../utils/quota';
 import { EmailSettingsPanel } from './EmailSettingsPanel';
 import { SeerrImportPanel } from './SeerrImportPanel';
 import { SeasonRepairPanel } from './SeasonRepairPanel';
+import { UpdatePanel } from './UpdatePanel';
 import { DEFAULT_WATERMARK } from './Watermark';
 import { DEFAULT_LOGO } from './BrandMark';
 
@@ -1358,6 +1359,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
         </div>
       )}
 
+      <UpdatePanel t={t} language={language} requestHeaders={requestHeaders} />
       <AppVersionFooter info={appInfo} t={t} />
     </div>
   );

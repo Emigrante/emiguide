@@ -135,7 +135,12 @@ Running it on Portainer, Unraid or Synology, without Docker, or behind a reverse
 
 ## Updating
 
-Installed with the script? Run it again, or update without questions:
+Guiderr checks GitHub for new versions. When one is out, the administrator gets a notification and a banner at the top of the page, and **Admin → Updates** says what to do:
+
+- **Without Docker** (the install script's Node.js install, or a `git clone`): click **Update to x.y.z**. Guiderr fetches the new version, builds it and restarts by itself, and the page reloads when it is back. If something fails, the previous version is put back.
+- **With Docker:** the container must be updated. The panel shows the commands below.
+
+Installed with the script? You can also run it again, or update without questions:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Emigrante/guiderr/main/install.sh | sudo bash -s -- --update
@@ -148,7 +153,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Always use the `:latest` image; it is the newest release. Your data in `./data` is kept and upgraded automatically. After an update the administrator sees a short **What's new** window the first time they sign in.
+Always use the `:latest` image; it is the newest release. Your data in `./data` is kept and upgraded automatically. After an update the administrator sees a short **What's new** window the first time they sign in. See [Updating](docs/GUIDE.md#updating) for manual installs and how to turn the check off.
 
 ## Documentation
 
