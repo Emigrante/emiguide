@@ -1,4 +1,7 @@
 import type { LanguageCode } from './types';
+import { compareVersions } from './utils/version.ts';
+
+export { compareVersions };
 
 /**
  * News shown to the admin in the "What's new" window the first time they sign in after an update.
@@ -50,6 +53,19 @@ export const CHANGELOG: ChangelogEntry[] = [
         '**Docker:** When you run Docker, Guiderr shows the commands to update the container.',
       ],
     },
+    updates: [
+      {
+        version: '1.8.1',
+        date: '2026-12-05',
+        items: {
+          no: ['**Docker-imaget starter igjen:** 1.8.0 stoppet rett etter start i Docker, fordi en fil manglet i imaget. Hvert image startes nå og må svare før det publiseres.'],
+          sv: ['**Docker-avbildningen startar igen:** 1.8.0 stannade direkt efter start i Docker, eftersom en fil saknades i avbildningen. Varje avbildning startas nu och måste svara innan den publiceras.'],
+          da: ['**Docker-imaget starter igen:** 1.8.0 stoppede lige efter start i Docker, fordi en fil manglede i imaget. Hvert image startes nu og skal svare, før det udgives.'],
+          fi: ['**Docker-levykuva käynnistyy taas:** 1.8.0 pysähtyi heti käynnistyksen jälkeen Dockerissa, koska levykuvasta puuttui tiedosto. Jokainen levykuva käynnistetään nyt ja sen on vastattava ennen julkaisua.'],
+          en: ['**The Docker image starts again:** 1.8.0 stopped right after starting in Docker, because a file was missing from the image. Every image is now started and must answer before it is published.'],
+        },
+      },
+    ],
   },
   {
     version: '1.7.0',
@@ -339,16 +355,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     },
   },
 ];
-
-/** Compares x.y.z versions: negative when a is older than b. */
-export function compareVersions(a: string, b: string): number {
-  const pa = a.split('.').map((n) => Number.parseInt(n, 10) || 0);
-  const pb = b.split('.').map((n) => Number.parseInt(n, 10) || 0);
-  for (let i = 0; i < 3; i++) {
-    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
-  }
-  return 0;
-}
 
 /** Every release with news (x.y.0 entries and their patch releases), newest first. */
 export function changelogSections(): ChangelogSection[] {

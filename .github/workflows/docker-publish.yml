@@ -107,6 +107,40 @@ jobs:
             org.opencontainers.image.licenses=MIT
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
 
+      # Build the image locally first and start it: an image that cannot start is never published.
+      - name: Build for the start test
+        if: steps.version.outputs.skip != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: guiderr:start-test
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.version }}
+            APP_COMMIT=${{ steps.version.outputs.commit }}
+            BUILD_DATE=${{ steps.version.outputs.date }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Start test
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          docker run -d --name start-test -e GUIDERR_UPDATE_CHECK=false -p 3000:3000 guiderr:start-test
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health; then
+              echo
+              echo "Guiderr started."
+              docker rm -f start-test >/dev/null
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' start-test)" != "true" ]; then break; fi
+            sleep 2
+          done
+          echo "Guiderr did not start:"
+          docker logs start-test
+          exit 1
+
       - name: Build and push
         if: steps.version.outputs.skip != 'true'
         uses: docker/build-push-action@v6

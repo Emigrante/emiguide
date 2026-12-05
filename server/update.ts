@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import type { Server } from 'node:http';
 import path from 'node:path';
 import type { UpdateInfo, UpdateJob } from '../src/types.ts';
-import { compareVersions } from '../src/changelog.ts';
+import { compareVersions } from '../src/utils/version.ts';
 import { runningInDocker } from './docker.ts';
 import { fetchWithTimeout } from './http.ts';
 import { trSystem } from './i18n.ts';
