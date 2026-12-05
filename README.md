@@ -155,6 +155,8 @@ docker compose up -d
 
 Always use the `:latest` image; it is the newest release. Your data in `./data` is kept and upgraded automatically. After an update the administrator sees a short **What's new** window the first time they sign in. See [Updating](docs/GUIDE.md#updating) for manual installs and how to turn the check off.
 
+Guiderr does not start after an update? `docker logs Guiderr` (or `journalctl -u guiderr` without Docker) says why; see [Troubleshooting](docs/GUIDE.md#troubleshooting). Running 1.8.0 in Docker: update to 1.8.1, which fixes a file missing from that image.
+
 ## Documentation
 
 The full guide is in [docs/GUIDE.md](docs/GUIDE.md):
