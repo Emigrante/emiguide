@@ -282,6 +282,58 @@ export function createNotificationForRequestEvent(
   }
 }
 
+/**
+ * Asks Plex to scan its movie or series libraries, so a title whose files were deleted disappears.
+ * Plex removes it when "Empty trash automatically after every scan" is on (the default). The trash is
+ * not emptied from here: that would also drop everything else that is missing, e.g. from a disk that
+ * is not mounted. Returns false when Plex is not set up or did not answer.
+ */
+export async function refreshPlexLibraries(db: StoredDatabase, type: MediaRequest['mediaType']): Promise<boolean> {
+  const base = cleanBaseUrl(db.integrations.plex.url);
+  const token = decryptSecret(db.integrations.plex.secretEncrypted);
+  if (!base || !token) return false;
+  const headers = { Accept: 'application/json', 'X-Plex-Token': token, 'X-Plex-Client-Identifier': getPlexClientId(db) };
+  try {
+    const res = await fetchWithTimeout(`${base}/library/sections`, { headers });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { MediaContainer?: { Directory?: Array<{ key: string; type: string }> } };
+    const wanted = type === 'movie' ? 'movie' : 'show';
+    const sections = (data.MediaContainer?.Directory || []).filter((d) => d.type === wanted);
+    for (const s of sections) {
+      await fetchWithTimeout(`${base}/library/sections/${encodeURIComponent(s.key)}/refresh`, { headers });
+    }
+    return sections.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** In-app notice about a regretted wish: to the admins when it is sent, to the user when it is decided. */
+export function notifyRegret(db: StoredDatabase, req: MediaRequest, kind: 'regret_submitted' | 'regret_approved' | 'regret_declined'): void {
+  const recipients =
+    kind === 'regret_submitted' ? db.users.filter((u) => u.role === 'admin') : db.users.filter((u) => u.id === req.userId);
+  const now = new Date().toISOString();
+  for (const user of recipients) {
+    const lang = user.language ?? db.settings.defaultLanguage;
+    const extra = kind === 'regret_submitted' ? req.regret?.reason : req.regret?.answer;
+    const key = kind === 'regret_submitted' ? 'notifRegretSubmitted' : kind === 'regret_approved' ? 'notifRegretApproved' : 'notifRegretDeclined';
+    let message = tr(lang, key, { title: req.mediaTitle, user: req.username });
+    if (extra) message += ` ${tr(lang, kind === 'regret_submitted' ? 'notifReason' : 'notifAnswer', { text: extra })}`;
+    db.notifications.unshift({
+      id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      userId: user.id,
+      type: kind,
+      mediaId: requestMediaId(req),
+      mediaTitle: req.mediaTitle,
+      mediaType: req.mediaType,
+      message,
+      channels: ['in_app'],
+      read: false,
+      createdAt: now,
+    });
+  }
+}
+
 export function markRequestAvailable(db: StoredDatabase, req: MediaRequest): void {
   if (req.status === 'available') return;
   const nowIso = new Date().toISOString();

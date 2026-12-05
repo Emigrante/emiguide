@@ -62,12 +62,13 @@ It runs as a single Docker container, needs no database, and is available in **E
 - Other users' wishes have their own **User wishes** page for the administrator, with a badge counting those waiting.
 - Click a wish to see the title (poster, overview, genres, rating, who wished for it) and, for series, which seasons were wished for, which were not and which are already on the server. Approve right there with folder (showing free space), quality profile and tags, and add or leave out seasons; the title is added to Sonarr or Radarr and searched for. A title that is already there keeps its folder and gets the profile you choose. Only the wished seasons are monitored in Sonarr, and Guiderr checks afterwards that they really are, so they are downloaded. The wish turns *Available* by itself when the download is done.
 - **Decline with a reason:** when you decline a wish you can write why (optional). The user sees it on the wish, in an in-app notification and in the e-mail.
+- **Regret a wish:** users can regret a wish they got and ask for it to be deleted, with an optional reason. The administrator is told, sees exactly what would be deleted, and chooses **Delete** or **Keep**, with an optional answer. Delete removes the movie, or the wished seasons of a series, with their files from Sonarr/Radarr, and Plex scans the library afterwards. What other users have wished for is kept. The user gets the decision by e-mail and in the app.
 - **Repair seasons in Sonarr:** finds wished series where a wished season is not marked for download (left behind by versions before 1.5.0) and marks it and searches for it with one click, under **Admin → Integrations**.
 - Quotas per user (per day, week, month or year, or unlimited) and per-user permissions for movies, series and 4K.
 - **Coming from Overseerr, Jellyseerr or Seerr?** Import your users and their earlier requests from the admin panel, everyone at once or user by user, so they can see what they have wished for. Imported requests keep their status and do not count towards the quota.
 
 **Notifications**
-- E-mail through Gmail or any SMTP server, with editable templates in five languages. Macros include the title's poster (`<cover>`), your logo, seasons, the reason a wish was declined, and when the next episode airs.
+- E-mail through Gmail or any SMTP server, with editable templates in five languages. Macros include the title's poster (`<cover>`), your logo, seasons, the reason a wish was declined or regretted, the administrator's answer, and when the next episode airs.
 - In-app notifications, push through ntfy / UnifiedPush, and webhooks from Sonarr, Radarr and Plex.
 
 **Your server, your look**

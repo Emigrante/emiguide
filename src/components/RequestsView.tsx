@@ -1,15 +1,25 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Bell, Check, CheckCircle2, Clock, Download, Loader2, XCircle } from 'lucide-react';
+import { AlertTriangle, Bell, Check, CheckCircle2, Clock, Download, Loader2, Trash2, Undo2, XCircle } from 'lucide-react';
 import type { AppNotification, LanguageCode, MediaRequest, RequestStatus, UserAccount } from '../types';
 import { fill, formatLocalizedDateTime, type TranslationDict } from '../i18n/translations';
 import { resolvePosterSrc } from '../utils/mediaArtwork';
 import { quotaDisplay } from '../utils/quota';
 import { DeclineDialog } from './DeclineDialog';
+import { RegretDecisionDialog, RegretDialog } from './RegretDialogs';
 import { RequestDialog, type ApproveChoice } from './RequestDialog';
 import { SupportCard } from './SupportCard';
 
-/** Wishes that wait for the admin: not handled yet, or failed in Sonarr/Radarr. */
-export const isWaitingForAdmin = (r: MediaRequest) => r.status === 'pending' || r.status === 'failed';
+/** Wishes the admin can approve or decline: not handled yet, or failed in Sonarr/Radarr. */
+const isUndecided = (r: MediaRequest) => r.status === 'pending' || r.status === 'failed';
+
+/** Wishes that wait for the admin: undecided, or regretted by the user. */
+export const isWaitingForAdmin = (r: MediaRequest) => isUndecided(r) || r.regret?.status === 'pending';
+
+/** Wishes the user can regret: approved or on the server, and not regretted before. */
+const canRegret = (r: MediaRequest) =>
+  (r.status === 'approved' || r.status === 'downloading' || r.status === 'available') && !r.regret;
+
+export type RegretAction = 'send' | 'withdraw' | 'approve' | 'decline';
 
 interface RequestsViewProps {
   /** own: the signed-in user's wishes. others: admin only, the wishes of everyone else. */
@@ -24,6 +34,7 @@ interface RequestsViewProps {
     status: Extract<RequestStatus, 'approved' | 'available' | 'declined'>,
     choice?: ApproveChoice | { reason?: string }
   ) => Promise<void>;
+  onRegret: (requestId: string, action: RegretAction, text?: string) => Promise<void>;
   onMarkAllRead: () => Promise<void>;
   requestHeaders: () => Record<string, string>;
 }
@@ -36,6 +47,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
   language,
   t,
   onUpdateRequestStatus,
+  onRegret,
   onMarkAllRead,
   requestHeaders,
 }) => {
@@ -44,6 +56,9 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
   const [opened, setOpened] = useState<MediaRequest | null>(null);
   // The wish the admin is declining (asks for an optional reason).
   const [declining, setDeclining] = useState<MediaRequest | null>(null);
+  // The wish the user regrets, and the regretted wish the admin decides on.
+  const [regretting, setRegretting] = useState<MediaRequest | null>(null);
+  const [deciding, setDeciding] = useState<MediaRequest | null>(null);
   const isAdmin = currentUser?.role === 'admin';
   const isOthers = mode === 'others';
   const waitingCount = requests.filter(isWaitingForAdmin).length;
@@ -63,6 +78,8 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
         return { label: t.statusDeclined, color: 'text-red-400', Icon: XCircle };
       case 'failed':
         return { label: t.statusFailed, color: 'text-red-400', Icon: AlertTriangle };
+      case 'removed':
+        return { label: t.statusRemoved, color: 'text-slate-400', Icon: Trash2 };
       default:
         return { label: t.statusPending, color: 'text-slate-300', Icon: Clock };
     }
@@ -72,6 +89,15 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
     setBusyId(id);
     try {
       await onUpdateRequestStatus(id, status, choice);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const regret = async (req: MediaRequest, action: RegretAction, text?: string) => {
+    setBusyId(req.id);
+    try {
+      await onRegret(req.id, action, text);
     } finally {
       setBusyId(null);
     }
@@ -96,7 +122,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
           request={opened}
           language={language}
           t={t}
-          canDecide={isAdmin && isWaitingForAdmin(opened)}
+          canDecide={isAdmin && isUndecided(opened)}
           showUser={isOthers || opened.userId !== currentUser?.id}
           requestHeaders={requestHeaders}
           onClose={() => setOpened(null)}
@@ -121,6 +147,31 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
             const req = declining;
             setDeclining(null);
             await act(req.id, 'declined', { reason });
+          }}
+        />
+      )}
+      {regretting && (
+        <RegretDialog
+          request={regretting}
+          t={t}
+          onCancel={() => setRegretting(null)}
+          onSend={async (reason) => {
+            const req = regretting;
+            setRegretting(null);
+            await regret(req, 'send', reason);
+          }}
+        />
+      )}
+      {deciding && (
+        <RegretDecisionDialog
+          request={deciding}
+          t={t}
+          requestHeaders={requestHeaders}
+          onCancel={() => setDeciding(null)}
+          onDecide={async (decision, answer) => {
+            const req = deciding;
+            setDeciding(null);
+            await regret(req, decision, answer);
           }}
         />
       )}
@@ -243,11 +294,48 @@ export const RequestsView: React.FC<RequestsViewProps> = ({
                         {req.status === 'declined' && req.declineReason && (
                           <p className="mt-1 text-xs text-red-300/90 break-words">{fill(t.declineReasonShown, { reason: req.declineReason })}</p>
                         )}
+                        {req.regret?.status === 'pending' && (
+                          <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-amber-300 break-words">
+                            <Undo2 className="h-3.5 w-3.5 shrink-0" />
+                            {isOthers ? fill(t.regretPendingAdminShown, { user: req.username }) : t.regretPendingShown}
+                          </p>
+                        )}
+                        {req.regret?.status === 'pending' && req.regret.reason && (
+                          <p className="mt-0.5 text-xs text-amber-200/80 break-words">{fill(t.declineReasonShown, { reason: req.regret.reason })}</p>
+                        )}
+                        {req.regret?.status === 'declined' && <p className="mt-1 text-xs text-slate-400">{t.regretDeclinedShown}</p>}
+                        {req.regret && req.regret.status !== 'pending' && req.regret.answer && (
+                          <p className="mt-0.5 text-xs text-slate-400 break-words">{fill(t.regretAnswerShown, { answer: req.regret.answer })}</p>
+                        )}
                       </div>
                     </button>
 
+                    {!isOthers && !isAdmin && (canRegret(req) || req.regret?.status === 'pending') && (
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={busyId === req.id}
+                          onClick={() => (req.regret ? void regret(req, 'withdraw') : setRegretting(req))}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-white/25 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                        >
+                          {busyId === req.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5" />}
+                          {req.regret ? t.regretWithdraw : t.regretAction}
+                        </button>
+                      </div>
+                    )}
                     {isAdmin && (
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {req.regret?.status === 'pending' && (
+                          <button
+                            type="button"
+                            disabled={busyId === req.id}
+                            onClick={() => setDeciding(req)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/20 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          >
+                            {busyId === req.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5" />}
+                            {t.regretDecideAction}
+                          </button>
+                        )}
                         {(req.status === 'pending' || req.status === 'failed') && (
                           <>
                             {actionButton(

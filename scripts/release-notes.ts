@@ -5,7 +5,7 @@
 // The notes hold the "What's new" entry from src/changelog.ts for the version's x.y series (in English),
 // the commits since the previous version, and how to update. Needs Node 22.18 or newer (runs TypeScript).
 import { execFileSync } from 'node:child_process';
-import { CHANGELOG } from '../src/changelog.ts';
+import { CHANGELOG, compareVersions } from '../src/changelog.ts';
 
 const REPO = 'https://github.com/Emigrante/guiderr';
 const IMAGE = 'ghcr.io/emigrante/guiderr:latest';
@@ -29,7 +29,10 @@ const commits = previousTag
 const out: string[] = [];
 out.push('```bash', `docker pull ${IMAGE}`, '```', '');
 if (entry) {
-  out.push(`## What's new in ${series}`, '', ...entry.items.en.map((item) => `- ${item}`), '');
+  // The series' own news, then that of its patch releases up to this version.
+  const updates = (entry.updates || []).filter((u) => compareVersions(u.version, version) <= 0);
+  const items = [...entry.items.en, ...updates.flatMap((u) => u.items.en)];
+  out.push(`## What's new in ${series}`, '', ...items.map((item) => `- ${item}`), '');
 }
 if (commits.length) {
   out.push(previousTag ? `## Changes since ${previousTag.replace(/^v/, '')}` : '## Changes', '', ...commits, '');

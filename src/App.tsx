@@ -22,9 +22,9 @@ import { GuideView } from './components/GuideView';
 import { DiscoverView } from './components/DiscoverView';
 import { UpcomingView } from './components/UpcomingView';
 import { TitleDetailModal } from './components/TitleDetailModal';
-import { RequestsView, isWaitingForAdmin } from './components/RequestsView';
+import { RequestsView, isWaitingForAdmin, type RegretAction } from './components/RequestsView';
 import { WhatsNewModal } from './components/WhatsNewModal';
-import { unseenChangelog, type ChangelogEntry } from './changelog';
+import { unseenChangelog, type ChangelogSection } from './changelog';
 import { AdminView } from './components/AdminView';
 import { AuthModal } from './components/AuthModal';
 import { BrandMark, DEFAULT_ICON, usesDefaultLogo } from './components/BrandMark';
@@ -109,7 +109,7 @@ export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   // "What's new" for the admin after an update; checked once per page load.
-  const [whatsNew, setWhatsNew] = useState<ChangelogEntry[]>([]);
+  const [whatsNew, setWhatsNew] = useState<ChangelogSection[]>([]);
   const whatsNewChecked = useRef(false);
 
   // Personal choice > the user's saved choice > the system language set by the admin.
@@ -292,6 +292,28 @@ export default function App() {
     );
   };
 
+  const handleRegret = async (requestId: string, action: RegretAction, text = '') => {
+    const own = action === 'send' || action === 'withdraw';
+    const res = await fetch(own ? `/api/requests/${requestId}/regret` : `/api/admin/requests/${requestId}/regret`, {
+      method: action === 'withdraw' ? 'DELETE' : 'POST',
+      headers: jsonHeaders(),
+      body: action === 'withdraw' ? undefined : JSON.stringify(own ? { reason: text } : { decision: action, answer: text }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    await fetchBootstrap();
+    if (!res.ok) {
+      showToast(data.error || t.errorGeneric, false);
+      return;
+    }
+    const done: Record<RegretAction, string> = {
+      send: t.regretSentToast,
+      withdraw: t.regretWithdrawnToast,
+      approve: t.regretDeletedToast,
+      decline: t.regretKeptToast,
+    };
+    showToast(done[action]);
+  };
+
   const handleMarkNotificationsRead = async () => {
     await fetch('/api/notifications/read', {
       method: 'POST',
@@ -421,7 +443,8 @@ export default function App() {
   }, [loading, currentUser, appInfo.version]);
 
   const closeWhatsNew = () => {
-    const newest = whatsNew[0]?.version;
+    // Remember the running version, not the newest news: later news in the same series is then still new.
+    const newest = appInfo.version || whatsNew[0]?.version;
     setWhatsNew([]);
     if (!newest) return;
     setCurrentUser((u) => (u ? { ...u, changelogSeen: newest } : u));
@@ -553,6 +576,7 @@ export default function App() {
             language={language}
             t={t}
             onUpdateRequestStatus={handleUpdateRequestStatus}
+            onRegret={handleRegret}
             onMarkAllRead={handleMarkNotificationsRead}
             requestHeaders={requestHeaders}
           />

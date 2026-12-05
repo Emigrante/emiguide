@@ -139,11 +139,22 @@ export const EMAIL_MACROS: MacroInfo[] = [
     name: 'reason',
     no: 'årsak',
     description: {
-      en: 'Why the wish was declined, as written by the administrator (empty when no reason was given)',
-      no: 'Hvorfor ønsket ble avslått, slik administrator skrev det (tom når ingen årsak ble skrevet)',
-      sv: 'Varför önskemålet avslogs, som administratören skrev det (tom när ingen orsak angavs)',
-      da: 'Hvorfor ønsket blev afvist, som administratoren skrev det (tom, når der ikke blev skrevet en årsag)',
-      fi: 'Miksi toive hylättiin, ylläpitäjän kirjoittamana (tyhjä, jos syytä ei annettu)',
+      en: 'Why the wish was declined, or why the user regrets it (empty when no reason was given)',
+      no: 'Hvorfor ønsket ble avslått, eller hvorfor brukeren angrer (tom når ingen årsak ble skrevet)',
+      sv: 'Varför önskemålet avslogs, eller varför användaren ångrar det (tom när ingen orsak angavs)',
+      da: 'Hvorfor ønsket blev afvist, eller hvorfor brugeren fortryder det (tom, når der ikke blev skrevet en årsag)',
+      fi: 'Miksi toive hylättiin tai miksi käyttäjä haluaa sen poistettavaksi (tyhjä, jos syytä ei annettu)',
+    },
+  },
+  {
+    name: 'answer',
+    no: 'svar',
+    description: {
+      en: 'The administrator’s answer when deciding on a regretted wish (empty when none was written)',
+      no: 'Svaret fra administrator på en angring (tom når ingen svar ble skrevet)',
+      sv: 'Administratörens svar på en ånger (tom när inget svar skrevs)',
+      da: 'Administratorens svar på en fortrydelse (tom, når der ikke blev skrevet et svar)',
+      fi: 'Ylläpitäjän vastaus poistopyyntöön (tyhjä, jos vastausta ei kirjoitettu)',
     },
   },
   {
@@ -316,7 +327,19 @@ export function conditionalKeywords(lang: LanguageCode): { ifKey: string; ifNotK
   return lang === 'no' ? { ifKey: 'hvis', ifNotKey: 'hvisikke' } : { ifKey: 'if', ifNotKey: 'ifnot' };
 }
 
-export const EMAIL_EVENT_IDS: EmailEvent[] = ['request_created', 'request_approved', 'request_declined', 'request_available'];
+export const EMAIL_EVENT_IDS: EmailEvent[] = [
+  'request_created',
+  'request_approved',
+  'request_declined',
+  'request_available',
+  'regret_created',
+  'regret_approved',
+  'regret_declined',
+];
+
+/** The events from before regrets; only these have Norwegian templates from before <cover>. */
+type BaseEvent = 'request_created' | 'request_approved' | 'request_declined' | 'request_available';
+type RegretEvent = Exclude<EmailEvent, BaseEvent>;
 
 const EVENT_TEXTS: Record<EmailEvent, { label: Texts; recipient: Texts }> = {
   request_created: {
@@ -358,6 +381,18 @@ const EVENT_TEXTS: Record<EmailEvent, { label: Texts; recipient: Texts }> = {
       da: 'Sendes til den, der ønskede',
       fi: 'Lähetetään toiveen tekijälle',
     },
+  },
+  regret_created: {
+    label: { en: 'Regret sent', no: 'Angring sendt', sv: 'Ånger skickad', da: 'Fortrydelse sendt', fi: 'Poistopyyntö lähetetty' },
+    recipient: { en: 'Sent to the administrator', no: 'Sendes til administrator', sv: 'Skickas till administratören', da: 'Sendes til administratoren', fi: 'Lähetetään ylläpitäjälle' },
+  },
+  regret_approved: {
+    label: { en: 'Regret approved', no: 'Angring godkjent', sv: 'Ånger godkänd', da: 'Fortrydelse godkendt', fi: 'Poistopyyntö hyväksytty' },
+    recipient: { en: 'Sent to the person who made the wish', no: 'Sendes til den som ønsket', sv: 'Skickas till den som önskade', da: 'Sendes til den, der ønskede', fi: 'Lähetetään toiveen tekijälle' },
+  },
+  regret_declined: {
+    label: { en: 'Regret declined', no: 'Angring avslått', sv: 'Ånger avslagen', da: 'Fortrydelse afvist', fi: 'Poistopyyntö hylätty' },
+    recipient: { en: 'Sent to the person who made the wish', no: 'Sendes til den som ønsket', sv: 'Skickas till den som önskade', da: 'Sendes til den, der ønskede', fi: 'Lähetetään toiveen tekijälle' },
   },
 };
 
@@ -403,6 +438,7 @@ export const EMAIL_WORDS: Record<LanguageCode, EmailWords> = {
       available: 'Available',
       declined: 'Declined',
       failed: 'Failed',
+      removed: 'Removed',
     },
     quote: ['“', '”'],
   },
@@ -422,6 +458,7 @@ export const EMAIL_WORDS: Record<LanguageCode, EmailWords> = {
       available: 'Tilgjengelig',
       declined: 'Avslått',
       failed: 'Feilet',
+      removed: 'Slettet',
     },
     quote: ['«', '»'],
   },
@@ -441,6 +478,7 @@ export const EMAIL_WORDS: Record<LanguageCode, EmailWords> = {
       available: 'Tillgängligt',
       declined: 'Avslaget',
       failed: 'Misslyckades',
+      removed: 'Borttaget',
     },
     quote: ['”', '”'],
   },
@@ -460,6 +498,7 @@ export const EMAIL_WORDS: Record<LanguageCode, EmailWords> = {
       available: 'Tilgængelig',
       declined: 'Afvist',
       failed: 'Mislykkedes',
+      removed: 'Slettet',
     },
     quote: ['»', '«'],
   },
@@ -479,6 +518,7 @@ export const EMAIL_WORDS: Record<LanguageCode, EmailWords> = {
       available: 'Saatavilla',
       declined: 'Hylätty',
       failed: 'Epäonnistui',
+      removed: 'Poistettu',
     },
     quote: ['”', '”'],
   },
@@ -515,8 +555,232 @@ export function formatEmailDate(lang: LanguageCode, iso: string | null | undefin
 
 const lines = (...l: string[]) => l.join('\n');
 
+/** Templates for regretted wishes (added after <cover>, so they have no older versions). */
+const REGRET_TEMPLATES: Record<LanguageCode, Record<RegretEvent, Omit<EmailTemplate, 'enabled'>>> = {
+  no: {
+    regret_created: {
+      subject: 'Angring: <brukernavn> vil fjerne <tittel>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hei!',
+        '',
+        '<brukernavn> angrer på ønsket om <type> «<tittel>» (<år>) og ber om at det slettes fra <servernavn>.',
+        '<hvis:sesonger>Sesonger: <sesonger>',
+        '</hvis><hvis:årsak>Årsak: <årsak>',
+        '</hvis>',
+        'Velg om det skal slettes eller beholdes her: <lenke>',
+        '',
+        'Hilsen <appnavn>',
+      ),
+    },
+    regret_approved: {
+      subject: 'Angringen din er godkjent: <tittel>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hei <brukernavn>!',
+        '',
+        'Administrator har godkjent angringen din for <type> «<tittel>» (<år>). Den fjernes fra <servernavn>, med mindre andre også har ønsket den.',
+        '<hvis:svar>Svar fra administrator: <svar>',
+        '</hvis>',
+        'Hilsen <appnavn>',
+      ),
+    },
+    regret_declined: {
+      subject: '<tittel> blir værende på <servernavn>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hei <brukernavn>!',
+        '',
+        'Du ba om å få fjernet <type> «<tittel>» (<år>), men administrator har valgt å beholde den på <servernavn>.',
+        '<hvis:svar>Svar fra administrator: <svar>',
+        '</hvis>',
+        'Hilsen <appnavn>',
+      ),
+    },
+  },
+  en: {
+    regret_created: {
+      subject: 'Regret: <username> wants <title> removed',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hi!',
+        '',
+        '<username> regrets the wish for the <type> “<title>” (<year>) and asks for it to be deleted from <server_name>.',
+        '<if:seasons>Seasons: <seasons>',
+        '</if><if:reason>Reason: <reason>',
+        '</if>',
+        'Choose to delete or keep it here: <link>',
+        '',
+        'Regards, <app_name>',
+      ),
+    },
+    regret_approved: {
+      subject: 'Your regret was approved: <title>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hi <username>!',
+        '',
+        'The administrator approved your regret for the <type> “<title>” (<year>). It is removed from <server_name>, unless others wished for it too.',
+        '<if:answer>Answer from the administrator: <answer>',
+        '</if>',
+        'Regards, <app_name>',
+      ),
+    },
+    regret_declined: {
+      subject: '<title> stays on <server_name>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hi <username>!',
+        '',
+        'You asked for the <type> “<title>” (<year>) to be removed, but the administrator has decided to keep it on <server_name>.',
+        '<if:answer>Answer from the administrator: <answer>',
+        '</if>',
+        'Regards, <app_name>',
+      ),
+    },
+  },
+  sv: {
+    regret_created: {
+      subject: 'Ånger: <username> vill ta bort <title>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hej!',
+        '',
+        '<username> ångrar önskemålet om <type> ”<title>” (<year>) och ber att det tas bort från <server_name>.',
+        '<if:seasons>Säsonger: <seasons>',
+        '</if><if:reason>Orsak: <reason>',
+        '</if>',
+        'Välj att ta bort eller behålla det här: <link>',
+        '',
+        'Hälsningar <app_name>',
+      ),
+    },
+    regret_approved: {
+      subject: 'Din ånger är godkänd: <title>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hej <username>!',
+        '',
+        'Administratören har godkänt din ånger för <type> ”<title>” (<year>). Den tas bort från <server_name>, om inte andra också har önskat den.',
+        '<if:answer>Svar från administratören: <answer>',
+        '</if>',
+        'Hälsningar <app_name>',
+      ),
+    },
+    regret_declined: {
+      subject: '<title> blir kvar på <server_name>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hej <username>!',
+        '',
+        'Du bad om att få <type> ”<title>” (<year>) borttagen, men administratören har valt att behålla den på <server_name>.',
+        '<if:answer>Svar från administratören: <answer>',
+        '</if>',
+        'Hälsningar <app_name>',
+      ),
+    },
+  },
+  da: {
+    regret_created: {
+      subject: 'Fortrydelse: <username> vil have <title> fjernet',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hej!',
+        '',
+        '<username> fortryder ønsket om <type> »<title>« (<year>) og beder om, at det slettes fra <server_name>.',
+        '<if:seasons>Sæsoner: <seasons>',
+        '</if><if:reason>Årsag: <reason>',
+        '</if>',
+        'Vælg at slette eller beholde det her: <link>',
+        '',
+        'Hilsen <app_name>',
+      ),
+    },
+    regret_approved: {
+      subject: 'Din fortrydelse er godkendt: <title>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hej <username>!',
+        '',
+        'Administratoren har godkendt din fortrydelse for <type> »<title>« (<year>). Den fjernes fra <server_name>, medmindre andre også har ønsket den.',
+        '<if:answer>Svar fra administratoren: <answer>',
+        '</if>',
+        'Hilsen <app_name>',
+      ),
+    },
+    regret_declined: {
+      subject: '<title> bliver på <server_name>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hej <username>!',
+        '',
+        'Du bad om at få <type> »<title>« (<year>) fjernet, men administratoren har valgt at beholde den på <server_name>.',
+        '<if:answer>Svar fra administratoren: <answer>',
+        '</if>',
+        'Hilsen <app_name>',
+      ),
+    },
+  },
+  fi: {
+    regret_created: {
+      subject: 'Poistopyyntö: <username> haluaa poistaa nimikkeen <title>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hei!',
+        '',
+        '<username> haluaa perua toiveensa (<type> ”<title>”, <year>) ja pyytää sen poistamista palvelimelta <server_name>.',
+        '<if:seasons>Kaudet: <seasons>',
+        '</if><if:reason>Syy: <reason>',
+        '</if>',
+        'Valitse poistetaanko vai säilytetäänkö se: <link>',
+        '',
+        'Terveisin <app_name>',
+      ),
+    },
+    regret_approved: {
+      subject: 'Poistopyyntösi hyväksyttiin: <title>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hei <username>!',
+        '',
+        'Ylläpitäjä hyväksyi poistopyyntösi (<type> ”<title>”, <year>). Se poistetaan palvelimelta <server_name>, ellei joku muu ole myös toivonut sitä.',
+        '<if:answer>Ylläpitäjän vastaus: <answer>',
+        '</if>',
+        'Terveisin <app_name>',
+      ),
+    },
+    regret_declined: {
+      subject: '<title> jää palvelimelle <server_name>',
+      body: lines(
+        '<logo>',
+        '<cover>',
+        'Hei <username>!',
+        '',
+        'Pyysit poistamaan nimikkeen (<type> ”<title>”, <year>), mutta ylläpitäjä päätti säilyttää sen palvelimella <server_name>.',
+        '<if:answer>Ylläpitäjän vastaus: <answer>',
+        '</if>',
+        'Terveisin <app_name>',
+      ),
+    },
+  },
+};
+
 /** Norwegian defaults from before <cover> existed; still recognised as "untouched" so they can be upgraded. */
-const LEGACY_NO_TEMPLATES: Record<EmailEvent, Omit<EmailTemplate, 'enabled'>> = {
+const LEGACY_NO_TEMPLATES: Record<BaseEvent, Omit<EmailTemplate, 'enabled'>> = {
   request_created: {
     subject: 'Nytt ønske: <tittel> (<type>)',
     body: lines(
@@ -587,13 +851,20 @@ export function withCover(body: string): string {
   return `<cover>\n${body}`;
 }
 
-const NO_TEMPLATES: Record<EmailEvent, Omit<EmailTemplate, 'enabled'>> = Object.fromEntries(
-  EMAIL_EVENT_IDS.map((ev) => [ev, { subject: LEGACY_NO_TEMPLATES[ev].subject, body: withCover(LEGACY_NO_TEMPLATES[ev].body) }])
-) as Record<EmailEvent, Omit<EmailTemplate, 'enabled'>>;
+const NO_TEMPLATES: Record<EmailEvent, Omit<EmailTemplate, 'enabled'>> = {
+  ...(Object.fromEntries(
+    (Object.keys(LEGACY_NO_TEMPLATES) as BaseEvent[]).map((ev) => [
+      ev,
+      { subject: LEGACY_NO_TEMPLATES[ev].subject, body: withCover(LEGACY_NO_TEMPLATES[ev].body) },
+    ])
+  ) as Record<BaseEvent, Omit<EmailTemplate, 'enabled'>>),
+  ...REGRET_TEMPLATES.no,
+};
 
 const TEMPLATES: Record<LanguageCode, Record<EmailEvent, Omit<EmailTemplate, 'enabled'>>> = {
   no: NO_TEMPLATES,
   en: {
+    ...REGRET_TEMPLATES.en,
     request_created: {
       subject: 'New wish: <title> (<type>)',
       body: lines(
@@ -656,6 +927,7 @@ const TEMPLATES: Record<LanguageCode, Record<EmailEvent, Omit<EmailTemplate, 'en
     },
   },
   sv: {
+    ...REGRET_TEMPLATES.sv,
     request_created: {
       subject: 'Nytt önskemål: <title> (<type>)',
       body: lines(
@@ -718,6 +990,7 @@ const TEMPLATES: Record<LanguageCode, Record<EmailEvent, Omit<EmailTemplate, 'en
     },
   },
   da: {
+    ...REGRET_TEMPLATES.da,
     request_created: {
       subject: 'Nyt ønske: <title> (<type>)',
       body: lines(
@@ -780,6 +1053,7 @@ const TEMPLATES: Record<LanguageCode, Record<EmailEvent, Omit<EmailTemplate, 'en
     },
   },
   fi: {
+    ...REGRET_TEMPLATES.fi,
     request_created: {
       subject: 'Uusi toive: <title> (<type>)',
       body: lines(
@@ -878,7 +1152,7 @@ const normalize = (s: string) => s.replace(/\r\n/g, '\n').trim();
 /** True when the template is an unchanged default (in any language, or the Norwegian one from before <cover>). */
 export function isDefaultTemplate(event: EmailEvent, template: Pick<EmailTemplate, 'subject' | 'body'>): boolean {
   const candidates = [
-    LEGACY_NO_TEMPLATES[event],
+    ...(event in LEGACY_NO_TEMPLATES ? [LEGACY_NO_TEMPLATES[event as BaseEvent]] : []),
     ...Object.values(TEMPLATES).map((t) => t[event]),
     ...(event === 'request_declined' ? DECLINED_WITHOUT_REASON : []),
   ];
@@ -901,6 +1175,14 @@ const SAMPLE_REASON: Texts = {
   sv: 'Den finns redan på servern i en annan version.',
   da: 'Den findes allerede på serveren i en anden version.',
   fi: 'Se on jo palvelimella toisena versiona.',
+};
+
+const SAMPLE_ANSWER: Texts = {
+  en: 'No problem, it has been removed.',
+  no: 'Helt i orden, den er fjernet.',
+  sv: 'Inga problem, den är borttagen.',
+  da: 'Helt i orden, den er fjernet.',
+  fi: 'Ei hätää, se on poistettu.',
 };
 
 const SAMPLE_GENRES: Texts = {
@@ -928,6 +1210,7 @@ export function sampleMacroValues(lang: LanguageCode, hour12 = false): Record<st
     overview: SAMPLE_OVERVIEW[lang],
     seasons: '1, 2',
     reason: SAMPLE_REASON[lang],
+    answer: SAMPLE_ANSWER[lang],
     quality: w.standard,
     status: w.status.available,
     requested_date: formatEmailDateTime(lang, '2026-11-30T18:12:00', hour12),

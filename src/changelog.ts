@@ -3,16 +3,59 @@ import type { LanguageCode } from './types';
 /**
  * News shown to the admin in the "What's new" window the first time they sign in after an update.
  * Add a new entry at the top for each minor version; **text** is shown in bold.
- * The version is the one in package.json; patch releases (1.3.1, 1.3.2 …) belong to their x.y.0 entry.
+ * The version is the one in package.json. A patch release (1.5.1, 1.5.2 …) with news gets its own item in
+ * `updates` of its x.y.0 entry, never new lines in the entry's own `items`: the window shows what is newer
+ * than the version the admin last saw, so lines added to an entry they have seen would never be shown.
  */
-export interface ChangelogEntry {
+export interface ChangelogSection {
   version: string;
   /** Release date, YYYY-MM-DD. */
   date: string;
   items: Record<LanguageCode, string[]>;
 }
 
+export interface ChangelogEntry extends ChangelogSection {
+  /** Patch releases of this x.y series, oldest first. */
+  updates?: ChangelogSection[];
+}
+
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.7.0',
+    date: '2026-12-05',
+    items: {
+      no: [
+        '**Angre et ønske:** Brukere kan angre et ønske de har fått oppfylt og be om at det slettes, med en frivillig årsak. Du får e-post og varsel, og angringen venter under **Brukerønsker**.',
+        '**Slett eller behold:** Før du bestemmer deg, ser du nøyaktig hva som blir slettet. **Slett** fjerner filmen, eller de ønskede sesongene av en serie, med filene fra Sonarr/Radarr, og Plex skanner biblioteket etterpå. Det andre brukere har ønsket, blir liggende. **Behold** lar alt være som det er.',
+        'Brukeren får avgjørelsen på e-post og i appen, med svaret ditt hvis du skrev ett. Tre nye e-postmaler og makroen `<svar>` (`<answer>`).',
+        '**Nyheter etter oppdateringer:** Nyheter i patchversjoner (1.5.1–1.5.5) kom ikke opp i dette vinduet. Nå vises alt som er nytt siden du sist var innom.',
+      ],
+      sv: [
+        '**Ångra ett önskemål:** Användare kan ångra ett önskemål de har fått uppfyllt och be att det tas bort, med en valfri orsak. Du får e-post och avisering, och ångern väntar under **Användarönskemål**.',
+        '**Ta bort eller behåll:** Innan du bestämmer dig ser du exakt vad som tas bort. **Ta bort** tar bort filmen, eller de önskade säsongerna av en serie, med filerna från Sonarr/Radarr, och Plex skannar biblioteket efteråt. Det andra användare har önskat ligger kvar. **Behåll** låter allt vara som det är.',
+        'Användaren får beslutet via e-post och i appen, med ditt svar om du skrev ett. Tre nya e-postmallar och makrot `<answer>`.',
+        '**Nyheter efter uppdateringar:** Nyheter i patchversioner (1.5.1–1.5.5) visades inte i det här fönstret. Nu visas allt som är nytt sedan du var inne senast.',
+      ],
+      da: [
+        '**Fortryd et ønske:** Brugere kan fortryde et ønske, de har fået opfyldt, og bede om, at det slettes, med en valgfri årsag. Du får e-mail og notifikation, og fortrydelsen venter under **Brugerønsker**.',
+        '**Slet eller behold:** Før du beslutter dig, ser du præcis, hvad der bliver slettet. **Slet** fjerner filmen, eller de ønskede sæsoner af en serie, med filerne fra Sonarr/Radarr, og Plex scanner biblioteket bagefter. Det, andre brugere har ønsket, bliver liggende. **Behold** lader alt være, som det er.',
+        'Brugeren får beslutningen på e-mail og i appen, med dit svar, hvis du skrev et. Tre nye e-mailskabeloner og makroen `<answer>`.',
+        '**Nyheder efter opdateringer:** Nyheder i patchversioner (1.5.1–1.5.5) kom ikke frem i dette vindue. Nu vises alt, der er nyt, siden du sidst var inde.',
+      ],
+      fi: [
+        '**Peru toive:** Käyttäjät voivat perua toteutuneen toiveen ja pyytää sen poistamista, valinnaisen syyn kera. Saat sähköpostin ja ilmoituksen, ja pyyntö odottaa kohdassa **Käyttäjien toiveet**.',
+        '**Poista tai säilytä:** Ennen päätöstä näet tarkalleen, mitä poistettaisiin. **Poista** poistaa elokuvan tai sarjan toivotut kaudet tiedostoineen Sonarrista/Radarrista, ja Plex tarkistaa kirjaston sen jälkeen. Muiden käyttäjien toivomat jäävät. **Säilytä** jättää kaiken ennalleen.',
+        'Käyttäjä saa päätöksen sähköpostilla ja sovelluksessa, vastauksesi kera, jos kirjoitit sellaisen. Kolme uutta sähköpostipohjaa ja makro `<answer>`.',
+        '**Uutiset päivitysten jälkeen:** Korjausversioiden (1.5.1–1.5.5) uutiset eivät näkyneet tässä ikkunassa. Nyt näytetään kaikki, mikä on uutta edellisen käyntisi jälkeen.',
+      ],
+      en: [
+        '**Regret a wish:** Users can regret a wish they got and ask for it to be deleted, with an optional reason. You get an e-mail and a notification, and the regret waits under **User wishes**.',
+        '**Delete or keep:** Before you decide, you see exactly what would be deleted. **Delete** removes the movie, or the wished seasons of a series, with their files from Sonarr/Radarr, and Plex scans the library afterwards. What other users wished for stays. **Keep** leaves everything as it is.',
+        'The user gets the decision by e-mail and in the app, with your answer if you wrote one. Three new e-mail templates and the macro `<answer>`.',
+        '**News after updates:** News in patch releases (1.5.1–1.5.5) did not show up in this window. Everything that is new since your last visit is now shown.',
+      ],
+    },
+  },
   {
     version: '1.6.0',
     date: '2026-12-05',
@@ -53,57 +96,139 @@ export const CHANGELOG: ChangelogEntry[] = [
         '**Sesonger i ønsket:** For serier vises hvilke sesonger som er ønsket, ikke ønsket, på serveren eller i et annet ønske. Du kan legge til eller ta bort sesonger før du godkjenner.',
         '**Ønskede sesonger lastes ned:** Nye serier i Sonarr fikk alle sesonger avhuket. Nå merkes de ønskede sesongene og episodene for nedlasting, og Guiderr sjekker etterpå at det holder.',
         'Finnes tittelen allerede i Sonarr/Radarr, vises profilen den har nå, og velger du en annen, endres den.',
-        '**Reparer sesonger i Sonarr:** Serier som ble lagt til før 1.5.0 kan ha alle sesonger avhuket. Under **Adminpanel → Integrasjoner** finner Guiderr ønskede sesonger som mangler episoder og ikke er merket, og merker dem og søker etter dem med ett trykk.',
-        'Importen fra Seerr tåler adresser med `/api/v1` eller en sidesti bak, og forklarer hva som er galt når adressen svarer med en nettside i stedet for Seerr. Feil fra Seerr kommer nå fram også bak en proxy, og får ikke Guiderr kontakt med Seerr, står det hvorfor.',
-        'Får ikke Guiderr kontakt med Plex, Sonarr, Radarr eller TMDB, står det nå hvorfor og hvor, f.eks. `fetch failed (ENOTFOUND, sonarr:8989)` i stedet for bare «fetch failed».',
-        '**Seerr-importen finner Seerr selv:** Guiderr vet om den kjører i Docker. Når adressen ikke når Seerr derfra, for eksempel `localhost` inne i en container, prøves Docker-verten og de vanlige containernavnene, og du får se hvor Seerr ble funnet.',
-        '**Sonarr og Radarr finnes også selv:** Når adressen ikke når dem fra der Guiderr kjører, for eksempel `localhost` i Docker eller et containernavn i et annet nettverk, prøves Docker-verten og de vanlige containernavnene. API-nøkkelen sikrer at riktig instans blir valgt, og tilkoblingstesten viser hvor den ble funnet.',
       ],
       sv: [
         '**Klicka på ett önskemål** för att se affisch, handling, genre och betyg, och vem som önskade det. Godkänn eller avslå i samma fönster, med kvalitetsprofil, mapp och taggar.',
         '**Säsonger i önskemålet:** För serier visas vilka säsonger som är önskade, inte önskade, på servern eller i ett annat önskemål. Du kan lägga till eller ta bort säsonger innan du godkänner.',
         '**Önskade säsonger laddas ner:** Nya serier i Sonarr fick alla säsonger avbockade. Nu markeras de önskade säsongerna och avsnitten för nedladdning, och Guiderr kontrollerar efteråt att det håller.',
         'Finns titeln redan i Sonarr/Radarr visas profilen den har nu, och väljer du en annan ändras den.',
-        '**Reparera säsonger i Sonarr:** Serier som lades till före 1.5.0 kan ha alla säsonger avbockade. Under **Adminpanel → Integrationer** hittar Guiderr önskade säsonger som saknar avsnitt och inte är markerade, och markerar och söker efter dem med ett klick.',
-        'Importen från Seerr klarar adresser med `/api/v1` eller en sidsökväg efter, och förklarar vad som är fel när adressen svarar med en webbsida i stället för Seerr. Fel från Seerr når nu fram även bakom en proxy, och får Guiderr ingen kontakt med Seerr står det varför.',
-        'Får Guiderr ingen kontakt med Plex, Sonarr, Radarr eller TMDB står det nu varför och var, t.ex. `fetch failed (ENOTFOUND, sonarr:8989)` i stället för bara ”fetch failed”.',
-        '**Seerr-importen hittar Seerr själv:** Guiderr vet om den körs i Docker. När adressen inte når Seerr därifrån, till exempel `localhost` inne i en container, prövas Docker-värden och de vanliga containernamnen, och du får se var Seerr hittades.',
-        '**Sonarr och Radarr hittas också av sig själva:** När adressen inte når dem från där Guiderr körs, till exempel `localhost` i Docker eller ett containernamn i ett annat nätverk, prövas Docker-värden och de vanliga containernamnen. API-nyckeln ser till att rätt instans väljs, och anslutningstestet visar var den hittades.',
       ],
       da: [
         '**Klik på et ønske** for at se plakat, handling, genre og bedømmelse, og hvem der ønskede det. Godkend eller afvis i samme vindue, med kvalitetsprofil, mappe og tags.',
         '**Sæsoner i ønsket:** For serier vises, hvilke sæsoner der er ønsket, ikke ønsket, på serveren eller i et andet ønske. Du kan tilføje eller fjerne sæsoner, før du godkender.',
         '**Ønskede sæsoner downloades:** Nye serier i Sonarr fik alle sæsoner fravalgt. Nu markeres de ønskede sæsoner og afsnit til download, og Guiderr tjekker bagefter, at det holder.',
         'Findes titlen allerede i Sonarr/Radarr, vises den profil, den har nu, og vælger du en anden, ændres den.',
-        '**Reparér sæsoner i Sonarr:** Serier, der blev tilføjet før 1.5.0, kan have alle sæsoner fravalgt. Under **Adminpanel → Integrationer** finder Guiderr ønskede sæsoner, der mangler afsnit og ikke er markeret, og markerer og søger efter dem med ét klik.',
-        'Importen fra Seerr tåler adresser med `/api/v1` eller en sidesti bagved og forklarer, hvad der er galt, når adressen svarer med en webside i stedet for Seerr. Fejl fra Seerr når nu frem også bag en proxy, og får Guiderr ikke kontakt med Seerr, står der hvorfor.',
-        'Får Guiderr ikke kontakt med Plex, Sonarr, Radarr eller TMDB, står der nu hvorfor og hvor, f.eks. `fetch failed (ENOTFOUND, sonarr:8989)` i stedet for bare »fetch failed«.',
-        '**Seerr-importen finder selv Seerr:** Guiderr ved, om den kører i Docker. Når adressen ikke når Seerr derfra, for eksempel `localhost` inde i en container, prøves Docker-værten og de almindelige containernavne, og du får at se, hvor Seerr blev fundet.',
-        '**Sonarr og Radarr findes også af sig selv:** Når adressen ikke når dem fra der, hvor Guiderr kører, for eksempel `localhost` i Docker eller et containernavn i et andet netværk, prøves Docker-værten og de almindelige containernavne. API-nøglen sikrer, at den rigtige instans vælges, og forbindelsestesten viser, hvor den blev fundet.',
       ],
       fi: [
         '**Napauta toivetta** nähdäksesi julisteen, juonen, lajityypin ja arvion sekä sen, kuka toivoi. Hyväksy tai hylkää samassa ikkunassa ja valitse laatuprofiili, kansio ja tunnisteet.',
         '**Toiveen tuotantokaudet:** Sarjoista näytetään, mitkä kaudet on toivottu, mitä ei, mitkä ovat palvelimella ja mitkä toisessa toiveessa. Voit lisätä tai poistaa kausia ennen hyväksymistä.',
         '**Toivotut kaudet ladataan:** Uusien sarjojen kaikki kaudet jäivät Sonarrissa valitsematta. Nyt toivotut kaudet ja jaksot merkitään ladattaviksi, ja Guiderr tarkistaa jälkikäteen, että merkintä pysyy.',
         'Jos nimike on jo Sonarrissa/Radarrissa, sen nykyinen profiili näytetään, ja jos valitset toisen, se vaihdetaan.',
-        '**Korjaa tuotantokaudet Sonarrissa:** Ennen versiota 1.5.0 lisätyissä sarjoissa kaikki kaudet saattavat olla valitsematta. **Hallintapaneeli → Integraatiot** -kohdassa Guiderr löytää toivotut kaudet, joista puuttuu jaksoja ja joita ei ole merkitty, ja merkitsee ja hakee ne yhdellä napautuksella.',
-        'Tuonti Seerristä hyväksyy osoitteet, joiden perässä on `/api/v1` tai sivupolku, ja kertoo, mikä on vialla, kun osoite vastaa verkkosivulla eikä Seerrillä. Seerrin virheet näkyvät nyt myös välityspalvelimen takana, ja jos Guiderr ei saa yhteyttä Seerriin, syy kerrotaan.',
-        'Jos Guiderr ei saa yhteyttä Plexiin, Sonarriin, Radarriin tai TMDB:hen, syy ja osoite kerrotaan nyt, esim. `fetch failed (ENOTFOUND, sonarr:8989)` pelkän ”fetch failed” sijaan.',
-        '**Seerr-tuonti löytää Seerrin itse:** Guiderr tietää, toimiiko se Dockerissa. Jos osoite ei tavoita Seerriä sieltä, esimerkiksi `localhost` kontin sisällä, kokeillaan Docker-isäntää ja tavallisia konttinimiä, ja näet, mistä Seerr löytyi.',
-        '**Myös Sonarr ja Radarr löytyvät itse:** Jos osoite ei tavoita niitä sieltä, missä Guiderr toimii, esimerkiksi `localhost` Dockerissa tai konttinimi toisessa verkossa, kokeillaan Docker-isäntää ja tavallisia konttinimiä. API-avain varmistaa, että oikea instanssi valitaan, ja yhteystesti näyttää, mistä se löytyi.',
       ],
       en: [
         '**Click a wish** to see the poster, overview, genre and rating, and who wished for it. Approve or decline in the same window, with quality profile, folder and tags.',
         '**Seasons in the wish:** For series you see which seasons were wished for, not wished for, are on the server or are in another wish. You can add or leave out seasons before approving.',
         '**Wished seasons are downloaded:** New series in Sonarr had every season unmonitored. The wished seasons and their episodes are now monitored, and Guiderr checks afterwards that they stay that way.',
         'If the title is already in Sonarr/Radarr, its current profile is shown, and picking another one changes it.',
-        '**Repair seasons in Sonarr:** Series added before 1.5.0 can have every season unchecked. Under **Admin → Integrations**, Guiderr finds wished seasons that miss episodes and are not marked, and marks and searches for them with one click.',
-        'The import from Seerr accepts addresses with `/api/v1` or a page path after them, and explains what is wrong when the address answers with a web page instead of Seerr. Errors from Seerr now get through a proxy too, and when Guiderr cannot reach Seerr it says why.',
-        'When Guiderr cannot reach Plex, Sonarr, Radarr or TMDB, it now says why and where, such as `fetch failed (ENOTFOUND, sonarr:8989)` instead of just "fetch failed".',
-        '**The Seerr import finds Seerr by itself:** Guiderr knows whether it runs in Docker. When the address does not reach Seerr from there, such as `localhost` inside a container, it tries the Docker host and the usual container names and shows where Seerr was found.',
-        '**Sonarr and Radarr are found by themselves too:** When the address does not reach them from where Guiderr runs, such as `localhost` in Docker or a container name on another network, the Docker host and the usual container names are tried. The API key makes sure the right instance is picked, and the connection test shows where it was found.',
       ],
     },
+    updates: [
+      {
+        version: '1.5.1',
+        date: '2026-12-04',
+        items: {
+          no: [
+            '**Reparer sesonger i Sonarr:** Serier som ble lagt til før 1.5.0 kan ha alle sesonger avhuket. Under **Adminpanel → Integrasjoner** finner Guiderr ønskede sesonger som mangler episoder og ikke er merket, og merker dem og søker etter dem med ett trykk.',
+          ],
+          sv: [
+            '**Reparera säsonger i Sonarr:** Serier som lades till före 1.5.0 kan ha alla säsonger avbockade. Under **Adminpanel → Integrationer** hittar Guiderr önskade säsonger som saknar avsnitt och inte är markerade, och markerar och söker efter dem med ett klick.',
+          ],
+          da: [
+            '**Reparér sæsoner i Sonarr:** Serier, der blev tilføjet før 1.5.0, kan have alle sæsoner fravalgt. Under **Adminpanel → Integrationer** finder Guiderr ønskede sæsoner, der mangler afsnit og ikke er markeret, og markerer og søger efter dem med ét klik.',
+          ],
+          fi: [
+            '**Korjaa tuotantokaudet Sonarrissa:** Ennen versiota 1.5.0 lisätyissä sarjoissa kaikki kaudet saattavat olla valitsematta. **Hallintapaneeli → Integraatiot** -kohdassa Guiderr löytää toivotut kaudet, joista puuttuu jaksoja ja joita ei ole merkitty, ja merkitsee ja hakee ne yhdellä napautuksella.',
+          ],
+          en: [
+            '**Repair seasons in Sonarr:** Series added before 1.5.0 can have every season unchecked. Under **Admin → Integrations**, Guiderr finds wished seasons that miss episodes and are not marked, and marks and searches for them with one click.',
+          ],
+        },
+      },
+      {
+        version: '1.5.2',
+        date: '2026-12-04',
+        items: {
+          no: [
+            'Importen fra Seerr tåler adresser med `/api/v1` eller en sidesti bak, og forklarer hva som er galt når adressen svarer med en nettside i stedet for Seerr. Feil fra Seerr kommer nå fram også bak en proxy, og får ikke Guiderr kontakt med Seerr, står det hvorfor.',
+          ],
+          sv: [
+            'Importen från Seerr klarar adresser med `/api/v1` eller en sidsökväg efter, och förklarar vad som är fel när adressen svarar med en webbsida i stället för Seerr. Fel från Seerr når nu fram även bakom en proxy, och får Guiderr ingen kontakt med Seerr står det varför.',
+          ],
+          da: [
+            'Importen fra Seerr tåler adresser med `/api/v1` eller en sidesti bagved og forklarer, hvad der er galt, når adressen svarer med en webside i stedet for Seerr. Fejl fra Seerr når nu frem også bag en proxy, og får Guiderr ikke kontakt med Seerr, står der hvorfor.',
+          ],
+          fi: [
+            'Tuonti Seerristä hyväksyy osoitteet, joiden perässä on `/api/v1` tai sivupolku, ja kertoo, mikä on vialla, kun osoite vastaa verkkosivulla eikä Seerrillä. Seerrin virheet näkyvät nyt myös välityspalvelimen takana, ja jos Guiderr ei saa yhteyttä Seerriin, syy kerrotaan.',
+          ],
+          en: [
+            'The import from Seerr accepts addresses with `/api/v1` or a page path after them, and explains what is wrong when the address answers with a web page instead of Seerr. Errors from Seerr now get through a proxy too, and when Guiderr cannot reach Seerr it says why.',
+          ],
+        },
+      },
+      {
+        version: '1.5.3',
+        date: '2026-12-04',
+        items: {
+          no: [
+            'Får ikke Guiderr kontakt med Plex, Sonarr, Radarr eller TMDB, står det nå hvorfor og hvor, f.eks. `fetch failed (ENOTFOUND, sonarr:8989)` i stedet for bare «fetch failed».',
+          ],
+          sv: [
+            'Får Guiderr ingen kontakt med Plex, Sonarr, Radarr eller TMDB står det nu varför och var, t.ex. `fetch failed (ENOTFOUND, sonarr:8989)` i stället för bara ”fetch failed”.',
+          ],
+          da: [
+            'Får Guiderr ikke kontakt med Plex, Sonarr, Radarr eller TMDB, står der nu hvorfor og hvor, f.eks. `fetch failed (ENOTFOUND, sonarr:8989)` i stedet for bare »fetch failed«.',
+          ],
+          fi: [
+            'Jos Guiderr ei saa yhteyttä Plexiin, Sonarriin, Radarriin tai TMDB:hen, syy ja osoite kerrotaan nyt, esim. `fetch failed (ENOTFOUND, sonarr:8989)` pelkän ”fetch failed” sijaan.',
+          ],
+          en: [
+            'When Guiderr cannot reach Plex, Sonarr, Radarr or TMDB, it now says why and where, such as `fetch failed (ENOTFOUND, sonarr:8989)` instead of just "fetch failed".',
+          ],
+        },
+      },
+      {
+        version: '1.5.4',
+        date: '2026-12-04',
+        items: {
+          no: [
+            '**Seerr-importen finner Seerr selv:** Guiderr vet om den kjører i Docker. Når adressen ikke når Seerr derfra, for eksempel `localhost` inne i en container, prøves Docker-verten og de vanlige containernavnene, og du får se hvor Seerr ble funnet.',
+          ],
+          sv: [
+            '**Seerr-importen hittar Seerr själv:** Guiderr vet om den körs i Docker. När adressen inte når Seerr därifrån, till exempel `localhost` inne i en container, prövas Docker-värden och de vanliga containernamnen, och du får se var Seerr hittades.',
+          ],
+          da: [
+            '**Seerr-importen finder selv Seerr:** Guiderr ved, om den kører i Docker. Når adressen ikke når Seerr derfra, for eksempel `localhost` inde i en container, prøves Docker-værten og de almindelige containernavne, og du får at se, hvor Seerr blev fundet.',
+          ],
+          fi: [
+            '**Seerr-tuonti löytää Seerrin itse:** Guiderr tietää, toimiiko se Dockerissa. Jos osoite ei tavoita Seerriä sieltä, esimerkiksi `localhost` kontin sisällä, kokeillaan Docker-isäntää ja tavallisia konttinimiä, ja näet, mistä Seerr löytyi.',
+          ],
+          en: [
+            '**The Seerr import finds Seerr by itself:** Guiderr knows whether it runs in Docker. When the address does not reach Seerr from there, such as `localhost` inside a container, it tries the Docker host and the usual container names and shows where Seerr was found.',
+          ],
+        },
+      },
+      {
+        version: '1.5.5',
+        date: '2026-12-04',
+        items: {
+          no: [
+            '**Sonarr og Radarr finnes også selv:** Når adressen ikke når dem fra der Guiderr kjører, for eksempel `localhost` i Docker eller et containernavn i et annet nettverk, prøves Docker-verten og de vanlige containernavnene. API-nøkkelen sikrer at riktig instans blir valgt, og tilkoblingstesten viser hvor den ble funnet.',
+          ],
+          sv: [
+            '**Sonarr och Radarr hittas också av sig själva:** När adressen inte når dem från där Guiderr körs, till exempel `localhost` i Docker eller ett containernamn i ett annat nätverk, prövas Docker-värden och de vanliga containernamnen. API-nyckeln ser till att rätt instans väljs, och anslutningstestet visar var den hittades.',
+          ],
+          da: [
+            '**Sonarr og Radarr findes også af sig selv:** Når adressen ikke når dem fra der, hvor Guiderr kører, for eksempel `localhost` i Docker eller et containernavn i et andet netværk, prøves Docker-værten og de almindelige containernavne. API-nøglen sikrer, at den rigtige instans vælges, og forbindelsestesten viser, hvor den blev fundet.',
+          ],
+          fi: [
+            '**Myös Sonarr ja Radarr löytyvät itse:** Jos osoite ei tavoita niitä sieltä, missä Guiderr toimii, esimerkiksi `localhost` Dockerissa tai konttinimi toisessa verkossa, kokeillaan Docker-isäntää ja tavallisia konttinimiä. API-avain varmistaa, että oikea instanssi valitaan, ja yhteystesti näyttää, mistä se löytyi.',
+          ],
+          en: [
+            '**Sonarr and Radarr are found by themselves too:** When the address does not reach them from where Guiderr runs, such as `localhost` in Docker or a container name on another network, the Docker host and the usual container names are tried. The API key makes sure the right instance is picked, and the connection test shows where it was found.',
+          ],
+        },
+      },
+    ],
   },
   {
     version: '1.4.0',
@@ -194,12 +319,19 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+/** Every release with news (x.y.0 entries and their patch releases), newest first. */
+export function changelogSections(): ChangelogSection[] {
+  return CHANGELOG.flatMap((e) => [...(e.updates || []), e]).sort((a, b) => compareVersions(b.version, a.version));
+}
+
+const seriesOf = (version: string) => version.split('.').slice(0, 2).join('.');
+
 /**
- * Entries the admin has not seen, newest first: those up to the running version and newer than the last one
- * they closed. An admin who has never seen the window gets only the newest entry, not the whole history.
+ * News the admin has not seen, newest first: releases up to the running version that are newer than the version
+ * they last saw. An admin who has never seen the window gets the newest x.y series only, not the whole history.
  */
-export function unseenChangelog(appVersion: string, seen: string | null | undefined): ChangelogEntry[] {
-  const released = CHANGELOG.filter((e) => !appVersion || compareVersions(e.version, appVersion) <= 0);
-  if (!seen) return released.slice(0, 1);
-  return released.filter((e) => compareVersions(e.version, seen) > 0);
+export function unseenChangelog(appVersion: string, seen: string | null | undefined): ChangelogSection[] {
+  const released = changelogSections().filter((s) => !appVersion || compareVersions(s.version, appVersion) <= 0);
+  if (!seen) return released.filter((s) => released.length > 0 && seriesOf(s.version) === seriesOf(released[0].version));
+  return released.filter((s) => compareVersions(s.version, seen) > 0);
 }

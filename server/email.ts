@@ -258,7 +258,9 @@ export async function requestMacroValues(db: StoredDatabase, req: MediaRequest):
     type: req.mediaType === 'movie' ? words.movie : words.series,
     year: String(req.year || ''),
     seasons: req.mediaType === 'series' ? (req.requestedSeasons || []).join(', ') : '',
-    reason: req.status === 'declined' ? req.declineReason || '' : '',
+    // A regret's reason when the user regrets the wish, else the reason the admin declined it.
+    reason: req.regret ? req.regret.reason || '' : req.status === 'declined' ? req.declineReason || '' : '',
+    answer: req.regret?.answer || '',
     quality: req.is4k ? '4K' : words.standard,
     status: words.status[req.status],
     requested_date: formatEmailDateTime(lang, req.createdAt, hour12),
@@ -313,7 +315,7 @@ export async function sendRequestEmail(db: StoredDatabase, event: EmailEvent, re
   }
 
   let to: string[];
-  if (event === 'request_created') {
+  if (event === 'request_created' || event === 'regret_created') {
     to = adminRecipients(db);
   } else {
     const user: UserAccount | undefined = db.users.find((u) => u.id === req.userId);

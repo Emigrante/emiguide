@@ -21,10 +21,12 @@ import { requestLang, systemLang, tr, type MessageKey } from './server/i18n.ts';
 import {
   addMovie,
   addSeries,
+  carryOutRegret,
   existingTitle,
   findSeasonRepairs,
   getArrOptions,
   getLibraryIndex,
+  planRegret,
   repairSeasons,
   serviceFor,
   seriesSeasonsOnServer,
@@ -43,7 +45,9 @@ import {
   createPlexAuthPin,
   dispatchNtfyNotification,
   markRequestAvailable,
+  notifyRegret,
   pollPlexAuthPin,
+  refreshPlexLibraries,
   refreshRequestStatuses,
   requestMediaId,
   runFullIntegrationSync,
@@ -156,7 +160,7 @@ function onServer(index: LibraryIndex, type: MediaType, tmdbId: number, tvdbId?:
 
 function activeRequestFor(db: StoredDatabase, type: MediaType, tmdbId: number): MediaRequest | undefined {
   return db.requests.find(
-    (r) => r.mediaType === type && r.tmdbId === tmdbId && r.status !== 'declined' && r.status !== 'failed'
+    (r) => r.mediaType === type && r.tmdbId === tmdbId && r.status !== 'declined' && r.status !== 'failed' && r.status !== 'removed'
   );
 }
 
@@ -587,7 +591,12 @@ async function startServer() {
       if (type === 'series') {
         body.serverSeasons = await seriesSeasonsOnServer(db, details.tvdbId);
         const active = db.requests.filter(
-          (r) => r.mediaType === 'series' && r.tmdbId === tmdbId && r.status !== 'declined' && r.status !== 'failed'
+          (r) =>
+            r.mediaType === 'series' &&
+            r.tmdbId === tmdbId &&
+            r.status !== 'declined' &&
+            r.status !== 'failed' &&
+            r.status !== 'removed'
         );
         body.requestedSeasons = {
           hd: [...new Set(active.filter((r) => !r.is4k).flatMap((r) => r.requestedSeasons || []))],
@@ -663,7 +672,8 @@ async function startServer() {
         r.tmdbId === Number(tmdbId) &&
         r.is4k === wants4k &&
         r.status !== 'declined' &&
-        r.status !== 'failed'
+        r.status !== 'failed' &&
+        r.status !== 'removed'
     );
     // Movies: one active wish. Series: a new wish is fine as long as it asks for other seasons.
     const requestedNow = (seasons || []).filter((n) => Number.isInteger(n) && n > 0);
@@ -1102,6 +1112,138 @@ async function startServer() {
     res.json(db.branding);
   });
 
+  // --- Regretted wishes: the user asks for a wish they got to be deleted, the admin decides ---
+  /** Longest regret reason or admin answer kept. */
+  const MAX_REGRET_TEXT = 500;
+  const regretText = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, MAX_REGRET_TEXT) : '') || undefined;
+  const arrLabel = (service: string) => `${service.startsWith('sonarr') ? 'Sonarr' : 'Radarr'}${service.endsWith('4k') ? ' 4K' : ''}`;
+
+  app.post('/api/requests/:id/regret', (req, res) => {
+    const db = loadStore();
+    const user = getEffectiveUser(req, db);
+    if (!user) {
+      res.status(401).json({ error: msg(req, db, 'signInRequired') });
+      return;
+    }
+    const wish = db.requests.find((r) => r.id === req.params.id && r.userId === user.id);
+    if (!wish) {
+      res.status(404).json({ error: msg(req, db, 'requestNotFound') });
+      return;
+    }
+    if (wish.status !== 'approved' && wish.status !== 'downloading' && wish.status !== 'available') {
+      res.status(400).json({ error: msg(req, db, 'regretNotAllowed') });
+      return;
+    }
+    if (wish.regret?.status === 'pending') {
+      res.status(409).json({ error: msg(req, db, 'regretAlreadySent') });
+      return;
+    }
+    if (wish.regret?.status === 'declined') {
+      // The admin chose to keep it; the user cannot ask again for the same wish.
+      res.status(409).json({ error: msg(req, db, 'regretDecided') });
+      return;
+    }
+    const now = new Date().toISOString();
+    wish.regret = { status: 'pending', reason: regretText((req.body as { reason?: unknown }).reason), requestedAt: now };
+    wish.updatedAt = now;
+    notifyRegret(db, wish, 'regret_submitted');
+    appendLog(db, 'info', 'system', sysMsg(db, 'logRegretSent', { user: wish.username, title: wish.mediaTitle }));
+    saveStore(db);
+    void sendRequestEmail(db, 'regret_created', wish);
+    res.json({ request: wish });
+  });
+
+  /** The user takes back a regret the admin has not decided on yet. */
+  app.delete('/api/requests/:id/regret', (req, res) => {
+    const db = loadStore();
+    const user = getEffectiveUser(req, db);
+    if (!user) {
+      res.status(401).json({ error: msg(req, db, 'signInRequired') });
+      return;
+    }
+    const wish = db.requests.find((r) => r.id === req.params.id && r.userId === user.id);
+    if (!wish || wish.regret?.status !== 'pending') {
+      res.status(400).json({ error: msg(req, db, 'regretNotPending') });
+      return;
+    }
+    delete wish.regret;
+    wish.updatedAt = new Date().toISOString();
+    saveStore(db);
+    res.json({ request: wish });
+  });
+
+  /** What approving a regret would delete, shown to the admin before deciding. */
+  app.get('/api/admin/requests/:id/regret-plan', async (req, res) => {
+    const db = loadStore();
+    if (!requireAdmin(req, res, db)) return;
+    const wish = db.requests.find((r) => r.id === req.params.id);
+    if (!wish) {
+      res.status(404).json({ error: msg(req, db, 'requestNotFound') });
+      return;
+    }
+    try {
+      res.json(await planRegret(db, wish));
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : msg(req, db, 'unknownError') });
+    }
+  });
+
+  app.post('/api/admin/requests/:id/regret', async (req, res) => {
+    const db = loadStore();
+    if (!requireAdmin(req, res, db)) return;
+    const wish = db.requests.find((r) => r.id === req.params.id);
+    if (!wish || wish.regret?.status !== 'pending') {
+      res.status(400).json({ error: msg(req, db, 'regretNotPending') });
+      return;
+    }
+    const { decision, answer } = req.body as { decision?: unknown; answer?: unknown };
+    if (decision !== 'approve' && decision !== 'decline') {
+      res.status(400).json({ error: msg(req, db, 'invalidStatus') });
+      return;
+    }
+    const now = new Date().toISOString();
+    const regret = wish.regret;
+    regret.answer = regretText(answer);
+    regret.decidedAt = now;
+    wish.updatedAt = now;
+
+    if (decision === 'approve') {
+      const plan = await planRegret(db, wish);
+      try {
+        await carryOutRegret(db, wish, plan);
+      } catch (err) {
+        // Nothing is saved: the regret stays waiting, so the admin can try again.
+        const message = err instanceof Error ? err.message : sysMsg(db, 'unknownError');
+        res.status(422).json({ error: msg(req, db, 'regretDeleteFailed', { service: arrLabel(plan.service), message }) });
+        return;
+      }
+      const deleted = plan.inArr && plan.action !== 'keep';
+      if (deleted) void refreshPlexLibraries(db, wish.mediaType);
+      if (plan.action === 'deleteTitle') wish.arrId = undefined;
+      regret.status = 'approved';
+      wish.status = 'removed';
+      const what =
+        plan.action === 'deleteTitle' && plan.inArr
+          ? sysMsg(db, 'regretDidTitle', { service: arrLabel(plan.service) })
+          : plan.action === 'deleteSeasons'
+            ? sysMsg(db, 'regretDidSeasons', { seasons: plan.seasons.join(', '), service: arrLabel(plan.service) })
+            : sysMsg(db, 'regretDidKeep');
+      appendLog(db, 'info', wish.mediaType === 'movie' ? 'radarr' : 'sonarr', sysMsg(db, 'logRegretApproved', { title: wish.mediaTitle, user: wish.username, what }));
+      notifyRegret(db, wish, 'regret_approved');
+      saveStore(db);
+      void sendRequestEmail(db, 'regret_approved', wish);
+      res.json({ request: wish, plan });
+      return;
+    }
+
+    regret.status = 'declined';
+    appendLog(db, 'info', 'system', sysMsg(db, 'logRegretDeclined', { title: wish.mediaTitle, user: wish.username }));
+    notifyRegret(db, wish, 'regret_declined');
+    saveStore(db);
+    void sendRequestEmail(db, 'regret_declined', wish);
+    res.json({ request: wish });
+  });
+
   /** Longest decline reason kept (the dialog stops at the same length). */
   const MAX_DECLINE_REASON = 500;
 
@@ -1406,7 +1548,7 @@ async function startServer() {
     clearCache('upcoming:');
 
     const matches = db.requests.filter((r) => {
-      if (r.status === 'declined' || r.status === 'available') return false;
+      if (r.status === 'declined' || r.status === 'available' || r.status === 'removed') return false;
       if (source === 'radarr') return r.mediaType === 'movie' && payload.movie?.tmdbId === r.tmdbId;
       if (source === 'sonarr') {
         return (

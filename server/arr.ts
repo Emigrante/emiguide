@@ -1,8 +1,8 @@
-import type { ArrOptions, ArrServiceKey, SeasonRepairItem } from '../src/types.ts';
+import type { ArrOptions, ArrServiceKey, MediaRequest, RegretPlan, SeasonRepairItem } from '../src/types.ts';
 import { createHash } from 'node:crypto';
 import { decryptSecret } from './crypto.ts';
 import { findAddress, forgetAddress, type ContainerGuess, type FoundAddress } from './docker.ts';
-import { HttpError, cached, cleanBaseUrl, fetchWithTimeout, mapLimit } from './http.ts';
+import { HttpError, cached, cleanBaseUrl, clearCache, fetchWithTimeout, mapLimit } from './http.ts';
 import { trSystem } from './i18n.ts';
 import { ARR_SERVICES, isEndpointReady, type StoredDatabase, type StoredIntegrationEndpoint } from './store.ts';
 
@@ -96,8 +96,9 @@ async function arrFetch<T>(ep: StoredIntegrationEndpoint, path: string, init: Re
     if (res.status === 401) throw new HttpError(trSystem('wrongApiKey'), 401);
     throw new HttpError(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`, res.status);
   }
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  // DELETE answers with an empty body.
+  const text = res.status === 204 ? '' : await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export async function testArr(db: StoredDatabase, service: ArrServiceKey): Promise<{ ok: boolean; message: string }> {
@@ -525,6 +526,90 @@ async function seasonsNeedingFix(ep: StoredIntegrationEndpoint, seriesId: number
   for (const s of series.seasons || []) if (wanted(s.seasonNumber) && !s.monitored) bad.add(s.seasonNumber);
   for (const e of episodes) if (wanted(e.seasonNumber) && !e.monitored) bad.add(e.seasonNumber);
   return [...bad].sort((a, b) => a - b);
+}
+
+// --- Regretted wishes --------------------------------------------------------
+
+/** Wishes that are on (or on the way to) the server and still wanted. */
+const holdsTitle = (r: MediaRequest) =>
+  (r.status === 'approved' || r.status === 'downloading' || r.status === 'available') && r.regret?.status !== 'approved';
+
+/**
+ * What deleting a regretted wish does. Other users' wishes for the same title (and quality) are kept:
+ * a movie someone else also wished for stays, and so do the seasons of a series others wished for.
+ * A series loses only the regretted seasons, unless nothing else of it is left, then it is deleted.
+ */
+export async function planRegret(db: StoredDatabase, req: MediaRequest): Promise<RegretPlan> {
+  const kind: ArrKind = req.mediaType === 'movie' ? 'radarr' : 'sonarr';
+  const service = serviceFor(kind, req.is4k);
+  const others = db.requests.filter(
+    (r) => r.id !== req.id && r.mediaType === req.mediaType && r.tmdbId === req.tmdbId && r.is4k === req.is4k && holdsTitle(r)
+  );
+  const otherUsers = [...new Set(others.map((r) => r.username))].sort();
+  const base = { service, otherUsers, inArr: false, seasons: [] as number[] };
+
+  const arrId = isEndpointReady(db.integrations[service])
+    ? req.arrId ?? (await findArrId(db, service, req.mediaType, req.tmdbId, req.tvdbId).catch(() => null))
+    : null;
+  if (!arrId) return { ...base, action: 'keep' };
+
+  if (req.mediaType === 'movie') {
+    const exists = await arrFetch<{ id?: number }>(db.integrations[service], `/api/v3/movie/${arrId}`).then(() => true, () => false);
+    if (!exists) return { ...base, action: 'keep' };
+    return { ...base, inArr: true, action: others.length ? 'keep' : 'deleteTitle' };
+  }
+
+  let series: { seasons?: Array<{ seasonNumber: number; monitored: boolean; statistics?: { episodeFileCount?: number } }> };
+  try {
+    series = await arrFetch(db.integrations[service], `/api/v3/series/${arrId}`);
+  } catch {
+    return { ...base, action: 'keep' };
+  }
+  const inSonarr = (series.seasons || []).map((s) => s.seasonNumber).filter((n) => n > 0);
+  const wished = req.requestedSeasons?.length ? req.requestedSeasons : inSonarr;
+  // Another wish without seasons wants the whole series.
+  const keepAll = others.some((r) => !r.requestedSeasons?.length);
+  const keep = new Set(keepAll ? inSonarr : others.flatMap((r) => r.requestedSeasons || []));
+  const remove = wished.filter((n) => !keep.has(n)).sort((a, b) => a - b);
+  if (!remove.length) return { ...base, inArr: true, action: 'keep', seasons: [...wished].sort((a, b) => a - b) };
+  // Anything else left in Sonarr (monitored or with files)? Then only these seasons go.
+  const restLeft = (series.seasons || []).some(
+    (s) => s.seasonNumber > 0 && !remove.includes(s.seasonNumber) && (s.monitored || (s.statistics?.episodeFileCount || 0) > 0)
+  );
+  return { ...base, inArr: true, action: restLeft ? 'deleteSeasons' : 'deleteTitle', seasons: remove };
+}
+
+/** Deletes what planRegret worked out from Sonarr/Radarr, files included. */
+export async function carryOutRegret(db: StoredDatabase, req: MediaRequest, plan: RegretPlan): Promise<void> {
+  if (!plan.inArr || plan.action === 'keep') return;
+  const ep = db.integrations[plan.service];
+  const arrId = req.arrId ?? (await findArrId(db, plan.service, req.mediaType, req.tmdbId, req.tvdbId));
+  if (!arrId) return;
+  if (req.mediaType === 'movie') {
+    await arrFetch(ep, `/api/v3/movie/${arrId}?deleteFiles=true&addImportExclusion=false`, { method: 'DELETE' });
+  } else if (plan.action === 'deleteTitle') {
+    await arrFetch(ep, `/api/v3/series/${arrId}?deleteFiles=true&addImportListExclusion=false`, { method: 'DELETE' });
+  } else {
+    const gone = (n: number) => plan.seasons.includes(n);
+    // Unmonitor the seasons and their episodes first, so Sonarr does not download them again.
+    const series = await arrFetch<ArrSeries>(ep, `/api/v3/series/${arrId}`);
+    await arrFetch(ep, `/api/v3/series/${arrId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ ...series, seasons: (series.seasons || []).map((s) => (gone(s.seasonNumber) ? { ...s, monitored: false } : s)) }),
+    });
+    const episodes = await arrFetch<Array<{ id: number; seasonNumber: number; monitored?: boolean }>>(ep, `/api/v3/episode?seriesId=${arrId}`, {}, 20000);
+    const unmonitor = episodes.filter((e) => gone(e.seasonNumber) && e.monitored).map((e) => e.id);
+    if (unmonitor.length) {
+      await arrFetch(ep, '/api/v3/episode/monitor', { method: 'PUT', body: JSON.stringify({ episodeIds: unmonitor, monitored: false }) });
+    }
+    const files = await arrFetch<Array<{ id: number; seasonNumber: number }>>(ep, `/api/v3/episodefile?seriesId=${arrId}`, {}, 20000);
+    for (const f of files.filter((x) => gone(x.seasonNumber))) {
+      await arrFetch(ep, `/api/v3/episodefile/${f.id}`, { method: 'DELETE' });
+    }
+  }
+  clearCache('arr:');
+  clearCache('guide:');
+  clearCache('upcoming:');
 }
 
 // --- Season repair ----------------------------------------------------------

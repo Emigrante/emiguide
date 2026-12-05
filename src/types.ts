@@ -4,7 +4,8 @@ export type UserRole = 'admin' | 'user';
 
 export type MediaType = 'movie' | 'series';
 
-export type RequestStatus = 'pending' | 'approved' | 'downloading' | 'available' | 'declined' | 'failed';
+/** removed: the user regretted the wish and the admin deleted it (or it was kept only for other users). */
+export type RequestStatus = 'pending' | 'approved' | 'downloading' | 'available' | 'declined' | 'failed' | 'removed';
 
 /** Integrations that are Sonarr/Radarr instances (regular and 4K). */
 export type ArrServiceKey = 'sonarr' | 'sonarr4k' | 'radarr' | 'radarr4k';
@@ -73,16 +74,50 @@ export interface MediaRequest {
   statusMessage?: string;
   /** Why the admin declined the wish (optional, shown to the user). */
   declineReason?: string;
+  /** The user regrets a wish they got and asks the admin to delete it. */
+  regret?: WishRegret;
   createdAt: string;
   updatedAt: string;
   approvedAt?: string | null;
   availableAt?: string | null;
 }
 
+export interface WishRegret {
+  /** pending: waiting for the admin. approved: deleted. declined: kept. */
+  status: 'pending' | 'approved' | 'declined';
+  /** Why the user regrets it (optional). */
+  reason?: string;
+  requestedAt: string;
+  decidedAt?: string;
+  /** The admin's answer to the user (optional). */
+  answer?: string;
+}
+
+/** What deleting a regretted wish will do, worked out before the admin decides. */
+export interface RegretPlan {
+  /** deleteTitle: the movie/series and its files. deleteSeasons: the files of some seasons, which are then unmonitored. keep: other users still want it, only the wish is removed. */
+  action: 'deleteTitle' | 'deleteSeasons' | 'keep';
+  /** Seasons whose files are deleted (deleteSeasons), or seasons kept for other users. */
+  seasons: number[];
+  /** Other users with an active wish for the same title. */
+  otherUsers: string[];
+  /** Sonarr/Radarr (4K) the title is in. */
+  service: ArrServiceKey;
+  /** False when the title is no longer in Sonarr/Radarr (only the wish is then removed). */
+  inArr: boolean;
+}
+
 export interface AppNotification {
   id: string;
   userId: string;
-  type: 'request_submitted' | 'request_approved' | 'request_declined' | 'media_available';
+  type:
+    | 'request_submitted'
+    | 'request_approved'
+    | 'request_declined'
+    | 'media_available'
+    | 'regret_submitted'
+    | 'regret_approved'
+    | 'regret_declined';
   mediaId: string;
   mediaTitle: string;
   mediaType: MediaType;
@@ -127,7 +162,14 @@ export interface SystemSettings {
 
 // --- E-mail ---
 
-export type EmailEvent = 'request_created' | 'request_approved' | 'request_declined' | 'request_available';
+export type EmailEvent =
+  | 'request_created'
+  | 'request_approved'
+  | 'request_declined'
+  | 'request_available'
+  | 'regret_created'
+  | 'regret_approved'
+  | 'regret_declined';
 
 export interface EmailTemplate {
   enabled: boolean;

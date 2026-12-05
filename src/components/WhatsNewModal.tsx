@@ -1,12 +1,12 @@
 import React, { useEffect } from 'react';
 import { Sparkles } from 'lucide-react';
 import type { LanguageCode } from '../types';
-import type { ChangelogEntry } from '../changelog';
+import type { ChangelogSection } from '../changelog';
 import { localeFor, type TranslationDict } from '../i18n/translations';
 import { RichText } from '../i18n/RichText';
 
 interface WhatsNewModalProps {
-  entries: ChangelogEntry[];
+  entries: ChangelogSection[];
   language: LanguageCode;
   t: TranslationDict;
   onClose: () => void;

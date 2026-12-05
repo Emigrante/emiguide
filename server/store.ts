@@ -127,7 +127,10 @@ export function syncDefaultEmailTemplates(db: StoredDatabase): void {
   const defaults = defaultEmailTemplates(db.settings.defaultLanguage);
   for (const ev of EMAIL_EVENT_IDS) {
     const current = db.email.templates[ev];
-    if (isDefaultTemplate(ev, current)) {
+    if (!current) {
+      // An e-mail added in a newer version (e.g. for regretted wishes).
+      db.email.templates[ev] = { ...defaults[ev] };
+    } else if (isDefaultTemplate(ev, current)) {
       db.email.templates[ev] = { ...defaults[ev], enabled: current.enabled };
     } else if (!db.email.coverAdded) {
       db.email.templates[ev] = { ...current, body: withCover(current.body) };

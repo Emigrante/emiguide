@@ -30,6 +30,7 @@ The Docker image is built automatically and published to the GitHub Container Re
 - [First-time setup](#first-time-setup)
 - [Moving from Seerr](#moving-from-seerr)
   - [Repair seasons in Sonarr](#repair-seasons-in-sonarr)
+- [Regretted wishes](#regretted-wishes)
 - [E-mail notifications](#e-mail-notifications)
 - [Webhooks and push notifications](#webhooks-and-push-notifications)
 - [Reverse proxy and HTTPS](#reverse-proxy-and-https)
@@ -60,13 +61,14 @@ The Docker image is built automatically and published to the GitHub Container Re
 
   Tap a genre, service or theme again to turn it off. You can also search for specific titles.
 - **Wishes with season choice and 4K:** Users pick seasons and, if allowed, 4K. Seasons already on the server or already wished for are shown but cannot be picked again.
+- **Regret a wish:** A wish you got (approved, downloading or available) can be regretted under **My wishes**, with an optional reason. The administrator decides whether it is deleted from the server, and you get the answer by e-mail and in the app. See [Regretted wishes](#regretted-wishes).
 - **Five languages:** English, Norwegian, Swedish, Danish and Finnish. Each user can pick their own language; the administrator sets the system language. Titles come from TMDB in this order:
   1. The official title in the chosen language, e.g. *Full House* → *«Under samme tak»* in Norwegian.
   2. The original title when the title was made in that language. For Norwegian, Swedish and Danish this also covers original titles in the other Scandinavian languages.
   3. English.
 
 **For the administrator**
-- **Wishes go straight to Sonarr/Radarr:** The administrator approves under **User wishes**, which shows the other users' wishes with a badge counting those waiting. The administrator's own wishes stay under **My wishes**. Click a wish to open it: the poster, overview, genres, runtime, rating and who wished for it and when. For series every season is listed as *Wished*, *Not wished*, *On server* or *In another wish*, and you can tick seasons that were not wished for or leave some out before approving. You choose the folder (with free space per folder), quality profile and tags, and the title is added to Sonarr or Radarr (regular or 4K) and a search is started. A title that is already in Sonarr/Radarr keeps its folder; the dialog shows its current quality profile, and picking another one changes it. For series, the chosen seasons and their episodes are monitored in Sonarr. Once Sonarr has fetched the episodes of a new series, Guiderr checks that the wished seasons are still monitored, and fixes it and searches again if Sonarr has turned them off. When you decline, you can write a reason (optional), which the user sees on the wish, in a notification and in the e-mail. Users can click their own wishes to see the same information. The status changes to *Available* by itself when the file has been downloaded.
+- **Wishes go straight to Sonarr/Radarr:** The administrator approves under **User wishes**, which shows the other users' wishes with a badge counting those waiting. The administrator's own wishes stay under **My wishes**. Click a wish to open it: the poster, overview, genres, runtime, rating and who wished for it and when. For series every season is listed as *Wished*, *Not wished*, *On server* or *In another wish*, and you can tick seasons that were not wished for or leave some out before approving. You choose the folder (with free space per folder), quality profile and tags, and the title is added to Sonarr or Radarr (regular or 4K) and a search is started. A title that is already in Sonarr/Radarr keeps its folder; the dialog shows its current quality profile, and picking another one changes it. For series, the chosen seasons and their episodes are monitored in Sonarr. Once Sonarr has fetched the episodes of a new series, Guiderr checks that the wished seasons are still monitored, and fixes it and searches again if Sonarr has turned them off. When you decline, you can write a reason (optional), which the user sees on the wish, in a notification and in the e-mail. When a user regrets a wish, it waits for you under **User wishes**, and you choose to delete or keep it ([Regretted wishes](#regretted-wishes)). Users can click their own wishes to see the same information. The status changes to *Available* by itself when the file has been downloaded.
 - **Import from Seerr:** Bring users and their earlier requests over from Overseerr, Jellyseerr or Seerr, so everyone can see what they have wished for. Import everyone or pick single users. See [Moving from Seerr](#moving-from-seerr).
 - **What's new:** After an update, the administrator sees a short summary of the news the first time they sign in.
 - **Quotas and permissions:** Movie and series quota per user, per day, week, month or year, or unlimited. Declined wishes do not count. Choose what each user may wish for (TV series, TV series 4K, movies, movies 4K) and what new users get by default.
@@ -477,9 +479,31 @@ The seasons and their episodes are marked for download and Sonarr searches for t
 
 ---
 
+## Regretted wishes
+
+Users can regret a wish they got and ask for it to be deleted from the server. The administrator always decides.
+
+**The user:** Under **My wishes**, wishes that are *Approved*, *Downloading* or *Available* have a **Regret** button. The user can write why (optional) and send it. The wish then shows *Regretted – waiting for the administrator*, and **Withdraw regret** takes it back as long as the administrator has not decided. A wish the administrator chose to keep cannot be regretted again. The administrator's own wishes have no Regret button; the administrator can delete those in Sonarr/Radarr.
+
+**The administrator** gets an e-mail (*Regret sent*) and a notification. The wish waits under **User wishes → Waiting for you** and counts in the badge. **Decide on regret** opens a window with the user's reason and what deleting would do, worked out from Sonarr/Radarr:
+
+| The wish | Delete does this |
+| --- | --- |
+| A movie only this user wished for | The movie and its files are deleted from Radarr (regular or 4K). |
+| Some seasons of a series | The files of those seasons are deleted, and the seasons and their episodes are no longer monitored in Sonarr, so they are not downloaded again. The rest of the series stays. |
+| A whole series, or the last seasons that are left | The series and all its files are deleted from Sonarr. |
+| A title or seasons other users have also wished for | What the others wished for stays. Only this user's wish is removed. |
+| A title no longer in Sonarr/Radarr | Only the wish is removed. |
+
+After deleting, Guiderr asks Plex to scan its movie or series libraries, and Plex removes the title when **Empty trash automatically after every scan** is on (the default in Plex). Guiderr does not empty the Plex trash itself, because that would also remove titles that are missing for another reason, for example on a disk that is not mounted.
+
+Write an answer to the user if you like, and choose **Delete** or **Keep**. Keep leaves everything in Sonarr, Radarr and Plex. The user gets *Regret approved* or *Regret declined* by e-mail and as a notification, with your answer. A deleted wish gets the status *Removed*; the user can wish for the title again later, and the wish still counts towards the quota of the period it was made in. If Sonarr or Radarr cannot delete it, you see why and the regret stays waiting, so you can try again.
+
+---
+
 ## E-mail notifications
 
-E-mail is set up under **Admin → E-mail**. Four kinds of e-mail are sent, and each can be switched on or off:
+E-mail is set up under **Admin → E-mail**. Seven kinds of e-mail are sent, and each can be switched on or off:
 
 | Event | Recipient |
 | --- | --- |
@@ -487,6 +511,9 @@ E-mail is set up under **Admin → E-mail**. Four kinds of e-mail are sent, and 
 | Wish approved | The person who made the wish |
 | Wish declined | The person who made the wish |
 | Wish available | The person who made the wish |
+| Regret sent | The administrator, as for new wishes |
+| Regret approved | The person who regretted the wish |
+| Regret declined | The person who regretted the wish |
 
 A user's address is the e-mail address of their Plex account.
 
@@ -503,7 +530,7 @@ Use **Send test e-mail** to check the settings before saving.
 > **Note:** The test e-mail uses what is in the fields, even before you save. Wish notifications, however, are only sent when **Send e-mail** is ticked and you have pressed **Save e-mail settings**. The E-mail tab shows a warning while e-mail is switched off, and the **System Log** says why an e-mail was not sent.
 
 ### Templates and macros
-The subject and content of each e-mail can be edited. Macros are written as `<name>` and replaced with values for the wish, e.g. `<username>`, `<title>`, `<seasons>`, `<reason>` (why a wish was declined; `<årsak>` in Norwegian), `<release_date>`, `<available_episodes>`, `<next_episode>` and `<next_episode_time>`. The full list is shown next to the template; clicking a macro inserts it at the cursor.
+The subject and content of each e-mail can be edited. Macros are written as `<name>` and replaced with values for the wish, e.g. `<username>`, `<title>`, `<seasons>`, `<reason>` (why a wish was declined, or why the user regrets it; `<årsak>` in Norwegian), `<answer>` (the administrator's answer to a regret; `<svar>`), `<release_date>`, `<available_episodes>`, `<next_episode>` and `<next_episode_time>`. The full list is shown next to the template; clicking a macro inserts it at the cursor.
 
 - `<logo>` inserts the e-mail logo. Without a separate e-mail logo, the main logo is used unless it is SVG.
 - `<cover>` inserts the title's poster. It is fetched from TMDB and attached to the e-mail, so it also shows in mail programs that block external images. The default templates include it.
@@ -667,6 +694,7 @@ docker compose up -d
 | Import from Seerr fails with `Unexpected token '<'`, *Something went wrong (HTTP 502)* or *answer from something other than Guiderr* | A reverse proxy in front of Guiderr (Cloudflare, Synology, Nginx Proxy Manager with error pages) replaced Guiderr's error with its own page. Update to 1.5.2 or newer, which lets the message through, or open Guiderr directly (e.g. `http://192.168.1.10:3000`) and try again to see the real error. |
 | Import from Seerr: *answered with a web page* | The Seerr address leads to a web page, not Seerr's API: a path after the address, a login page from a proxy, or another program. Use the local address, e.g. `http://192.168.1.10:5055`. See [Moving from Seerr](#moving-from-seerr). |
 | Import from Seerr: *could not reach* (`ECONNREFUSED`, `ENOTFOUND`, no answer) | Guiderr cannot reach Seerr at the typed address nor at the ones listed after *Also tried*. Use the server's LAN IP, e.g. `http://192.168.1.10:5055`, or the Seerr container name on the same Docker network, and check that the port is right and not blocked by a firewall. |
+| A regretted title was deleted but is still in Plex | Plex removes it on the next scan only when **Settings → Library → Empty trash automatically after every scan** is on. Turn it on, or choose **Empty Trash** on the library in Plex. |
 | Wished seasons are unchecked in Sonarr and are not downloaded | Use **Admin → Integrations → Repair seasons in Sonarr**. See [Repair seasons in Sonarr](#repair-seasons-in-sonarr). |
 | The Plex sign-in does not open a window | The browser is blocking pop-ups. Allow pop-ups for the address and try again. |
 | The portal shows demo titles and the user `henrik_admin` | The installation was started without `NODE_ENV=production`, or with `DEMO_SEED=true`. Stop it, empty `data/` and start again with the right setting. |
@@ -731,7 +759,7 @@ Every push to `main` runs the GitHub Actions workflow **Docker image** (`.github
 
 **Bigger version jumps:** Raise the minor or major number of `"version"` in `package.json`. The next push to `main` uses that number and continues from there. A lower number than the latest version is ignored, so the version never goes backwards.
 
-**What's new:** Add an entry at the top of `src/changelog.ts` for each new minor version, with a few lines in each language. The administrator sees it in a window the first time they sign in after the update.
+**What's new:** Add an entry at the top of `src/changelog.ts` for each new minor version, with a few lines in each language. The administrator sees it in a window the first time they sign in after the update. A patch release with news (1.5.1, 1.5.2 …) gets its own item under `updates` in its x.y.0 entry. Do not add lines to an entry that is already released: the window shows only what is newer than the version the administrator last saw.
 
 ---
 
